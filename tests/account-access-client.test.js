@@ -76,3 +76,52 @@ test('real client self preflight does not recursively preflight itself',async()=
  client=createPawsDataClient({accessGuard:guard,tokenProvider:async()=>'identity',fetchImpl:async url=>{calls.push(new URL(url).pathname);return {ok:true,status:200,json:async()=>url.endsWith('/self')?{access}:{messages:[]}};}});
  await client.announcements();assert.deepEqual(calls,['/api/v1/access/self','/api/v1/access/announcements']);
 });
+
+test('AFC read denial stays local after a fresh binding check and Calendar can still read',async()=>{
+ const {createEffectiveAccessGuard}=require('../frontend/scripts/effective-access-guard');
+ const current={allowed:true,status:'ready',role:'adfa_general',facultyId:null,version:'0000000000000001'};
+ const changes=[],calls=[];let client;
+ const guard=createEffectiveAccessGuard({load:()=>client.effectiveAccess(),onChange:reason=>changes.push(reason)});
+ client=createPawsDataClient({accessGuard:guard,tokenProvider:async()=>'synthetic',fetchImpl:async(url,init)=>{
+  const path=new URL(url).pathname;
+  calls.push(`${init.method} ${path}`);
+  if(path==='/api/v1/access/self')return new Response(JSON.stringify({access:current}));
+  if(path.startsWith('/api/v1/afc-requests'))return new Response(JSON.stringify({error:{code:'ROLE_DENIED',message:'AFC requests are unavailable for this role.'}}),{status:403});
+  assert.equal(path,'/api/v1/sessions');
+  return new Response(JSON.stringify({sessions:[{id:'synthetic-session'}]}));
+ }});
+ guard.observe(current);
+ for(const [read,path] of [[()=>client.listAfcRequests(),'/api/v1/afc-requests'],[()=>client.refreshWriteCapabilities(),'/api/v1/afc-requests/write-capabilities']]){
+  calls.length=0;
+  const generation=guard.capture();
+  await assert.rejects(read,error=>error.status===403&&error.code==='ROLE_DENIED');
+  assert.deepEqual(calls,['GET /api/v1/access/self',`GET ${path}`,'GET /api/v1/access/self']);
+  assert.equal(guard.current(generation),true);
+ }
+ assert.deepEqual(await client.listSessions({}),[{id:'synthetic-session'}]);
+ assert.deepEqual(changes,[]);
+});
+
+test('a binding change during a denied AFC read and a role denial on Calendar still invalidate access',async()=>{
+ const {createEffectiveAccessGuard}=require('../frontend/scripts/effective-access-guard');
+ for(const scenario of ['binding changed','binding unavailable','calendar denied','afc profile revoked']){
+  const current={allowed:true,status:'ready',role:'adfa_general',facultyId:null,version:'0000000000000001'};
+  const changes=[];let requestSettled=false,client;
+  const guard=createEffectiveAccessGuard({load:()=>client.effectiveAccess(),onChange:reason=>changes.push(reason)});
+  client=createPawsDataClient({accessGuard:guard,tokenProvider:async()=>'synthetic',fetchImpl:async url=>{
+   const path=new URL(url).pathname;
+   if(path==='/api/v1/access/self'){
+    if(requestSettled&&scenario==='binding unavailable')return new Response('{}',{status:503});
+    return new Response(JSON.stringify({access:requestSettled&&scenario==='binding changed'?{...current,allowed:false,status:'inactive'}:current}));
+   }
+   requestSettled=true;
+   return new Response(JSON.stringify({error:{code:scenario==='afc profile revoked'?'PROFILE_REQUIRED':'ROLE_DENIED'}}),{status:403});
+  }});
+  guard.observe(current);
+  const generation=guard.capture();
+  const denied=scenario==='calendar denied'?client.listSessions({}):client.listAfcRequests();
+  await assert.rejects(denied,error=>error.status===403);
+  assert.equal(guard.current(generation),false,scenario);
+  assert.deepEqual(changes,[scenario==='binding unavailable'?'unverified':'changed'],scenario);
+ }
+});

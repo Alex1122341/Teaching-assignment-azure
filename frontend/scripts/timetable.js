@@ -2151,8 +2151,10 @@
             profile
           };
           canonicalWriteFaculty=[];
-          try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
-          catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
+          if (canEditExistingSqlSession()) {
+            try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
+            catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
+          }
           publishPageData();
           viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
           setViewButtons();
@@ -2549,7 +2551,8 @@
     window.PAWS_TASKS?.refresh();
     $('teaching-assignments-btn').classList.toggle('hidden', !window.UCVM.canOpenTeachingAssignments(currentUser));
     $('cal-admin-menu').classList.toggle('hidden',!showAdminTools);
-    for(const id of ['my-teaching-btn','afc-request-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser);
+    $('afc-request-btn').classList.toggle('hidden', !(canEdit() || roleIsFaculty(currentUser)));
+    for(const id of ['my-teaching-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser);
     $('publish-firestore-schedule').classList.add('hidden');
     updateScheduleSourceUI();
     $('my-timetable-btn').classList.toggle('hidden', !currentUser || roleIsFaculty(currentUser));

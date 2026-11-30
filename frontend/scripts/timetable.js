@@ -2103,10 +2103,18 @@
       text.textContent = 'Firebase Auth + SQL Access Ready';
       showSessionRestoreGate();
       setAppLocked(true, 'Checking saved login...');
+      window.addEventListener('paws-access-invalidated', () => {
+        currentUser = null;
+        sessionUnsubscribe?.();
+        closeModal();
+        setAppLocked(true);
+      });
 
       // BETA-R4D-12B2A1 — the access bootstrap is a separate unit so the same routine
       // can be rerun by the "Retry access" recovery action without re-authenticating.
       async function bootstrapForUser(user, parts, recoveryAttempt = 0) {
+        const calendarIsCurrent=()=>auth?.currentUser && auth.currentUser.uid===user.uid && $('auth-gate');
+        if (!calendarIsCurrent()) return;
         const email = String(parts?.email || user.email || '').trim().toLowerCase();
         const phone = String(parts?.phone || user.phoneNumber || '').trim();
         const provider = parts?.provider || 'firebase';
@@ -2117,9 +2125,11 @@
           setLoginProgress('Verifying PAWS access...', true, 'access');
           markLoginStage('T3');
           const profile = await getRoleProfile(user);
+          if (!calendarIsCurrent()) return;
           markLoginStage('T4');
           const sqlFacultyId=profile.facultyId||null;
           const accessReady=await UCVM.ready(user, profile);
+          if (!calendarIsCurrent()) return;
           markLoginStage('T5');
           if (!accessReady) {
             const accessFailureKind=profile.mustChangePassword===true?'password-change-required':(window.__ucvmSessionGuard?.blocked?'session-guard':'access-routing');
@@ -2152,8 +2162,11 @@
             profile
           };
           canonicalWriteFaculty=[];
-          try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
-          catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
+          if (canEditExistingSqlSession()) {
+            try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
+            catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
+          }
+          if (!calendarIsCurrent()) return;
           publishPageData();
           viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
           setViewButtons();
@@ -2175,6 +2188,7 @@
           scheduleAllSessionsPrefetch(user,initialSessionLoad);
           scheduleOptionalFacultyEnrichment(user, profile);
         } catch (err) {
+          if (!calendarIsCurrent()) return;
           console.error('[SQL access profile]', err);
           // The access guard can replace the timetable before routing to the password page.
           if (!$('auth-gate')) return;
@@ -2185,8 +2199,7 @@
             setAppLocked(true,'Still connecting to PAWS...');
             setLoginProgress('Retrying PAWS access...', true, 'access');
             await waitForAccessRetry();
-            const retrySameUser=Boolean(auth?.currentUser && auth.currentUser.uid===user.uid);
-            if(!retrySameUser)return;
+            if(!calendarIsCurrent())return;
             return bootstrapForUser(user,{email,phone,provider,identity},recoveryAttempt+1);
           }
           // Terminal classified failure: preserve Firebase login and expose the existing
@@ -2210,6 +2223,7 @@
       }
 
       auth.onAuthStateChanged(async user => {
+        if (!$('auth-gate')) return;
         if (!user) {
           text.textContent = 'Firebase Auth + SQL Access Ready';
           currentUser = null;
@@ -2523,9 +2537,15 @@
       </div>
       <div class="modal-footer"><a class="btn btn-secondary" href="password.html">Change password</a><button class="btn btn-secondary" id="account-close">Close</button><button class="btn btn-primary" id="logout-btn">Sign Out</button></div>`);
     $('account-close').onclick = closeModal;
-    $('logout-btn').onclick = async () => {
-      closeModal();
-      if (auth) await auth.signOut().catch(err => console.error(err));
+    const signOutButton = $('logout-btn');
+    signOutButton.onclick = async () => {
+      signOutButton.disabled = true;
+      try { await window.UCVM_EFFECTIVE_ACCESS.signOut(); }
+      catch (error) {
+        signOutButton.disabled = false;
+        if ($('auth-gate')) toast('Could not sign out. Try again.', true);
+        console.error('[sign out]', error);
+      }
     };
   }
 
@@ -2550,7 +2570,8 @@
     window.PAWS_TASKS?.refresh();
     $('teaching-assignments-btn').classList.toggle('hidden', !window.UCVM.canOpenTeachingAssignments(currentUser));
     $('cal-admin-menu').classList.toggle('hidden',!showAdminTools);
-    for(const id of ['my-teaching-btn','afc-request-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser);
+    $('afc-request-btn').classList.toggle('hidden', !(canEdit() || roleIsFaculty(currentUser)));
+    for(const id of ['my-teaching-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser);
     $('publish-firestore-schedule').classList.add('hidden');
     updateScheduleSourceUI();
     $('my-timetable-btn').classList.toggle('hidden', !currentUser || roleIsFaculty(currentUser));

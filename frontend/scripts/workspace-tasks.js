@@ -7,8 +7,20 @@
  let tasks=[],navigation=[],requests=[],total=0,nextCursor=null,errors=[],notice='',loading=false,reviewBusy=false,facets={faculty:[],courses:[]};
  const currentOwner=()=>adapter?.identity?.()||String(Boolean(adapter?.hasUser()));
  const current=token=>token===generation&&adapter?.hasUser()&&owner===currentOwner();
- const pref=()=>{try{return localStorage.getItem('paws-tasks-open')!=='false';}catch(_){return true;}};
- function toggle(open){panel.hidden=!open;button.setAttribute('aria-expanded',String(open));document.body.classList.toggle('workspace-tasks-open',open);try{localStorage.setItem('paws-tasks-open',String(open));}catch(_){}}
+ const preferenceKey='paws-tasks-open';
+ function preferredOpen(){
+  try{
+   const saved=localStorage.getItem(preferenceKey);
+   if(saved==='true'||saved==='false')return saved==='true';
+  }catch(_){}
+  return !root.matchMedia('(max-width: 800px)').matches;
+ }
+ function toggle(open,{remember=false}={}){
+  panel.hidden=!open;
+  button.setAttribute('aria-expanded',String(open));
+  document.body.classList.toggle('workspace-tasks-open',open);
+  if(remember){try{localStorage.setItem(preferenceKey,String(open));}catch(_){}}
+ }
  function clearData(){tasks=[];navigation=[];requests=[];total=0;nextCursor=null;errors=[];reviewBusy=false;}
  function resetIdentity(){clearData();year='';years=[];params={};query='';mode='all';facets={faculty:[],courses:[]};started=false;panel.querySelector('[data-task-search]').value='';panel.querySelectorAll('[data-task-filter]').forEach(node=>{node.value='';});}
  function updateOptions(){
@@ -61,7 +73,7 @@
   const token=++generation;
   if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;panel.hidden=true;document.body.classList.remove('workspace-tasks-open');return;}
   const identity=currentOwner();if(owner!==identity){resetIdentity();owner=identity;}
-  button.hidden=false;if(!started){started=true;toggle(pref());}
+  button.hidden=false;if(!started){started=true;toggle(preferredOpen());}
   if(!append)clearData();loading=true;notice=message;render();
   if(!append){
    const results=await Promise.allSettled([adapter.allSessions(),root.UCVM_PAWS_DATA.swapQueue()]);
@@ -95,12 +107,12 @@
   button=document.createElement('button');button.type='button';button.className='workspace-tool';button.id='workspace-tasks-toggle';button.setAttribute('aria-controls','workspace-tasks');button.textContent='Tasks';document.querySelector('.timetable-top-actions').append(button);
   panel=document.createElement('aside');panel.id='workspace-tasks';panel.className='workspace-tasks';panel.setAttribute('aria-label','Academic-year tasks');
   panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><button type="button" data-close aria-label="Close tasks">×</button></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
-  document.body.append(panel);button.onclick=()=>{toggle(panel.hidden);if(!panel.hidden)refresh();};panel.querySelector('[data-close]').onclick=()=>toggle(false);
+  document.body.append(panel);button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};panel.querySelector('[data-close]').onclick=()=>toggle(false,{remember:true});
   panel.querySelector('[data-task-search]').oninput=event=>{query=event.target.value.toLowerCase().trim();render();};
   panel.querySelector('[data-task-year]').onchange=event=>{year=event.target.value;refresh();};
   panel.querySelectorAll('[data-task-filter]').forEach(node=>node.onchange=event=>{if(event.target.value)params[node.dataset.taskFilter]=event.target.value;else delete params[node.dataset.taskFilter];refresh();});
   panel.querySelectorAll('[data-filter]').forEach(node=>node.onclick=()=>{mode=node.dataset.filter;render();});
-  toggle(pref());render();
+  toggle(false);render();
  }
  root.PAWS_TASKS=Object.freeze({configure,refresh});
 })(window);

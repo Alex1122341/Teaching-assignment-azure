@@ -184,7 +184,7 @@ test('6a. rapid duplicate Email submits execute exactly one Firebase sign-in and
     return promise;
   }};
   const sandbox={
-    clearRecaptcha(){},showModal(){},$:id=>elements[id],openLoginModal(){},
+    clearRecaptcha(){},showSignInDialog(){},$:id=>elements[id],openLoginModal(){},
     setLoginProgress(message,active){elements['email-login-status'].textContent=message;elements['email-login-status'].dataset.active=String(active)},
     beginInteractiveLogin(){},failLoginPerformance(){},toast(){},auth,console:{error(){},warn(){},log(){}}
   };
@@ -203,6 +203,7 @@ test('6a. rapid duplicate Email submits execute exactly one Firebase sign-in and
   deferred[0].reject(error);
   await Promise.allSettled([first,duplicate]);
   assert.equal(elements['email-login-submit'].disabled,false);
+  assert.equal(elements['email-login-status'].textContent,'Check your email and password, then try again.');
   const retry=elements['email-login-form'].onsubmit(event);
   await Promise.resolve();
   assert.equal(calls,2,'a settled failure permits exactly one new attempt');
@@ -223,10 +224,13 @@ test('9. successful interactive login settles the in-flight state after T7',()=>
 test('10. login modal stays open until protected UI reaches T7',()=>{
   const s=timetable();
   const start=s.indexOf('async function bootstrapForUser');
-  const body=s.slice(start,start+3300);
+  const end=s.indexOf('\n      auth.onAuthStateChanged',start);
+  assert.ok(start>=0&&end>start);
+  const body=s.slice(start,end);
   const unlock=body.indexOf('setAppLocked(false)');
+  const ready=body.indexOf("markLoginStage('T7')");
   const close=body.indexOf('closeModal()');
-  assert.ok(unlock>=0&&close>unlock,'modal closes only after unlock');
+  assert.ok(unlock>=0&&ready>unlock&&close>ready,'modal closes only after unlock and T7');
 });
 test('11. restored session shows saved-login checking rather than Signing in',()=>{
   const s=timetable();
@@ -281,7 +285,7 @@ test('31a. duplicate Send SMS executes exactly one Firebase request and failure 
   }
   const sandbox={
     clearRecaptcha(){sandbox.recaptchaVerifier=null},
-    showModal(){},
+    showSignInDialog(){},
     $:id=>elements[id],
     openLoginModal(){},
     openPhoneCodeModal(){},
@@ -295,7 +299,7 @@ test('31a. duplicate Send SMS executes exactly one Firebase request and failure 
   };
   sandbox.globalThis=sandbox;
   const context=vm.createContext(sandbox);
-  const open=vm.runInContext(`(()=>{let phoneSendInFlight=false;let phoneConfirmation=null;let recaptchaVerifier=null;const auth=globalThis.auth;const firebase=globalThis.firebase;const $=globalThis.$;const clearRecaptcha=()=>{if(recaptchaVerifier){try{recaptchaVerifier.clear()}catch(_){}recaptchaVerifier=null}};const showModal=globalThis.showModal,openLoginModal=globalThis.openLoginModal,openPhoneCodeModal=globalThis.openPhoneCodeModal,normalizePhoneForFirebase=globalThis.normalizePhoneForFirebase,setLoginProgress=globalThis.setLoginProgress,toast=globalThis.toast,setTimeout=globalThis.setTimeout;${src};return {open:openPhoneLoginModal,state:()=>({phoneSendInFlight,phoneConfirmation,recaptchaVerifier})}})()`,context);
+  const open=vm.runInContext(`(()=>{let phoneSendInFlight=false;let phoneConfirmation=null;let recaptchaVerifier=null;const auth=globalThis.auth;const firebase=globalThis.firebase;const $=globalThis.$;const clearRecaptcha=()=>{if(recaptchaVerifier){try{recaptchaVerifier.clear()}catch(_){}recaptchaVerifier=null}};const showSignInDialog=globalThis.showSignInDialog,openLoginModal=globalThis.openLoginModal,openPhoneCodeModal=globalThis.openPhoneCodeModal,normalizePhoneForFirebase=globalThis.normalizePhoneForFirebase,setLoginProgress=globalThis.setLoginProgress,toast=globalThis.toast,setTimeout=globalThis.setTimeout;${src};return {open:openPhoneLoginModal,state:()=>({phoneSendInFlight,phoneConfirmation,recaptchaVerifier})}})()`,context);
   open.open();
   const event={preventDefault(){}};
   const first=elements['phone-login-form'].onsubmit(event);
@@ -350,7 +354,7 @@ test('33a. duplicate verification submits execute one confirm and failure restor
     return promise;
   }};
   const sandbox={
-    showModal(){},
+    showSignInDialog(){},
     $:id=>elements[id],
     openPhoneLoginModal(){},
     escapeHtml:v=>String(v),
@@ -362,7 +366,7 @@ test('33a. duplicate verification submits execute one confirm and failure restor
   };
   const verifySandbox={...sandbox,confirmation};
   verifySandbox.globalThis=verifySandbox;
-  const open=vm.runInContext(`(()=>{let phoneVerifyInFlight=false;let phoneConfirmation=globalThis.confirmation;const $=globalThis.$,showModal=globalThis.showModal,openPhoneLoginModal=globalThis.openPhoneLoginModal,escapeHtml=globalThis.escapeHtml,setLoginProgress=globalThis.setLoginProgress,beginInteractiveLogin=globalThis.beginInteractiveLogin,failLoginPerformance=globalThis.failLoginPerformance,toast=globalThis.toast;${src};return openPhoneCodeModal})()`,vm.createContext(verifySandbox));
+  const open=vm.runInContext(`(()=>{let phoneVerifyInFlight=false;let phoneConfirmation=globalThis.confirmation;const $=globalThis.$,showSignInDialog=globalThis.showSignInDialog,openPhoneLoginModal=globalThis.openPhoneLoginModal,escapeHtml=globalThis.escapeHtml,setLoginProgress=globalThis.setLoginProgress,beginInteractiveLogin=globalThis.beginInteractiveLogin,failLoginPerformance=globalThis.failLoginPerformance,toast=globalThis.toast;${src};return openPhoneCodeModal})()`,vm.createContext(verifySandbox));
   open('+14035551234');
   const event={preventDefault(){}};
   const first=elements['phone-code-form'].onsubmit(event);

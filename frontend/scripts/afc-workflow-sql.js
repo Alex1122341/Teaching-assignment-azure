@@ -145,7 +145,11 @@
         if(!writeCapabilities||typeof writeCapabilities!=='object')writeCapabilities={requestLifecycle:false,decisions:false,approvedArtifactCreation:false,dateChange:false};
         loaded=true;if(force&&submitOutcomeUnconfirmed)submitOutcomeUnconfirmed=false;render();return requests
       }
-      catch(error){if(target)target.innerHTML='<p class="error">'+e(error?.message||'AFC requests could not be loaded.')+'</p>';throw error}
+      catch(error){
+        loaded=false;requests=[];writeCapabilities={};
+        if(target)target.innerHTML='<p class="error">'+e(error?.message||'AFC requests could not be loaded.')+'</p>';
+        throw error;
+      }
       finally{busy=false}
     }
 

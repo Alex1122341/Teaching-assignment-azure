@@ -56,3 +56,50 @@ test('all API entry pages load the SQL revocation guard and shared helper starts
  vm.runInNewContext(fs.readFileSync('frontend/scripts/faculty-access.js','utf8'),context);
  window.UCVM.init();const stop=window.UCVM.watch({uid:'person'},{});assert.equal(typeof stop,'function');assert.equal(starts,1);assert.equal(legacy,0);
 });
+
+function browserGuard({notification='before',fail=false}={}){
+ const fs=require('node:fs'),vm=require('node:vm');
+ const messages=[],navigations=[],events=[];
+ const element=()=>({setAttribute(){},append(...children){this.children=children;},focus(){}});
+ let notify;
+ const auth={currentUser:{uid:'synthetic-user'},onAuthStateChanged(fn){notify=fn;},async signOut(){
+  if(fail)throw Error('Sign out unavailable');
+  this.currentUser=null;
+  if(notification==='before')notify(null);
+ }};
+ const window={
+  document:{createElement:element,body:{replaceChildren(panel){messages.push(panel.children[0].textContent);}}},
+  CustomEvent:class{constructor(type,options){this.detail=options.detail;}},
+  dispatchEvent(event){events.push(event.detail.reason);},location:{replace:page=>navigations.push(page)},
+  addEventListener(){},setInterval(){},UCVM_PAWS_DATA:{effectiveAccess:async()=>access()}
+ };
+ vm.runInNewContext(fs.readFileSync('frontend/scripts/effective-access-guard.js','utf8'),{window});
+ const {guard}=window.UCVM_EFFECTIVE_ACCESS.start(auth);
+ notify(auth.currentUser);
+ return {auth,guard,events,messages,navigations,notify,signOut:()=>window.UCVM_EFFECTIVE_ACCESS.signOut()};
+}
+
+test('a deliberate Calendar sign-out retires pending access and returns to public login for either observer order',async()=>{
+ for(const notification of ['before','after']){
+  const h=browserGuard({notification});const generation=h.guard.capture();
+  await h.signOut();
+  if(notification==='after')h.notify(null);
+  assert.equal(h.auth.currentUser,null);
+  assert.equal(h.guard.current(generation),false);
+  assert.deepEqual(h.messages,[]);
+  assert.deepEqual(h.events,['signed_out']);
+  assert.deepEqual(h.navigations,['index.html']);
+ }
+});
+
+test('a failed sign-out keeps the session and an unexpected auth loss still shows revocation',async()=>{
+ const h=browserGuard({fail:true});
+ const generation=h.guard.capture();
+ await assert.rejects(h.signOut,/Sign out unavailable/);
+ assert.equal(h.guard.current(generation),true);
+ assert.deepEqual(h.navigations,[]);
+ h.auth.currentUser=null;h.notify(null);
+ assert.equal(h.guard.current(generation),false);
+ assert.deepEqual(h.events,['changed']);
+ assert.deepEqual(h.messages,['Your access has changed']);
+});

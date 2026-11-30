@@ -60,6 +60,7 @@
   let phoneSendInFlight = false;
   let phoneVerifyInFlight = false;
   let interactiveLoginMethod = null;
+  const localSignInSettings = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
 
   function loginPerformance() {
     return window.UCVM_LOGIN_PERFORMANCE || null;
@@ -204,12 +205,11 @@
   }
 
   function showSessionRestoreGate(){
-    const copy=$('gate-copy');if(copy)copy.textContent='Restoring your PAWS session…';
     $('gate-sign-in')?.classList.add('hidden');$('gate-auth-setup')?.classList.add('hidden');
   }
   function showSignedOutGate(){
-    const copy=$('gate-copy');if(copy)copy.textContent='Sign in with your authorized UCVM account to continue.';
-    $('gate-sign-in')?.classList.remove('hidden');$('gate-auth-setup')?.classList.remove('hidden');
+    $('gate-sign-in')?.classList.remove('hidden');
+    $('gate-auth-setup')?.classList.toggle('hidden', !localSignInSettings);
   }
   function prefetchDashboardShell(){
     const assets=[['faculty-admin.html','document'],['faculty-admin.css','style'],['faculty-admin.js','script'],['dashboard-view-model.js','script']];
@@ -1043,8 +1043,9 @@
     $('dark-toggle').addEventListener('click', () => { document.documentElement.classList.toggle('dark'); $('dark-toggle').textContent = document.documentElement.classList.contains('dark') ? 'Light' : 'Moon'; });
     initializeScheduleFilters();
     $('account-toggle').addEventListener('click', () => currentUser ? openAccountModal() : openLoginModal());
+    $('auth-setup-btn').classList.toggle('hidden', !localSignInSettings);
     $('auth-setup-btn').addEventListener('click', openAuthSetupModal);
-    $('gate-sign-in').addEventListener('click', openLoginModal);
+    $('gate-sign-in').addEventListener('click', () => openLoginModal());
     $('gate-auth-setup').addEventListener('click', openAuthSetupModal);
     $('bulk-add-session-btn').addEventListener('click', openBulkSessionForm);
     $('add-session-btn').addEventListener('click', () => openSessionForm());
@@ -2175,6 +2176,8 @@
           scheduleOptionalFacultyEnrichment(user, profile);
         } catch (err) {
           console.error('[SQL access profile]', err);
+          // The access guard can replace the timetable before routing to the password page.
+          if (!$('auth-gate')) return;
           const preliminaryOutcome=window.UCVM_AUTH_CONTINUITY.classifyAuthError(err);
           const sameUser=Boolean(auth?.currentUser && auth.currentUser.uid===user.uid);
           if(shouldAutoRetryAccess(preliminaryOutcome,recoveryAttempt,sameUser)){
@@ -2227,7 +2230,7 @@
           sessions = [];
           updateAuthUI();
           showSignedOutGate();
-          setAppLocked(true, 'Sign in required to view the timetable.');
+          setAppLocked(true, 'Sign in to view the teaching schedule.');
           setLoginProgress('', false);
           return;
         }
@@ -2243,7 +2246,7 @@
 
         if (email) {
           if (!isAllowedEmail(email)) {
-            const message='This email is outside the allowed local domain.';
+            const message='Use the email address registered for your PAWS account.';
             failLoginPerformance('identity-policy');
             settleInteractiveLogin(false);
             setLoginProgress(message, false);
@@ -2256,7 +2259,7 @@
           identity = email;
         } else if (phone) {
           if (!isAllowedPhone(phone)) {
-            const message='This phone number is outside the optional local phone list.';
+            const message='Use the phone number registered for your PAWS account.';
             failLoginPerformance('identity-policy');
             settleInteractiveLogin(false);
             setLoginProgress(message, false);
@@ -2268,7 +2271,7 @@
           provider = 'phone';
           identity = phone;
         } else {
-          const message='This Firebase account has neither an email nor a phone number.';
+          const message='Your PAWS account needs an email address or phone number. Contact the ADFAD office.';
           failLoginPerformance('identity-policy');
           settleInteractiveLogin(false);
           setLoginProgress(message, false);
@@ -2285,7 +2288,7 @@
       dot.classList.remove('online');
       dot.style.background = 'var(--danger)';
       text.textContent = 'Firebase Auth unavailable';
-      setAppLocked(true, 'Firebase Authentication is unavailable. Check your connection or setup.');
+      setAppLocked(true, 'Sign-in is unavailable. Check your connection and reload the page to try again.');
       setLoginProgress('', false);
       console.error('[Firebase init]', err);
     }
@@ -2302,19 +2305,18 @@
     return true;
   }
 
-  function openLoginModal() {
+  function openLoginModal(focusId = 'choose-email') {
     if (requireLocalhost()) return;
-    if (!authInitialized || !auth) { toast('Firebase Authentication is not initialized.', true); return; }
-    showModal(`
-      <div class="modal-header"><div class="modal-title">Sign in to UCVM Timetable</div><div class="modal-subtitle">Sign in with your authorized account to view the live timetable.</div></div>
+    if (!authInitialized || !auth) { toast('Sign-in is unavailable. Reload the page to try again.', true); return; }
+    showSignInDialog(`
+      <div class="modal-header"><div class="modal-title" id="sign-in-title">Sign in to UCVM Timetable</div></div>
       <div class="modal-body">
-        <div class="login-cheatsheet"><strong>Firebase project:</strong> Tester Teaching (<code>tester-teaching</code>)<br>Enable the matching provider in Firebase Authentication. Your Firebase UID must also have an active reviewed row in VetMed-Ops <code>paws.UserProfile</code>, authorized by the PAWS University API.</div>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
           <button type="button" class="btn btn-primary" id="choose-email" style="padding:16px">Email + Password</button>
           <button type="button" class="btn btn-primary" id="choose-phone" style="padding:16px">Phone + SMS Code</button>
         </div>
       </div>
-      <div class="modal-footer"><span></span><button class="btn btn-secondary" id="login-choice-close">Cancel</button></div>`);
+      <div class="modal-footer"><span></span><button class="btn btn-secondary" id="login-choice-close">Cancel</button></div>`, focusId);
     $('choose-email').onclick = openEmailLoginModal;
     $('choose-phone').onclick = openPhoneLoginModal;
     $('login-choice-close').onclick = closeModal;
@@ -2322,14 +2324,14 @@
 
   function openEmailLoginModal() {
     clearRecaptcha();
-    showModal(`
-      <div class="modal-header"><div class="modal-title">Email Sign In</div><div class="modal-subtitle">Uses Firebase Email/Password authentication.</div></div>
+    showSignInDialog(`
+      <div class="modal-header"><div class="modal-title" id="sign-in-title">Email Sign In</div></div>
       <form id="email-login-form"><div class="modal-body">
-        <div class="login-cheatsheet">Use the email address registered by the ADFAD Owner. New faculty accounts must change their temporary password after signing in.</div>
-        <div class="form-field"><label class="form-label">Email</label><input class="form-input" id="login-email" name="email" type="email" placeholder="name@ucalgary.ca" autocomplete="username" required></div>
-        <div class="form-field"><label class="form-label">Password</label><input class="form-input" id="login-password" name="password" type="password" autocomplete="current-password" required></div>
+        <p class="form-hint">Use the email address registered for your PAWS account.</p>
+        <div class="form-field"><label class="form-label" for="login-email">Email</label><input class="form-input" id="login-email" name="email" type="email" placeholder="name@ucalgary.ca" autocomplete="username" required></div>
+        <div class="form-field"><label class="form-label" for="login-password">Password</label><input class="form-input" id="login-password" name="password" type="password" autocomplete="current-password" required></div>
         <p id="email-login-status" class="form-hint login-status" role="status" aria-live="polite" style="min-height:20px;margin-top:10px"></p>
-      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="email-back">Back</button><button class="btn btn-primary" id="email-login-submit" type="submit">Sign in with Email</button></div></form>`);
+      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="email-back">Back</button><button class="btn btn-primary" id="email-login-submit" type="submit">Sign in with Email</button></div></form>`, 'login-email');
     $('email-back').onclick = () => { if (!emailLoginInFlight) openLoginModal(); };
     $('email-login-form').onsubmit = async e => {
       e.preventDefault();
@@ -2348,18 +2350,17 @@
       } catch (err) {
         console.error('[Email sign-in]', err);
         const code = err && err.code ? err.code : '';
-        let msg = err && err.message ? err.message : 'Email sign-in failed.';
-        if (code === 'auth/operation-not-allowed') msg = 'Enable Email/Password in Tester Teaching > Authentication > Sign-in method.';
+        let msg = 'Could not sign in. Check your connection and try again.';
+        if (code === 'auth/operation-not-allowed') msg = 'Email sign-in is unavailable. Try signing in by phone or contact the ADFAD office.';
         else if (code === 'auth/invalid-email') msg = 'The email address is not valid.';
-        else if (code === 'auth/user-disabled') msg = 'This Firebase user is disabled.';
-        else if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') msg = 'Email or password is incorrect, or the Firebase user has not been created yet.';
+        else if (code === 'auth/user-disabled') msg = 'Your account is disabled. Contact the ADFAD office for help.';
+        else if (code === 'auth/user-not-found' || code === 'auth/wrong-password' || code === 'auth/invalid-credential') msg = 'Check your email and password, then try again.';
         else if (code === 'auth/too-many-requests') msg = 'Too many failed attempts. Try again later.';
         failLoginPerformance('firebase-auth');
         emailLoginInFlight = false;
         submit.disabled = false;
         back.disabled = false;
         setLoginProgress(msg, false);
-        toast(msg, true);
       }
     };
   }
@@ -2374,21 +2375,21 @@
   function openPhoneLoginModal() {
     clearRecaptcha();
     phoneConfirmation = null;
-    showModal(`
-      <div class="modal-header"><div class="modal-title">Phone Sign In</div><div class="modal-subtitle">Firebase sends an SMS verification code after reCAPTCHA.</div></div>
+    showSignInDialog(`
+      <div class="modal-header"><div class="modal-title" id="sign-in-title">Phone Sign In</div></div>
       <form id="phone-login-form"><div class="modal-body">
-        <div class="login-cheatsheet"><strong>Firebase setup:</strong> Authentication > Sign-in method > enable <strong>Phone</strong>.<br>Canadian numbers can be entered as <code>4035551234</code> or <code>+14035551234</code>. For repeated testing, Firebase test phone numbers are recommended.</div>
-        <div class="form-field"><label class="form-label">Phone number</label><input class="form-input" id="login-phone" type="tel" placeholder="+14035551234" autocomplete="tel" required></div>
-        <div class="form-field"><label class="form-label">reCAPTCHA</label><div id="recaptcha-container" style="min-height:78px;padding-top:4px"></div></div>
+        <p class="form-hint">Use the phone number registered for your PAWS account.</p>
+        <div class="form-field"><label class="form-label" for="login-phone">Phone number</label><input class="form-input" id="login-phone" type="tel" placeholder="+14035551234" autocomplete="tel" required></div>
+        <div class="form-field"><div class="form-label">Security check</div><div id="recaptcha-container" style="min-height:78px;padding-top:4px"></div></div>
         <p id="phone-login-status" class="form-hint login-status" role="status" aria-live="polite" style="min-height:20px;margin-top:10px"></p>
-      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="phone-back">Back</button><button class="btn btn-primary" id="phone-send-submit" type="submit">Send SMS Code</button></div></form>`);
-    $('phone-back').onclick = () => { if (!phoneSendInFlight) openLoginModal(); };
+      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="phone-back">Back</button><button class="btn btn-primary" id="phone-send-submit" type="submit">Send SMS Code</button></div></form>`, 'login-phone');
+    $('phone-back').onclick = () => { if (!phoneSendInFlight) openLoginModal('choose-phone'); };
     try {
       recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { size: 'normal' });
       recaptchaVerifier.render().catch(err => console.error('[reCAPTCHA render]', err));
     } catch (err) {
       console.error('[reCAPTCHA init]', err);
-      toast('Could not initialize reCAPTCHA. Make sure you opened http://localhost:8765/.', true);
+      setLoginProgress('The security check could not load. Reload the page and try again.', false);
     }
     $('phone-login-form').onsubmit = async e => {
       e.preventDefault();
@@ -2413,31 +2414,30 @@
       } catch (err) {
         console.error('[Phone sign-in]', err);
         const code = err && err.code ? err.code : '';
-        let msg = err && err.message ? err.message : 'Could not send SMS code.';
-        if (code === 'auth/operation-not-allowed') msg = 'Enable Phone in Tester Teaching > Authentication > Sign-in method.';
+        let msg = 'Could not send a verification code. Try again.';
+        if (code === 'auth/operation-not-allowed' || code === 'auth/unauthorized-domain') msg = 'Phone sign-in is unavailable. Try signing in by email or contact the ADFAD office.';
         else if (code === 'auth/invalid-phone-number') msg = 'The phone number is invalid. Use +1 followed by the Canadian number.';
-        else if (code === 'auth/unauthorized-domain') msg = 'Add localhost in Tester Teaching > Authentication > Settings > Authorized domains.';
-        else if (code === 'auth/quota-exceeded') msg = 'Firebase SMS quota has been exceeded. Use a Firebase test phone number or try later.';
-        else if (code === 'auth/captcha-check-failed') msg = 'reCAPTCHA verification failed. Reload and try again.';
-        else if (code === 'auth/too-many-requests') msg = 'Too many SMS requests. Use a Firebase test phone number or wait before trying again.';
+        else if (code === 'auth/quota-exceeded' || code === 'auth/too-many-requests') msg = 'Too many code requests. Wait before trying again.';
+        else if (code === 'auth/captcha-check-failed') msg = 'The security check failed. Complete it again before requesting a new code.';
         phoneSendInFlight = false;
         submit.disabled = false;
         back.disabled = false;
         setLoginProgress(msg, false);
         toast(msg, true);
         clearRecaptcha();
-        setTimeout(openPhoneLoginModal, 250);
+        const form = $('phone-login-form');
+        setTimeout(() => { if (form && $('phone-login-form') === form) openPhoneLoginModal(); }, 250);
       }
     };
   }
 
   function openPhoneCodeModal(phone) {
-    showModal(`
-      <div class="modal-header"><div class="modal-title">Enter SMS Code</div><div class="modal-subtitle">Verification code sent to ${escapeHtml(phone)}.</div></div>
+    showSignInDialog(`
+      <div class="modal-header"><div class="modal-title" id="sign-in-title">Enter SMS Code</div><div class="modal-subtitle">Verification code sent to ${escapeHtml(phone)}.</div></div>
       <form id="phone-code-form"><div class="modal-body">
-        <div class="form-field"><label class="form-label">6-digit verification code</label><input class="form-input" id="phone-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
+        <div class="form-field"><label class="form-label" for="phone-code">6-digit verification code</label><input class="form-input" id="phone-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="123456" required></div>
         <p id="phone-code-status" class="form-hint login-status" role="status" aria-live="polite" style="min-height:20px;margin-top:10px"></p>
-      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="code-back">Use another number</button><button class="btn btn-primary" id="phone-verify-submit" type="submit">Verify & Sign In</button></div></form>`);
+      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="code-back">Use another number</button><button class="btn btn-primary" id="phone-verify-submit" type="submit">Verify & Sign In</button></div></form>`, 'phone-code');
     $('code-back').onclick = () => { if (!phoneVerifyInFlight) openPhoneLoginModal(); };
     $('phone-code-form').onsubmit = async e => {
       e.preventDefault();
@@ -2457,7 +2457,7 @@
       } catch (err) {
         console.error('[Phone code confirm]', err);
         const codeName = err && err.code ? err.code : '';
-        let msg = err && err.message ? err.message : 'Verification failed.';
+        let msg = 'Could not verify the code. Try again.';
         if (codeName === 'auth/invalid-verification-code') msg = 'The SMS code is incorrect.';
         else if (codeName === 'auth/code-expired') msg = 'The SMS code expired. Request a new one.';
         failLoginPerformance('firebase-auth');
@@ -2471,8 +2471,9 @@
   }
 
   function openAuthSetupModal() {
-    showModal(`
-      <div class="modal-header"><div class="modal-title">Local Authentication Preferences</div><div class="modal-subtitle">Firebase Authentication signs users in. The PAWS University API checks the VetMed-Ops paws.UserProfile to authorize Beta access.</div></div>
+    if (!localSignInSettings) return;
+    showSignInDialog(`
+      <div class="modal-header"><div class="modal-title" id="sign-in-title">Local Authentication Preferences</div><div class="modal-subtitle">Firebase Authentication signs users in. The PAWS University API checks the VetMed-Ops paws.UserProfile to authorize Beta access.</div></div>
       <form id="auth-setup-form"><div class="modal-body">
         <div class="login-cheatsheet">
           <strong>Firebase test project:</strong> Tester Teaching (<code>tester-teaching</code>)<br><br>
@@ -2483,11 +2484,11 @@
           4. Timetable session reads use the PAWS University API backed by VetMed-Ops. Optional legacy Firestore enrichment is not authorization authority.<br><br>
           Local settings below are only client-side convenience checks and display preferences.
         </div>
-        <div class="form-field"><label class="form-label">Allowed email domain</label><input class="form-input" id="auth-domain" value="${escapeHtml(authSettings.allowedDomain)}" placeholder="ucalgary.ca"><div class="form-hint">Optional local pre-check only. Server authorization remains with the PAWS University API and VetMed-Ops UserProfile.</div></div>
+        <div class="form-field"><label class="form-label" for="auth-domain">Allowed email domain</label><input class="form-input" id="auth-domain" value="${escapeHtml(authSettings.allowedDomain)}" placeholder="ucalgary.ca"><div class="form-hint">Optional local pre-check only. Server authorization remains with the PAWS University API and VetMed-Ops UserProfile.</div></div>
         <div class="form-field"><label class="form-label">Allowed phone number(s) - optional</label><textarea class="form-input" id="auth-allowed-phones" rows="3" placeholder="+14035551234, +14035555678">${escapeHtml(authSettings.allowedPhones)}</textarea><div class="form-hint">Leave blank to skip this local phone pre-check. Server authorization remains with the PAWS University API and VetMed-Ops UserProfile.</div></div>
         <div class="form-field"><label class="form-label">Instructor mapping</label><input class="form-input" id="auth-instructor" value="${escapeHtml(authSettings.instructorAlias)}" placeholder="Faculty 001"><div class="form-hint">Fallback display mapping for My Timetable. When present, the SQL profile FacultyId remains authoritative.</div></div>
         <div class="login-cheatsheet"><strong>Local test URL:</strong><br><code>http://localhost:8765/</code></div>
-      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="auth-setup-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save Local Settings</button></div></form>`);
+      </div><div class="modal-footer"><button type="button" class="btn btn-secondary" id="auth-setup-cancel">Cancel</button><button class="btn btn-primary" type="submit">Save Local Settings</button></div></form>`, 'auth-domain');
     $('auth-setup-cancel').onclick = closeModal;
     $('auth-setup-form').onsubmit = e => {
       e.preventDefault();
@@ -2722,6 +2723,33 @@
 
   function resetTestData() { toast('There is no bundled timetable in V9.7. Use Faculty Dashboard → Teaching Summary → Replace & Sync All Faculty Summaries.', true); }
 
+  function showSignInDialog(content, focusId) {
+    const modal = $('modal');
+    if (!modal.signInTrigger) modal.signInTrigger = document.activeElement;
+    showModal(content);
+    const dialog = modal.querySelector('.modal-box');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    dialog.setAttribute('aria-labelledby', 'sign-in-title');
+    $('modal-x').setAttribute('aria-label', 'Close sign-in dialog');
+    dialog.addEventListener('keydown', event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal();
+      } else if (event.key === 'Tab') {
+        const focusable = [...dialog.querySelectorAll('button, input, textarea, iframe, a[href], [tabindex]')]
+          .filter(element => element.tabIndex >= 0 && !element.disabled && element.getClientRects().length);
+        const first = focusable[0], last = focusable.at(-1);
+        const boundary = event.shiftKey ? first : last;
+        if (document.activeElement === boundary) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }
+    });
+    $(focusId).focus();
+  }
+
   function showModal(content) {
     const m = $('modal');
     m.innerHTML = `<div class="modal-backdrop"></div><div class="modal-box"><div class="modal-strip"></div><button class="modal-close" id="modal-x">x</button>${content}</div>`;
@@ -2732,9 +2760,13 @@
   }
   function closeModal() {
     clearRecaptcha();
-    $('modal').classList.remove('open');
-    $('modal').innerHTML = '';
+    const modal = $('modal');
+    const trigger = modal.signInTrigger;
+    delete modal.signInTrigger;
+    modal.classList.remove('open');
+    modal.innerHTML = '';
     $('auth-gate').inert = false;
+    if (trigger?.getClientRects().length) trigger.focus();
   }
   function toast(message, error=false) {
     const t = $('toast'); t.textContent = message; t.classList.toggle('error', error); t.classList.add('show');

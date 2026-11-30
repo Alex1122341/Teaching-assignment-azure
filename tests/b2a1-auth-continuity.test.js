@@ -363,7 +363,7 @@ test('C6 explicit identity-policy sign-outs remain in the timetable auth path', 
   const source = read('timetable.js');
   assert.match(source, /isAllowedEmail[\s\S]{0,400}signOut/, 'disallowed email domain still signs out');
   assert.match(source, /isAllowedPhone[\s\S]{0,400}signOut/, 'disallowed phone still signs out');
-  assert.match(source, /neither an email nor a phone number[\s\S]{0,200}signOut|signOut[\s\S]{0,200}neither an email nor a phone number/, 'identity without email/phone still signs out');
+  assert.match(source, /identity = phone;\s*} else \{[\s\S]{0,500}await auth\.signOut\(\)/, 'identity without email/phone still signs out');
 });
 
 test('C7 Firebase LOCAL persistence is retained', () => {

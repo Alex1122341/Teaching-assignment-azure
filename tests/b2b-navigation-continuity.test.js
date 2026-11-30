@@ -46,7 +46,8 @@ test('timetable initial gate hides sign-in actions until Firebase proves there i
   const html=read('index.html');
   assert.match(html,/<button[^>]*class="[^"]*hidden[^"]*"[^>]*id="gate-sign-in"/);
   assert.match(html,/<button[^>]*class="[^"]*hidden[^"]*"[^>]*id="gate-auth-setup"/);
-  assert.match(html,/id="gate-copy"/);
+  assert.match(html,/id="gate-status"[^>]*role="status"/);
+  assert.doesNotMatch(html,/Local Auth Setup/);
   const source=read('timetable.js');
   const authStart=source.indexOf('auth.onAuthStateChanged');
   const noUser=source.slice(source.indexOf('if (!user) {',authStart),source.indexOf('ensureRestoredLoginPerformance',authStart));

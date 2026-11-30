@@ -3,10 +3,11 @@
  if(typeof module==='object'&&module.exports)module.exports=api;
  if(!root?.document)return;
  let controller;
- root.UCVM_EFFECTIVE_ACCESS={start(auth){
+ root.UCVM_EFFECTIVE_ACCESS={signOut(){return controller.signOut();},start(auth){
   if(controller)return controller;
   const guard=api.createEffectiveAccessGuard({load:()=>root.UCVM_PAWS_DATA.effectiveAccess(),onChange:reason=>{
    root.dispatchEvent(new root.CustomEvent('paws-access-invalidated',{detail:{reason}}));
+   if(reason==='signed_out')return;
    const panel=root.document.createElement('main');panel.className='user-shell';panel.setAttribute('role','alert');
    const title=root.document.createElement('h1');title.textContent=reason==='unverified'?'Access could not be checked':'Your access has changed';
    const message=root.document.createElement('p');message.textContent='Reload to verify your current access before continuing.';
@@ -17,12 +18,23 @@
   }});
   root.UCVM_EFFECTIVE_ACCESS.guard=guard;
   const stop=guard.start(root,()=>Boolean(auth.currentUser)&&!root.PAWS_SUPPORT?.contextId?.());
-  let initialUid=null;
+  let initialUid=null,signingOutUid=null;
   const unsubscribe=auth.onAuthStateChanged(user=>{
-   if(initialUid&&initialUid!==user?.uid){guard.invalidate('changed');return;}
+   if(initialUid&&initialUid!==user?.uid){guard.invalidate(!user&&initialUid===signingOutUid?'signed_out':'changed');return;}
    if(user){initialUid=user.uid;if(!root.PAWS_SUPPORT?.contextId?.())void guard.check().catch(()=>{});}
   });
-  controller={guard,stop(){stop();unsubscribe?.();}};return controller;
+  controller={guard,
+   async signOut(){
+    signingOutUid=auth.currentUser?.uid;
+    try{
+     await auth.signOut();
+     if(auth.currentUser)throw Error('The authentication session is still active.');
+     guard.invalidate('signed_out');
+     root.location.replace('index.html');
+    }finally{signingOutUid=null;}
+   },
+   stop(){stop();unsubscribe?.();}
+  };return controller;
  }};
 })(typeof window==='undefined'?null:window,function(){
  'use strict';

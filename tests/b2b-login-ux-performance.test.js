@@ -223,10 +223,13 @@ test('9. successful interactive login settles the in-flight state after T7',()=>
 test('10. login modal stays open until protected UI reaches T7',()=>{
   const s=timetable();
   const start=s.indexOf('async function bootstrapForUser');
-  const body=s.slice(start,start+3300);
+  const end=s.indexOf('\n      auth.onAuthStateChanged',start);
+  assert.ok(start>=0&&end>start);
+  const body=s.slice(start,end);
   const unlock=body.indexOf('setAppLocked(false)');
+  const ready=body.indexOf("markLoginStage('T7')");
   const close=body.indexOf('closeModal()');
-  assert.ok(unlock>=0&&close>unlock,'modal closes only after unlock');
+  assert.ok(unlock>=0&&ready>unlock&&close>ready,'modal closes only after unlock and T7');
 });
 test('11. restored session shows saved-login checking rather than Signing in',()=>{
   const s=timetable();

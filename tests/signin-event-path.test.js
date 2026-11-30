@@ -99,9 +99,11 @@ function createHarness(source, html) {
     setViewButtons: noOp,
     requireLocalhost: () => false,
     authInitialized: true,
+    localSignInSettings: false,
     auth: {},
     toast() {},
     showModal() { modalVisible = true; },
+    showSignInDialog() { modalVisible = true; },
     openEmailLoginModal() {},
     openPhoneLoginModal() {},
     closeModal() {},
@@ -125,7 +127,7 @@ function createHarness(source, html) {
   sandbox.__recordOpenLogin = () => { openLoginCalls += 1; };
   sandbox.globalThis = sandbox;
   const bind = functionSource(source, 'bindControls');
-  const open = functionSource(source, 'openLoginModal').replace('function openLoginModal()', 'function openLoginModalOriginal()');
+  const open = functionSource(source, 'openLoginModal').replace('function openLoginModal(', 'function openLoginModalOriginal(');
   const context = vm.createContext(sandbox);
   vm.runInContext(`${open}\nfunction openLoginModal(){ __recordOpenLogin(); return openLoginModalOriginal(); }\n${bind}\nbindControls();`, context, { timeout: 1000 });
 
@@ -149,7 +151,7 @@ for (const [label, read] of [['frozen runtime', readFrozen], ['current branch', 
     // These are the auth-state render functions that hide/reveal the gate controls.
     const showSignedOut = functionSource(source, 'showSignedOutGate');
     const showRestore = functionSource(source, 'showSessionRestoreGate');
-    const context = vm.createContext({ $: id => harness.elements.get(id) || null });
+    const context = vm.createContext({ $: id => harness.elements.get(id) || null, localSignInSettings: false });
     vm.runInContext(`${showRestore}\n${showSignedOut}\nshowSessionRestoreGate(); showSignedOutGate();`, context);
     assert.strictEqual(harness.elements.get('gate-sign-in'), originalNode, 'auth gate render does not replace the button');
     assert.equal(button.classList.contains('hidden'), false, 'signed-out render reveals the same button node');

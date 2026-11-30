@@ -13,6 +13,8 @@
     ?root.PAWS_API_ORIGIN_CONFIG
     :typeof module==='object'&&module.exports?require('./paws-api-origin.js'):null;
   const API_ORIGIN=originConfig&&originConfig.apiOrigin;
+  const AFC_REQUESTS_PATH='/api/v1/afc-requests';
+  const AFC_CAPABILITIES_PATH=AFC_REQUESTS_PATH+'/write-capabilities';
 
   function validateApiOrigin(origin){
     let parsed;
@@ -50,9 +52,10 @@
     function checkGeneration(generation){if(generation!==undefined&&!guard()?.current(generation)){const error=Error('Your effective access changed. Reload before continuing.');error.code='ACCESS_CHANGED';error.status=403;throw error;}}
 
     // Translates a response into the existing error contract: {status, code, message}.
-    async function settle(response){
+    async function settle(response,{path,method='GET',generation}={}){
       const body=await safeJson(response);
       if(!response.ok){
+        checkGeneration(generation);
         const error=new Error(body?.error?.message||'The PAWS data service is unavailable.');
         error.code=body?.error?.code||('HTTP_'+response.status);
         error.status=response.status;
@@ -61,7 +64,12 @@
         if(body?.error?.currentRevision!==undefined)error.currentRevision=body.error.currentRevision;
         if(Array.isArray(body?.rows))error.rows=body.rows;
         if(typeof body?.operationId==='string')error.operationId=body.operationId;
-        guard()?.reject(error);
+        if(generation!==undefined&&method==='GET'&&error.status===403&&error.code==='ROLE_DENIED'&&
+          (path===AFC_REQUESTS_PATH||path===AFC_CAPABILITIES_PATH)){
+          // AFC scope is narrower than Calendar scope. Verify the binding before leaving this denial with AFC.
+          await guard().check();
+          checkGeneration(generation);
+        }else guard()?.reject(error);
         throw error;
       }
       return body;
@@ -125,7 +133,7 @@
 
     async function request(path,options={}){
       const generation=path==='/api/v1/access/self'?undefined:guard()?.capture();
-      const body=await settle(await authenticatedResponse(path,options));
+      const body=await settle(await authenticatedResponse(path,options),{path,method:options.method,generation});
       if(path==='/api/v1/access/self')guard()?.observe(body.access);else checkGeneration(generation);
       if(path==='/api/v1/me'){guard()?.observeProfile?.(body.profile);checkGeneration(generation);}
       if(path==='/api/v1/me'&&typeof root?.dispatchEvent==='function'&&typeof root?.CustomEvent==='function')root.dispatchEvent(new root.CustomEvent('paws-profile',{detail:body}));
@@ -343,7 +351,7 @@
       async refreshWriteCapabilities(){
         // Fail closed while reloading capabilities, including when the account or API changes.
         writeCapabilities=Object.freeze({...writeCapabilities,sessionEdit:false,sessionBatchEdit:false,sessionCreate:false,afcSingle:false,afcBatch:false,requestLifecycle:false,decisions:false,approvedArtifactCreation:false,dateChange:false});
-        const body=await request('/api/v1/afc-requests/write-capabilities');
+        const body=await request(AFC_CAPABILITIES_PATH);
         const value=body&&typeof body.writeCapabilities==='object'?body.writeCapabilities:{};
         writeCapabilities=Object.freeze({...writeCapabilities,
           sessionEdit:value.sessionEdit===true,
@@ -701,7 +709,7 @@
       commitCalendarActivityImport(batchId,input={}){return request('/api/v1/calendar-activity-imports/'+encodeURIComponent(String(batchId))+'/commit',{method:'POST',body:pickFields(input,['expectedVersion','manifestSha256','sourceSha256','idempotencyKey','confirm'])});},
       resolveCalendarActivityTime(activityId,input={}){return request('/api/v1/calendar-activities/'+encodeURIComponent(String(activityId))+'/time-evidence',{method:'POST',body:pickFields(input,['expectedVersion','date','startTime','endTime','evidenceRef','evidenceNote'])});},
       async listAfcRequests(){
-        const body=await request('/api/v1/afc-requests');
+        const body=await request(AFC_REQUESTS_PATH);
         return Array.isArray(body.afcRequests)?body.afcRequests:[];
       },
       async afcWriteCapabilities(){

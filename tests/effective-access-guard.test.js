@@ -81,17 +81,15 @@ function browserFixture(load=async()=>access()){
  return {root,auth,guard,state,body,events,navigations,storage,privateRow};
 }
 
-test('initial anonymous state does not redirect; logout blocks old generation, clears private DOM and replaces the document',async()=>{
+test('initial anonymous state does not redirect; deliberate logout blocks old generation, clears private surfaces and replaces the document',async()=>{
  const h=browserFixture();
  h.state(null);assert.equal(h.navigations.length,0);assert.equal(h.guard.current(h.guard.capture()),true);
  h.state({uid:'synthetic-a'});await h.guard.check();
  const oldGeneration=h.guard.capture();assert.equal(h.guard.current(oldGeneration),true);
- h.state(null);
+ await h.root.UCVM_EFFECTIVE_ACCESS.signOut();
  assert.deepEqual(h.events.map(event=>event.reason),['signed_out']);
- assert.equal(h.events[0].privateStillPresent,true,'clear events are dispatched before DOM replacement');
+ assert.equal(h.events[0].privateStillPresent,true,'listeners may synchronously clear the current document');
  assert.equal(h.guard.current(oldGeneration),false);assert.equal(h.guard.current(h.guard.capture()),false);
- assert.equal(h.body.children.includes(h.privateRow),false);
- assert.equal(h.body.children[0].children[0].textContent,'Signed out');
  assert.deepEqual(h.navigations,['index.html']);
  assert.equal(h.storage.has('paws-support-context-v1'),false);assert.equal(h.storage.has('ucvm_session_notice_v1'),true);
  h.state(null);assert.deepEqual(h.navigations,['index.html']);
@@ -111,7 +109,7 @@ test('non-null identity change, SQL revocation and unverifiable authority stay b
   action(h);assert.equal(h.guard.current(token),false);assert.deepEqual(h.events.map(e=>e.reason),[reason]);
   assert.equal(h.body.children.includes(h.privateRow),false);assert.deepEqual(h.navigations,[]);
   assert.equal(h.body.children[0].children[0].textContent,reason==='unverified'?'Access could not be checked':'Your access has changed');
-  h.state(null);assert.deepEqual(h.navigations,['index.html'],'a blocked page can still sign out');
+  await h.root.UCVM_EFFECTIVE_ACCESS.signOut();assert.deepEqual(h.navigations,['index.html'],'a blocked page can still sign out');
   assert.equal(h.guard.current(h.guard.capture()),false);
  }
 });
@@ -124,23 +122,72 @@ test('failed authority recheck still invalidates and late successful reads canno
  assert.equal(h.navigations.length,0);
  let resolve;
  const r=browserFixture(()=>new Promise(done=>{resolve=done;}));r.state({uid:'synthetic-a'});const pending=r.guard.check();
- await Promise.resolve();const old=r.guard.capture();r.state(null);resolve(access());await pending;
+ await Promise.resolve();const old=r.guard.capture();await r.root.UCVM_EFFECTIVE_ACCESS.signOut();resolve(access());await pending;
  assert.equal(r.guard.current(old),false);assert.deepEqual(r.events.map(e=>e.reason),['signed_out']);
 });
 
 test('timetable stops its auth callback before touching replaced controls and clears private caches on terminal events',()=>{
  const source=require('node:fs').readFileSync('frontend/scripts/timetable.js','utf8');
  const listener=source.slice(source.indexOf("window.addEventListener('paws-access-invalidated'"),source.indexOf('auth.onAuthStateChanged(async user =>'));
- for(const fragment of ['currentUser=null','sessions=[]','renderedSessions=[]','sessionSelection.clear()','sessionCache.clear()','invalidateAllSessions()','unsubscribeFacultyDirectory()','currentFacultyRecord=null','workingActivityCache?.invalidate()'])assert.ok(listener.includes(fragment),fragment);
+ for(const fragment of ['currentUser=null','sessions=[]','renderedSessions=[]','sessionSelection.clear()','sessionCache.clear()','invalidateAllSessions()','unsubscribeFacultyDirectory()','currentFacultyRecord=null','workingActivityCache?.invalidate()','publishPageData()','setAppLocked(true)'])assert.ok(listener.includes(fragment),fragment);
+ assert.match(source,/pageDataSubscribers\.add\(\(\)=>\{window\.PAWS_TASKS\?\.refresh\(\);\}\);/);
  const callback=source.slice(source.indexOf('auth.onAuthStateChanged(async user =>'),source.indexOf('if (!user) {',source.indexOf('auth.onAuthStateChanged(async user =>')));
  assert.match(callback,/if\(effectiveAccessBlocked\(\)\)return;/);
  const bootstrap=source.slice(source.indexOf('async function bootstrapForUser'),source.indexOf("window.addEventListener('paws-access-invalidated'"));
+ assert.match(source,/bootstrapStillCurrent=user=>[^;]+Boolean\(\$\('auth-gate'\)\)/);
  assert.match(bootstrap,/await getRoleProfile\(user\);\s*if\(!bootstrapStillCurrent\(user\)\)return;/);
- assert.match(bootstrap,/await window\.UCVM_PAWS_DATA\.refreshWriteCapabilities\(\);[\s\S]*?if\(!bootstrapStillCurrent\(user\)\)return;/);
+ assert.match(bootstrap,/if \(canEditExistingSqlSession\(\)\) \{\s*try \{ await window\.UCVM_PAWS_DATA\.refreshWriteCapabilities\(\);[\s\S]*?if\(!bootstrapStillCurrent\(user\)\)return;/);
 });
 
 test('actual cross-role API denial remains a terminal access change',()=>{
  const h=fixture();h.guard.observe(access({role:'adc',facultyId:null}));const token=h.guard.capture();
  h.guard.reject({status:403,code:'ROLE_DENIED'});
  assert.deepEqual(h.changes,['changed']);assert.equal(h.guard.current(token),false);
+});
+
+function browserGuard({notification='before',fail=false}={}){
+ const fs=require('node:fs'),vm=require('node:vm');
+ const messages=[],navigations=[],events=[];
+ const element=()=>({setAttribute(){},append(...children){this.children=children;},focus(){}});
+ let notify;
+ const auth={currentUser:{uid:'synthetic-user'},onAuthStateChanged(fn){notify=fn;},async signOut(){
+  if(fail)throw Error('Sign out unavailable');
+  this.currentUser=null;
+  if(notification==='before')notify(null);
+ }};
+ const window={
+  document:{createElement:element,body:{replaceChildren(panel){messages.push(panel.children[0].textContent);}}},
+  CustomEvent:class{constructor(type,options){this.detail=options.detail;}},
+  dispatchEvent(event){events.push(event.detail.reason);},location:{replace:page=>navigations.push(page)},
+  addEventListener(){},setInterval(){},UCVM_PAWS_DATA:{effectiveAccess:async()=>access()}
+ };
+ vm.runInNewContext(fs.readFileSync('frontend/scripts/effective-access-guard.js','utf8'),{window});
+ const {guard}=window.UCVM_EFFECTIVE_ACCESS.start(auth);
+ notify(auth.currentUser);
+ return {auth,guard,events,messages,navigations,notify,signOut:()=>window.UCVM_EFFECTIVE_ACCESS.signOut()};
+}
+
+test('a deliberate Calendar sign-out retires pending access and returns to public login for either observer order',async()=>{
+ for(const notification of ['before','after']){
+  const h=browserGuard({notification});const generation=h.guard.capture();
+  await h.signOut();
+  if(notification==='after')h.notify(null);
+  assert.equal(h.auth.currentUser,null);
+  assert.equal(h.guard.current(generation),false);
+  assert.deepEqual(h.messages,[]);
+  assert.deepEqual(h.events,['signed_out']);
+  assert.deepEqual(h.navigations,['index.html']);
+ }
+});
+
+test('a failed sign-out keeps the session and an unexpected auth loss still shows revocation',async()=>{
+ const h=browserGuard({fail:true});
+ const generation=h.guard.capture();
+ await assert.rejects(h.signOut,/Sign out unavailable/);
+ assert.equal(h.guard.current(generation),true);
+ assert.deepEqual(h.navigations,[]);
+ h.auth.currentUser=null;h.notify(null);
+ assert.equal(h.guard.current(generation),false);
+ assert.deepEqual(h.events,['changed']);
+ assert.deepEqual(h.messages,['Your access has changed']);
 });

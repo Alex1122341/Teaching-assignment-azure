@@ -124,16 +124,25 @@ test('notification reads and rendering are isolated across immediate and in-flig
  assert.equal(h.targets['swap-inbox-btn'].clicks,0);assert.equal(h.visible().length,0);
 });
 
-test('genuine AFC refusal still invalidates the actual data-client guard before notification rendering',async()=>{
+test('AFC refusal with a revoked account binding clears notifications through the actual data-client guard',async()=>{
  const h=notificationFixture(),user=noticeUser('faculty');
  const {createPawsDataClient}=require('../frontend/scripts/paws-data-client');
  const {createEffectiveAccessGuard}=require('../frontend/scripts/effective-access-guard');
  const events=[];
- const guard=createEffectiveAccessGuard({load:async()=>({allowed:true,status:'ready',role:'faculty',facultyId:'synthetic-faculty',version:'0000000000000001'}),onChange:reason=>{events.push(reason);h.feature.clearNotifications();}});
+ const binding={allowed:true,status:'ready',role:'faculty',facultyId:'synthetic-faculty',version:'0000000000000001'};
+ let revoked=false,checks=0;
+ const guard=createEffectiveAccessGuard({load:async()=>{
+  checks++;
+  return revoked?{...binding,allowed:false,status:'inactive'}:binding;
+ },onChange:reason=>{events.push(reason);h.feature.clearNotifications();}});
  const api=createPawsDataClient({accessGuard:guard,tokenProvider:async()=>'synthetic-token',fetchImpl:async url=>{
-  if(url.endsWith('/api/v1/afc-requests'))return {ok:false,status:403,json:async()=>({error:{code:'ROLE_DENIED'}})};
+  if(url.endsWith('/api/v1/afc-requests')){
+   revoked=true;
+   return {ok:false,status:403,json:async()=>({error:{code:'ROLE_DENIED'}})};
+  }
   return {ok:true,status:200,json:async()=>({requests:noticeSwaps})};
  }});
  await h.feature.showNotifications(user,{getUser:()=>user,api});
+ assert.equal(checks,2);
  assert.deepEqual(events,['changed']);assert.equal(guard.current(guard.capture()),false);assert.equal(h.visible().length,0);
 });

@@ -1,5 +1,12 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-01 repository and release evidence
+
+- **Beta main:** e5242d2b6bdc52e4c85b32f948cce2575c3ed598. [PR #173](https://github.com/Alex1122341/Teaching-assignment-azure/pull/173) merged at this SHA. Its [exact main build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46495147768/job/142117926987) passed and produced artifact 15413169896. The static release and rollback rehearsal used synthetic data on loopback. A Firebase Hosting release ID binding this SHA to the live site remains to be verified.
+- **Beta PR #171:** [Open Draft](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) at 91d02b6050707ebc8b81555f1f213e7bb230213d. The [Draft build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46032542986/job/140619705280) stopped at the root tests. Local integration candidate c6da042978ba78f7e6be29ff2027ead4df9558d9 is separate. Formal CI and SQL acceptance for that local candidate remain pending. The Owner canceled the separate University Staging round. Applicable repository and University release controls continue to govern production work.
+- **Teaching Assignments cross-year candidate:** 3f0f39315039130921fb435b7400a37a546f43cb was verified locally on synthetic desktop and narrow-screen fixtures. Formal CI and integration into Beta main remain pending.
+- The entries below retain their original dates and scope. Recheck the exact PR, GitHub run, artifact, and deployment receipt for the decision in front of you.
+
 ## 2026-11-24 Faculty Availability coordination candidate
 
 [Coordination scope and release notes](../docs/faculty-availability-coordination.md) cover multi-Faculty queries, Agenda, Summary, Timeline, common time, and the additive read-only migration 072. This work is for Owner review. Check CI and independent review on the exact candidate head before considering any merge or release.

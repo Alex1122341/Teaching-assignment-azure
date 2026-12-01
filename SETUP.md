@@ -22,6 +22,7 @@ Require Node.js 22 and install workspace dependencies without deploying anything
 npm ci
 npm ci --prefix server
 npm test
+npm test --prefix server
 npm run test:emulator
 node tools/build-beta-release.js
 node tools/verify-beta-candidate.js

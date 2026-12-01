@@ -45,7 +45,7 @@ For mutable facts such as PR heads, CI, live SQL counts, Azure configuration and
 - Browser sources live in `frontend/pages/`, `frontend/scripts/`, `frontend/styles/` and `frontend/assets/`. Do not create duplicate browser files at the repository root.
 - `tools/static-assets.json` continues to list **public URLs**, not source locations. `tools/build/frontend-paths.js` resolves source locations; `tools/build/static-bundle.js` is the single static packaging implementation.
 - Build with `npm run build` and preview `.deploy-static/`; serving `frontend/pages/` directly does not reproduce the published URL layout.
-- All 95 published assets retain their original bytes and URL names during this relocation. (Count per `tools/static-assets.json`; 85 was the PR133 checkpoint count.) Historical immutable revisions retain their original paths; do not rewrite old acceptance receipts or remove file protection to satisfy a rename.
+- The current `tools/static-assets.json` lists 96 public paths. Use the manifest for the count at the revision under review and preserve published URL names when relocating source. Historical immutable revisions retain their original paths and acceptance receipts. Preserve file protection across renames.
 - See `README.md` and `docs/architecture/repository-layout.md` for the directory map and scope. API/SQL logic and existing release artifact identity are unchanged by source organization.
 
 ## Application architecture

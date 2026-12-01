@@ -14,7 +14,7 @@
 | teaching-assignments.html; teaching-assignments.js; teaching-assignments.css | Scoped HICC/VISC work queue, contribution suggestion, ADFAD finalization, published releases |
 | swap-workflow-sql.js; swap-workflow-sql.css | Session SWAP source snapshot, request inbox, review/apply UI |
 | afc-workflow-sql.js; afc-form-*; afc-timetable-panel.js | Self-service absence form, signature/request and SQL flows |
-| user-management.html; user-management.js; faculty-access.js | Legacy Firebase/Firestore account, password-reset and old HICC groups (SQL BaseRole stays server-side) |
+| user-management.html; user-management.js; faculty-access.js | Account management and collaboration through the University API. The account directory requires an active SQL Owner. HICC group access follows server-resolved scope. Firebase Authentication supplies identity. Legacy history is read-only. |
 | developer-support.js; workspace-tasks.js; workspace.css | 30-minute Developer delegation + Undo; all-year Tasks panel |
 | lab-session-detail.js | Grouped existing LAB/SRL detail with real source intervals and row-level actions |
 | password.html; password.js | Password management |

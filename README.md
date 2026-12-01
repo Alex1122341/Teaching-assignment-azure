@@ -35,4 +35,4 @@ The active path is Firebase Hosting + Firebase Authentication -> University Wind
 
 The historical `swa-api/`, `deploy/aca/` and `.azure-production` build contract remains pending a separate non-DB Azure deployment migration; it is not a recommendation to deploy new Azure services. See [SETUP.md](SETUP.md), [AGENTS.md](AGENTS.md), and [the Azure audit](docs/azure-frontend-retirement-audit-20261022.md).
 
-The repository layout changes source locations only: all 95 public paths and file contents are preserved (current count per `tools/static-assets.json`; 85 was the PR133 checkpoint count). No source aliases or duplicate frontend files remain at the root.
+The current allowlist in `tools/static-assets.json` contains 96 public paths. The builder keeps their flat published URLs when resolving source under `frontend/`. The PR133 relocation evidence records the count for its own checkpoint.

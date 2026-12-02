@@ -1,5 +1,11 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-02 PR #171 integration checkpoint
+
+- [Draft PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) integrates post-#174 main `027e9f94127ed46e4c69a1a2eac3a2e4199403fc`. Product `0bc610a3968a52e355537878a3d123cc040bf8bf` preserves Owner directory contacts after an access update and uses each Calendar session date for Faculty eligibility. QA commit `4a418b9284c6e405b72e3c7bdac720180757c11e` binds the isolated Browser, Availability and DOE checks to that candidate. The focused suite passed 148 tests and the local server suite passed 1,124 tests with 7 skipped.
+- The approved main freeze still pins `fd7f89ad171082cbd8a05a828662d296c41a38c1`. The [separate rehearsal](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46933541241) builds 97 static assets and 137 API runtime files from the integrated candidate. Independent Owner approval and complete exact-PR CI stay open. Verify this run and the current PR head before signoff.
+- The separate University Staging round was canceled. Production deployment still requires approval of SQL 073, acceptance with the actual least-privileged runtime identity, disposition of the open annual DOE reconciliation, and exact-main CI. No production change has occurred for this candidate.
+
 ## 2026-12-01 repository and release evidence
 
 - **Beta main:** e5242d2b6bdc52e4c85b32f948cce2575c3ed598. [PR #173](https://github.com/Alex1122341/Teaching-assignment-azure/pull/173) merged at this SHA. Its [exact main build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46495147768/job/142117926987) passed and produced artifact 15413169896. The static release and rollback rehearsal used synthetic data on loopback. A Firebase Hosting release ID binding this SHA to the live site remains to be verified.

@@ -14,7 +14,7 @@ concurrency:
   group: pr171-review-qa-${{ github.ref }}
   cancel-in-progress: true
 env:
-  PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
+  PRODUCT_SHA: 2be4c619daa63c37e349502dd9fd470fbd55f070
   GOVERNANCE_SHA: 5d90e1ffffafa4ba3b482abd010355d6abfa6e4e
   BASE_SHA: 027e9f94127ed46e4c69a1a2eac3a2e4199403fc
 jobs:

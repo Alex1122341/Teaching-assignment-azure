@@ -12,7 +12,7 @@ concurrency:
   group: pr171-candidate-doe-qa
   cancel-in-progress: false
 env:
-  PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
+  PRODUCT_SHA: 2be4c619daa63c37e349502dd9fd470fbd55f070
   PREVIOUS_PRODUCT_SHA: 75191cd454064a70293d34c549338469aa34fbb8
   LEGACY_PRODUCT_SHA: 343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8
   QA_SHA: bf53af54ff6f91223819d56a4d66aa460d0589df

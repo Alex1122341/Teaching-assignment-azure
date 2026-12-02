@@ -21,7 +21,7 @@ jobs:
     timeout-minutes: 35
     env:
       ORIGINAL_PRODUCT_SHA: 343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8
-      PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
+      PRODUCT_SHA: 2be4c619daa63c37e349502dd9fd470fbd55f070
       GOVERNANCE_SHA: 5d90e1ffffafa4ba3b482abd010355d6abfa6e4e
       BASE_SHA: 027e9f94127ed46e4c69a1a2eac3a2e4199403fc
     steps:
@@ -64,6 +64,7 @@ jobs:
           server/src/afc/afc-request-api.js
           server/src/data/data-api.js
           server/src/data/sql-account-access-repository.js
+          server/src/data/sql-doe-assignment-repository.js
           server/src/data/sql-scheduling-task-repository.js
           server/src/data/sql-session-repository.js
           server/src/data/sql-user-repository.js

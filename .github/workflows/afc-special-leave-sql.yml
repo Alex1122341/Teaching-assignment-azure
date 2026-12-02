@@ -5,6 +5,8 @@ on:
       - 'database/azure-sql/068_*'
       - 'database/azure-sql/069_*'
       - 'database/azure-sql/071_*'
+      - 'database/azure-sql/075_*'
+      - 'database/azure-sql/rollback_075_*'
       - 'database/azure-sql/rollback_071_*'
       - 'tools/test-afc-batch-document-race.cjs'
       - 'server/src/data/sql-afc-special-leave-repository.js'
@@ -16,6 +18,8 @@ on:
       - 'database/azure-sql/068_*'
       - 'database/azure-sql/069_*'
       - 'database/azure-sql/071_*'
+      - 'database/azure-sql/075_*'
+      - 'database/azure-sql/rollback_075_*'
       - 'database/azure-sql/rollback_071_*'
       - 'tools/test-afc-batch-document-race.cjs'
       - 'server/src/data/sql-afc-special-leave-repository.js'
@@ -57,6 +61,11 @@ jobs:
           foreach($file in @('042_adfa_swap_preview','043_scheduling_tasks','047_change_history','048_afc_form_upload','050_afc_record_documents','056_faculty_availability_read','064_afc_date_edit','068_afc_special_leave','071_afc_batch_record_document')){
             Invoke-TestSql (Get-Content -LiteralPath "database/azure-sql/$file.sql" -Raw) 'VetMed-Ops'
           }
+          Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/075_history_directory_projection.sql' -Raw) 'VetMed-Ops'
+          $history=@(Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/047_change_history_acceptance.sql' -Raw) 'VetMed-Ops')
+          if(-not ($history -match 'CHANGE_HISTORY_SQL_ACCEPTANCE_OK')){throw 'History projection acceptance failed.'}
+          Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/rollback_075_history_directory_projection.sql' -Raw) 'VetMed-Ops'
+          Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/075_history_directory_projection.sql' -Raw) 'VetMed-Ops'
           $output=@(Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/068_afc_special_leave_acceptance.sql' -Raw) 'VetMed-Ops')
           $output
           if(($output -join "`n") -notmatch 'AFC_SPECIAL_LEAVE_068_ACCEPTANCE_OK'){throw 'Missing Special Leave acceptance marker.'}

@@ -51,10 +51,27 @@ jobs:
       - name: Verify frozen API runtime baseline (built artifact)
         run: node tools/beta-api-freeze.js --artifact .azure-production/api
       - run: node --test tests/beta-baseline.test.js tests/azure-deployment.test.js
-      - uses: actions/upload-artifact@v7
+      - id: beta_bundle
+        uses: actions/upload-artifact@v7
         with:
           name: azure-beta-${{ github.sha }}
           path: .azure-production
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: true
+      - name: Retain the verified bundle inventory
+        env:
+          BUNDLE_ID: ${{ steps.beta_bundle.outputs.artifact-id }}
+          BUNDLE_DIGEST: ${{ steps.beta_bundle.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/beta-receipt"
+          (cd .azure-production && find app api -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/beta-receipt/files.sha256"
+          jq -n --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg artifact "$BUNDLE_ID" --arg digest "$BUNDLE_DIGEST" \
+            '{commit:$sha,runId:$run,artifactId:$artifact,artifactSha256:$digest}' > "$RUNNER_TEMP/beta-receipt/build.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta-build-receipt-${{ github.sha }}
+          path: ${{ runner.temp }}/beta-receipt
+          if-no-files-found: error
+          retention-days: 90

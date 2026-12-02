@@ -7,3 +7,7 @@ Read-only University Query Store observations over seven days showed five direct
 Install the fingerprint-aware recovery and Hosting verifiers before activating the updated API. Both verifiers accept the prior runtime response. Recovery compares the configured release, trust anchor and complete Boolean gate set. The Hosting workflow verifies the expected release and identical before/after gate fingerprints. The build workflow retains a separate raw bundle file inventory after the existing freeze checks.
 
 Release approval remains outstanding. University SQL 073 was absent at inspection. The Beta artifact for the live API source had expired from Actions. Verify annual DOE against a versioned, authorized reference and obtain University role acceptance, a stable ingress and the approved live composition before release.
+
+CI confirmed identical 512-row SQL result hashes across the old and indexed readers, seven timed samples per version, and a working migration/rollback/reapplication cycle. On the first passing run, p50 changed from 459 to 37 ms, p95 from 515 to 99.1 ms. University query times after deployment remain unmeasured.
+
+Both Node 22 package roots now pin uuid 11.1.1 for transitive 8.x/9.x dependencies. ExcelJS, google-gax, gaxios and teeny-request consume the CommonJS v4 API. The packaged Azure Functions adapter moved to 4.17.1. Review this override when those upstream ranges adopt the patched dependency. Both lockfiles passed clean installation and production dependency audit.

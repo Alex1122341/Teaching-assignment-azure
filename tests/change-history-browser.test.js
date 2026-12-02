@@ -35,3 +35,41 @@ test('real history component handles initial auth, filters, pages, export, respo
  await page.evaluate(()=>window.authCallback(null));assert.equal(await page.getByRole('button',{name:'Download CSV',exact:true}).isDisabled(),true);assert.equal(await page.locator('tbody tr').count(),1);assert.match(await page.locator('tbody').innerText(),/No recorded/);
  assert.deepEqual(errors,[]);
 });
+
+test('Calendar loads the history module on first use and restores keyboard focus across retry',{skip:!modulePath},async t=>{
+ const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+ t.after(()=>browser.close());
+ const page=await browser.newPage();
+ const index=fs.readFileSync(repositoryPath(__dirname,'../index.html'),'utf8');
+ const modal=index.match(/<section class="afc-timetable-panel"[\s\S]*?<\/section>/)[0];
+ let scriptLoads=0;
+ await page.addInitScript(()=>{
+  window.UCVM_AFC={mount(){}};
+  const profile={uid:'synthetic',role:'faculty',facultyId:'linked-fixture'};
+  window.UCVM_PAGE_DATA={profile:()=>profile,academicYear:()=>'2026-27'};
+  const auth={currentUser:{uid:profile.uid},onAuthStateChanged(fn){queueMicrotask(()=>fn(this.currentUser));return ()=>{};}};
+  window.firebase={auth:()=>auth};
+  window.UCVM_PAWS_DATA={async changeHistory(filters){window.lastScope=filters.scope;return {rows:[],total:0,facets:{},coverage:[]};}};
+ });
+ await page.route('http://paws.test/**',async route=>{
+  const name=new URL(route.request().url()).pathname.slice(1);
+  if(!name){
+   return route.fulfill({contentType:'text/html',body:`<!doctype html><div><button id="my-teaching-btn">Teaching</button><button id="afc-request-btn">AFC</button><button id="my-change-history-btn">My Change History</button><button id="cal-changes-btn">Calendar Changes</button></div>${modal}<script src="faculty-name.js"></script><script src="asset-loader.js"></script><script src="afc-timetable-panel.js"></script>`});
+  }
+  if(name==='change-history.js' && ++scriptLoads===1)return route.abort();
+  if(!['faculty-name.js','asset-loader.js','afc-timetable-panel.js','change-history.js'].includes(name))return route.fulfill({status:404,body:''});
+  await route.fulfill({contentType:'application/javascript',path:repositoryPath(__dirname,'..',name)});
+ });
+ await page.goto('http://paws.test/');
+ assert.equal(scriptLoads,0);
+ const history=page.locator('#my-change-history-btn');
+ await history.click();
+ await page.getByText(/could not be loaded/).waitFor();
+ await page.keyboard.press('Escape');
+ assert.equal(await history.evaluate(node=>node===document.activeElement),true);
+ await history.click();await page.waitForFunction(()=>window.lastScope==='mine');
+ assert.equal(scriptLoads,2);
+ const close=page.getByRole('button',{name:'Close dialog'});await close.click();
+ await page.locator('#cal-changes-btn').click();await page.waitForFunction(()=>window.lastScope==='timetable');
+ assert.equal(scriptLoads,2);
+});

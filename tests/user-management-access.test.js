@@ -51,6 +51,15 @@ function fixture(patch={}){
  const api={effectiveAccess:async()=>({allowed:true,status:'ready',role:'adfa_general',canManageAccounts:true,canManageGroups:true}),accessCatalog:async()=>({roles:['adfa_general','faculty','hicc'],faculty:[{facultyId:'canonical',displayName:'de la Cruz, Mary Jane'}],writeEnabled:true}),accessAccounts:async query=>{calls.push(['accounts',query]);return {accounts:[person],total:1,offset:0,pageSize:50};},collaborationGroups:async()=>({groups:[],candidates:[],collaborationOnly:true,writeEnabled:true}),accountAccessHistory:async()=>({rows:[],total:0,offset:0}),legacyAccessHistory:async()=>({rows:[],nextCursor:null}),previewAccountAccess:async input=>{calls.push(['preview',input]);return {previewId:'private-preview',target:{uid:input.targetUid,displayName:person.displayName},before:{active:true,role:'faculty'},after:{active:false,role:'faculty'},reason:input.reason};},commitAccountAccess:async input=>{calls.push(['commit',input]);return {profile:{...person,active:false,version:'0000000000000002'},operation:{operationId:input.operationId,reason:'Reviewed'},replayed:false,superseded:false};},...patch};
  return {states,calls,api,controller:createUserManagement({api,onChange:state=>states.push(state),randomId:()=> 'stable-operation'})};
 }
+test('access save keeps the Owner directory email when the write receipt excludes it',async()=>{
+ const email='directory@example.test';
+ const h=fixture({accessAccounts:async()=>({accounts:[{...person,email}],total:1,offset:0,pageSize:50}),commitAccountAccess:async()=>({profile:{...person,email:null,active:false,version:'0000000000000002'},operation:{operationId:'stable-operation'},replayed:true})});
+ await h.controller.load();h.controller.selectAccount(person.uid);
+ await h.controller.preview({active:false},'Reviewed');await h.controller.commit();
+ const state=h.states.at(-1);
+ assert.equal(state.accounts[0].email,email);assert.equal(state.selected.email,email);
+ assert.equal(state.selected.active,false);assert.equal(state.selected.version,'0000000000000002');
+});
 test('Owner workflow requires a selected versioned account, reason and server preview before persisted confirmation',async()=>{
  const h=fixture();await h.controller.load();assert.equal(h.states.at(-1).accounts.length,1);assert.equal(h.states.at(-1).catalog.writeEnabled,true);
  await assert.rejects(h.controller.commit(),/preview/i);h.controller.selectAccount('faculty');await assert.rejects(h.controller.preview({active:false},' '),/reason/i);

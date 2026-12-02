@@ -1631,7 +1631,9 @@
   async function reviewSelectedSessions(){
     if(!selectionMode||!sessionSelection.size||!canEditExistingSqlSession()||!window.UCVM_PAWS_DATA?.sessionBatchEditEnabled?.())return;
     const actor=currentUser;
-    await ensureFacultyDirectory();
+    try{await ensureCanonicalWriteFacultyDirectory()}catch(error){
+      if(currentUser===actor){console.error('[canonical faculty directory]',error);toast('The canonical Faculty list could not be loaded.',true);}
+    }
     if(currentUser!==actor||!selectionMode)return;
     reviewingSelection=true;viewMode=selectionViewFlow.review();setViewButtons();render();
   }
@@ -1639,17 +1641,21 @@
   function canReplaceSelectionAssignments(session){
     const assignments=session.assignments||[];
     const ids=assignments.map(a=>String(a.facultyId||'').toLowerCase());
-    return session.batchAssignmentReadOnly===false&&session.assignmentManagementAvailable===true&&facultyDirectory.length>0&&
-      new Set(ids).size===ids.length&&assignments.every(a=>a.facultyId&&facultyDirectory.some(f=>String(f.__id)===String(a.facultyId)));
+    return session.batchAssignmentReadOnly===false&&session.assignmentManagementAvailable===true&&canonicalWriteFaculty.length>0&&
+      new Set(ids).size===ids.length&&assignments.every(a=>a.facultyId&&canonicalWriteFaculty.some(f=>String(f.__id)===String(a.facultyId)));
   }
   function selectionFacultyOptions(session,doeState){
-    const selected=new Set([...(session.facultyIds||[]),...(session.assignments||[]).map(a=>a.ucid||a.facultyId)].filter(Boolean).map(String));
-    return facultyDirectory.map(f=>{const state=doeState.get(String(f.__id))||{},current=state.current===null||state.current===undefined?'Unavailable':swapPct(state.current),target=state.target||window.UCVM_FACULTY_DOE.effectiveTarget(f),targetLabel=window.UCVM_FACULTY_DOE.targetLabel(f);return `<label class="selection-faculty-option"><input type="checkbox" data-selection-faculty-option value="${escapeHtml(f.__id)}" ${selected.has(String(f.__id))?'checked':''}><span><strong>${escapeHtml(displayFaculty(swapFacultyName(f)))}</strong><small>Assigned DOE ${current} · ${escapeHtml(targetLabel)}${target.source==='override'?'<span class="doe-override-pill">Override</span>':''}</small></span></label>`}).join('');
+    const selected=new Set((session.assignments||[]).map(a=>String(a.facultyId)));
+    return canonicalWriteFaculty.map(f=>{const state=doeState.get(String(f.__id))||{},current=state.current===null||state.current===undefined?'Unavailable':swapPct(state.current),target=state.target||window.UCVM_FACULTY_DOE.effectiveTarget(f),targetLabel=window.UCVM_FACULTY_DOE.targetLabel(f);return `<label class="selection-faculty-option"><input type="checkbox" data-selection-faculty-option value="${escapeHtml(f.__id)}" ${selected.has(String(f.__id))?'checked':''}><span><strong>${escapeHtml(displayFaculty(f.name||f.__id))}</strong><small>Assigned DOE ${current} · ${escapeHtml(targetLabel)}${target.source==='override'?'<span class="doe-override-pill">Override</span>':''}</small></span></label>`}).join('');
   }
   function updateSelectionFacultyPicker(picker){
-    const checked=[...picker.querySelectorAll('[data-selection-faculty-option]:checked')],summary=picker.querySelector('summary'),chips=picker.parentElement?.querySelector('.selection-faculty-chips');
+    const facultyById=new Map(canonicalWriteFaculty.map(f=>[String(f.__id),f]));
+    const optionDate=picker.closest('tr').querySelector('[data-selection-field="date"]').value;
+    const options=[...picker.querySelectorAll('[data-selection-faculty-option]')];
+    for(const option of options)option.disabled=!option.checked&&!facultyEligibleForSession(facultyById.get(option.value),optionDate);
+    const checked=options.filter(option=>option.checked),summary=picker.querySelector('summary'),chips=picker.parentElement?.querySelector('.selection-faculty-chips');
     summary.textContent=checked.length?`${checked.length} faculty selected`:'Choose faculty';
-    if(chips)chips.innerHTML=checked.map(input=>{const f=facultyDirectory.find(row=>String(row.__id)===String(input.value)),state=selectionDoeState.get(String(input.value))||{},current=state.current===null||state.current===undefined?'DOE unavailable':`Assigned ${swapPct(state.current)}`;return `<span>${escapeHtml(displayFaculty(swapFacultyName(f)))}<small>${current}</small></span>`}).join('');
+    if(chips)chips.innerHTML=checked.map(input=>{const f=facultyById.get(input.value),state=selectionDoeState.get(String(input.value))||{},current=state.current===null||state.current===undefined?'DOE unavailable':`Assigned ${swapPct(state.current)}`;return `<span>${escapeHtml(displayFaculty(f.name||f.__id))}<small>${current}</small></span>`}).join('');
   }
   function renderSelectionEditor(){
     if($('calendar-body').querySelector('[data-selection-row]'))return;
@@ -1669,7 +1675,12 @@
       <td>${canReplaceSelectionAssignments(s)?`<details class="selection-faculty-picker" data-selection-field="faculty"><summary>Choose faculty</summary><div class="selection-faculty-menu"><div class="selection-faculty-options">${selectionFacultyOptions(s,doeState)}</div></div></details><div class="selection-faculty-chips"></div>`:`<span>${escapeHtml(displayFacultyList(s.instructor||'Not provided'))}</span><small> Read-only assignment</small>`}</td>
     </tr>`).join('');
     $('calendar-body').innerHTML=`<div class="selection-errors hidden" id="selection-errors" role="alert"></div><div class="selection-sheet-wrap"><table class="selection-sheet"><thead><tr><th>Date</th><th>Year</th><th>Course</th><th>Type</th><th>Start</th><th>End</th><th>Topic</th><th>Room</th><th>Faculty</th></tr></thead><tbody>${rows}</tbody></table></div><div class="selection-save-bar"><span>Up to 20 sessions. Year is read-only. Changes save together; DOE recalculates on the server.</span><button class="btn btn-secondary" id="selection-back-btn">Back to selection</button><button class="btn btn-primary" id="selection-save-btn">Save selected changes</button></div>`;
-    document.querySelectorAll('.selection-faculty-picker').forEach(picker=>{picker.querySelectorAll('[data-selection-faculty-option]').forEach(input=>input.onchange=()=>updateSelectionFacultyPicker(picker));updateSelectionFacultyPicker(picker)});
+    document.querySelectorAll('.selection-faculty-picker').forEach(picker=>{
+      const update=()=>updateSelectionFacultyPicker(picker);
+      picker.querySelectorAll('[data-selection-faculty-option]').forEach(input=>input.onchange=update);
+      picker.closest('tr').querySelector('[data-selection-field="date"]').onchange=update;
+      update();
+    });
     $('selection-back-btn').onclick=()=>{reviewingSelection=false;viewMode=selectionViewFlow.finish();setViewButtons();render();refreshSessionScope()};
     $('selection-save-btn').onclick=saveSelectedChanges;
   }
@@ -1695,8 +1706,11 @@
         if(!canReplaceSelectionAssignments(original)){fail('Faculty assignments are not available for editing.');return;}
         const ids=[...picker.querySelectorAll('[data-selection-faculty-option]:checked')].map(option=>String(option.value));
         const existing=original.assignments||[],before=existing.map(a=>String(a.facultyId)).sort().join('|');
-        if([...ids].sort().join('|')!==before){
-          if(ids.length>30||new Set(ids).size!==ids.length||ids.some(facultyId=>!facultyDirectory.some(f=>String(f.__id)===facultyId))){fail('Choose valid faculty assignments (maximum 30).');return;}
+        const assignmentsChanged=[...ids].sort().join('|')!==before;
+        if((assignmentsChanged||'date' in patch)&&(ids.length>30||new Set(ids).size!==ids.length||ids.some(facultyId=>!canonicalWriteFaculty.some(f=>String(f.__id)===facultyId&&facultyEligibleForSession(f,values.date))))){
+          fail('Choose up to 30 Faculty eligible on the session date.');return;
+        }
+        if(assignmentsChanged){
           edit.assignments=ids.map(facultyId=>({facultyId,teachingRole:String(existing.find(a=>String(a.facultyId)===facultyId)?.role??defaultTeachingRole(values.type))}));
         }
       }

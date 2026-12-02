@@ -39,6 +39,7 @@ function notificationFixture(){
  const node=tag=>({tag,children:[],textContent:'',removed:false,append(...children){this.children.push(...children);},setAttribute(){},remove(){this.removed=true;}});
  const body=node('body'),targets={'afc-request-btn':{clicks:0,click(){this.clicks++;}},'swap-inbox-btn':{clicks:0,click(){this.clicks++;}}};
  const storage=new Map(),root={document:{body,createElement:node,getElementById:id=>targets[id]},sessionStorage:{getItem:key=>storage.get(key),setItem:(key,value)=>storage.set(key,value)}};
+ vm.runInNewContext(fs.readFileSync('frontend/scripts/faculty-access.js','utf8'),{window:root});
  vm.runInNewContext(fs.readFileSync('frontend/scripts/calendar-tested-features.js','utf8'),{window:root});
  return {feature:root.PAWS_TESTED_CALENDAR,body,targets,storage,visible:()=>body.children.filter(item=>!item.removed)};
 }

@@ -19,6 +19,10 @@ The new `PAWS_SESSION_BATCH_EDIT_ENABLED` gate defaults to false. Both this gate
 
 In isolated staging, use synthetic session records and the candidate API/static pair. Configure the batch gate only in that isolated environment after authorization; confirm the actual route is reachable and that denied requests fail closed. Task Review has its own existing `PAWS_SCHEDULING_TASK_REVIEW_ENABLED` gate and separate SQL role. Do not couple it to batch editing. For rollback, close the candidate gate(s), restore the previous reviewed API/static pair, and retain business and audit records. Do not change production gate values or promote the immutable anchor without separate acceptance.
 
+### Owner directory prerequisite (PR #171)
+
+After separate DBA approval, apply migration 073 before switching the API. Verify the procedure definition, the object-level `EXECUTE` grant to `paws_runtime_account_access`, and effective denial of direct `paws.UserProfile.Email` reads under the actual API identity. Verify an authorized Owner directory read and a non-Owner denial before switching Hosting. If rolling back 073, restore the previous API first and use the hash-guarded rollback.
+
 ## Runtime attestation contract
 
 `GET /api/health/runtime` is served directly by the loopback University HTTP adapter. It does not invoke the generic runtime, Firebase, or SQL. The no-store JSON response identifies service `paws-university-api`, business authority `vetmed-ops-sql`, configured release SHA, configured trust-anchor SHA, and the seven booleans produced by the `createWriteGates(env)` parser. Gates default false; a domain gate may be true only under its explicitly accepted Beta or later authorization. The route is GET-only (other methods receive 405), uses the adapter's existing exact-origin CORS policy, and sends `X-Content-Type-Options: nosniff`.

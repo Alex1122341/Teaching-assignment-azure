@@ -33,13 +33,12 @@
  // capability flags. AFC reads require an administrator or linked faculty
  // self-service role. SWAP queue has its own active/profile contract and
  // SQL scope checks, so ADC/LAB remain eligible for SWAP.
- const afcAdminRoles=new Set(['developer','adfa_general','adfa_regular','owner','administrator','admin']);
  const afcSelfRoles=new Set(['faculty','hicc','visc']);
  function notificationSources(user){
   const profile=user?.profile;
   const ready=Boolean(user?.uid)&&profile?.active===true&&profile.mustChangePassword!==true;
   const role=String(profile?.role||'').trim().toLowerCase();
-  return {afc:ready&&(afcAdminRoles.has(role)||(afcSelfRoles.has(role)&&Boolean(String(profile.facultyId||'').trim()))),swap:ready};
+  return {afc:ready&&(root.UCVM.admin(profile)||(afcSelfRoles.has(role)&&Boolean(String(profile.facultyId||'').trim()))),swap:ready};
  }
  let generation=0,shownUid='',panel=null;
  function clearNotifications(){generation++;shownUid='';if(panel)panel.remove();panel=null;}

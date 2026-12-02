@@ -50,7 +50,8 @@
    const current=revision,operation={...state.operation};state={...state,loading:true,error:null};emit();
    try{
     const saved=await api.commitAccountAccess(operation);if(current!==revision)return;
-    state={...state,loading:false,saved,selected:{...saved.profile},accounts:state.accounts.map(row=>row.uid===saved.profile.uid?saved.profile:row),preview:null,operation:null,uncertain:false};emit();
+    const profile={...saved.profile,email:saved.profile.email??state.selected.email};
+    state={...state,loading:false,saved,selected:profile,accounts:state.accounts.map(row=>row.uid===profile.uid?profile:row),preview:null,operation:null,uncertain:false};emit();
    }catch(error){
     if(current===revision){
      const definite=['ACCESS_STALE','ACCESS_PREVIEW_EXPIRED','LAST_OWNER','SELF_LOCKOUT','ACCESS_NO_CHANGE','INVALID_ACCESS_CHANGE','WRITE_DISABLED'].includes(error.code);

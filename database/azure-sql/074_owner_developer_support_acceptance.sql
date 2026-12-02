@@ -64,6 +64,7 @@ BEGIN CATCH
     SET @RevokedUndoDenied=1;
 END CATCH;
 IF @RevokedUndoDenied<>1 OR paws_api.HasOwnerDeveloperSupport(N'support-owner-a')<>0
+   OR EXISTS (SELECT 1 FROM paws.SupportContext WHERE ContextId=@Context AND EndedAtUtc IS NULL)
     THROW 53326, 'A revoked actor still has support privileges.', 1;
 
 EXEC paws_api.SetOwnerDeveloperSupportGrant
@@ -72,5 +73,14 @@ UPDATE paws.UserProfile SET BaseRole=N'adfa_regular' WHERE FirebaseUid=N'support
 UPDATE paws.UserProfile SET BaseRole=N'adfa_general' WHERE FirebaseUid=N'support-owner-a';
 IF paws_api.HasOwnerDeveloperSupport(N'support-owner-a')<>0
     THROW 53327, 'Restoring an edited profile revived the old grant.', 1;
+
+SET @Context=NEWID();
+INSERT paws.SupportContext (ContextId,ActorUid,TargetUid,Reason,ExpiresAtUtc)
+VALUES(@Context,N'support-owner-a',N'support-owner-b',N'Prior active support',DATEADD(minute,30,SYSUTCDATETIME()));
+EXEC paws_api.SetOwnerDeveloperSupportGrant
+    @OwnerUid=N'support-owner-a', @ExpectedEmail=N'owner-a@example.test', @Enabled=1, @Reason=N'Isolated stale grant replacement';
+IF paws_api.HasOwnerDeveloperSupport(N'support-owner-a')<>1
+   OR EXISTS (SELECT 1 FROM paws.SupportContext WHERE ContextId=@Context AND EndedAtUtc IS NULL)
+    THROW 53328, 'Grant replacement revived an old context.', 1;
 
 PRINT 'OWNER_DEVELOPER_SUPPORT_SQL_OK';

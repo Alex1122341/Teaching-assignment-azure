@@ -88,6 +88,10 @@ BEGIN
             UPDATE paws.OwnerDeveloperSupportGrant SET ProfileAccessVersion=@ProfileVersion
             WHERE FirebaseUid COLLATE Latin1_General_100_BIN2=@OwnerUid;
 
+        UPDATE paws.SupportContext
+        SET EndedAtUtc=SYSUTCDATETIME()
+        WHERE ActorUid COLLATE Latin1_General_100_BIN2=@OwnerUid AND EndedAtUtc IS NULL;
+
         INSERT paws.AuditEvent
             (AuditEventId, EventType, EntityType, EntityId, ActorName, OccurredAtUtc, BeforeJson, AfterJson, MetadataJson)
         VALUES

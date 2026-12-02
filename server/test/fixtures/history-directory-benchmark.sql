@@ -24,7 +24,8 @@ INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,OccurredAtUtc,
  SELECT f.eventId,N'afc_record_created',N'afc_record',CONVERT(nvarchar(36),eventId),'2030-05-06T12:00:00',
  (SELECT f.faculty facultyId,N'Fixture' purpose FOR JSON PATH,WITHOUT_ARRAY_WRAPPER) FROM #fixture f;
 DECLARE @Rows table(source nvarchar(16),eventId nvarchar(80),eventType nvarchar(128),entityType nvarchar(128),entityId nvarchar(256),occurredAtUtc datetime2(7),beforeJson nvarchar(max),afterJson nvarchar(max),metadataJson nvarchar(max),contextJson nvarchar(max),actorName nvarchar(260),academicYear nvarchar(32),facultyId uniqueidentifier,directoryFacultyJson nvarchar(max));
-DECLARE @step int=0,@start datetime2(7),@timing table(ms int),@digest varchar(64),@summary nvarchar(max);
+DECLARE @step int=0,@start datetime2(7),@digest varchar(64),@summary nvarchar(max);
+DECLARE @timing table(ms int);
 WHILE @step<7
 BEGIN
  DELETE @Rows;

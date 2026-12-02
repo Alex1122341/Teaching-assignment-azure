@@ -4,6 +4,7 @@
 
 - [PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) merged as `501293d57eae4538a44b4b708dde6d94d457642f`. Its final head `f78666b111915b8a61b9fdb54b1ea85518fef845` passed all 15 checks. The Owner approved product `2be4c619daa63c37e349502dd9fd470fbd55f070` as the shared freeze baseline. The merged tree matched the verified PR tree. [PR build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46941614087)
 - Exact-product checks covered concurrent batch DOE persistence, interrupted transaction recovery, the browser role matrix and isolated migration 073. The merged-main dependency graph was rebuilt and both views were verified.
+- The exact merge commit passed the manual [main verification build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46943439949). GitHub issued artifact 15640616841 after the static and API freeze checks passed.
 - Production release remains pending a successful current-main push build, DBA approval for SQL 073, verification of the approved restricted API identity, and disposition of the outstanding annual DOE discrepancies. This checkpoint records repository verification only.
 
 ## 2026-12-02 PR #171 integration checkpoint

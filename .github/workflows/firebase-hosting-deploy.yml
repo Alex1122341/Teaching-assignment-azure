@@ -160,26 +160,11 @@ jobs:
 
           runtime_status="$(curl --silent --show-error --max-time 15 -o predeploy-runtime.json -w '%{http_code}' "$API_ORIGIN/api/health/runtime" || true)"
           test "$runtime_status" = "200"
-          jq -e '
-            .status == "ok" and
-            .service == "paws-university-api" and
-            .authority == "vetmed-ops-sql" and
-            (.writeGates | type == "object")
-          ' predeploy-runtime.json > /dev/null
-          if [ "$STATIC_ONLY" = "true" ]; then
-            jq -e --arg expected "$EXPECTED_LIVE_API_SHA" '.releaseSha == $expected' predeploy-runtime.json > /dev/null
-          else
-            # A full release requires the exact matching API. Live DOE gates
-            # are independently authorized and must never be switched off by
-            # the Firebase static publisher. Validate all booleans and attest
-            # the complete pre/post gate fingerprint below.
-            jq -e --arg commit "$COMMIT_SHA" '
-              .releaseSha == $commit and
-              (.writeGates | type == "object" and length > 0 and all(.[]; type == "boolean"))
-            ' predeploy-runtime.json > /dev/null
-          fi
-          echo "apiReleaseSha=$(jq -r '.releaseSha' predeploy-runtime.json)" >> "$GITHUB_OUTPUT"
-          echo "gateHash=$(jq -cS '.writeGates' predeploy-runtime.json | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          expected="$COMMIT_SHA"
+          if [ "$STATIC_ONLY" = "true" ]; then expected="$EXPECTED_LIVE_API_SHA"; fi
+          gate_hash="$(node tools/recovery/verify-hosting-health.js predeploy-runtime.json "$expected")"
+          echo "apiReleaseSha=$expected" >> "$GITHUB_OUTPUT"
+          echo "gateHash=$gate_hash" >> "$GITHUB_OUTPUT"
 
           auth_status="$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$API_ORIGIN/api/v1/me" || true)"
           test "$auth_status" = "401"
@@ -289,20 +274,8 @@ jobs:
 
           runtime_status="$(curl --silent --show-error --max-time 15 -o postdeploy-runtime.json -w '%{http_code}' "$API_ORIGIN/api/health/runtime" || true)"
           test "$runtime_status" = "200"
-          jq -e --arg expected "$PREFLIGHT_RELEASE_SHA" '
-            .status == "ok" and
-            .service == "paws-university-api" and
-            .authority == "vetmed-ops-sql" and
-            .releaseSha == $expected and
-            (.writeGates | type == "object")
-          ' postdeploy-runtime.json > /dev/null
-          if [ "$STATIC_ONLY" != "true" ]; then
-            jq -e --arg commit "$COMMIT_SHA" '
-              .releaseSha == $commit and
-              (.writeGates | type == "object" and length > 0 and all(.[]; type == "boolean"))
-            ' postdeploy-runtime.json > /dev/null
-          fi
-          test "$(jq -cS '.writeGates' postdeploy-runtime.json | sha256sum | cut -d ' ' -f 1)" = "$PREFLIGHT_GATE_HASH"
+          gate_hash="$(node tools/recovery/verify-hosting-health.js postdeploy-runtime.json "$PREFLIGHT_RELEASE_SHA")"
+          test "$gate_hash" = "$PREFLIGHT_GATE_HASH"
 
           echo 'apiPassed=true' >> "$GITHUB_OUTPUT"
 

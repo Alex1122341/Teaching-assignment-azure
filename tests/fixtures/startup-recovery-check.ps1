@@ -18,6 +18,10 @@ foreach($origin in @('http://example.test','https://user:secret@example.test','h
 $bad=$valid|ConvertTo-Json|ConvertFrom-Json;$bad.TunnelMode='named';$caught=$false;try{Assert-PawsRecoveryConfig $bad}catch{$caught=$true};if(-not $caught){throw 'Missing named config accepted'}
 $health=[pscustomobject]@{status='ok';service='paws-university-api';authority='vetmed-ops-sql';releaseSha=('a'*40);runtimeTrustAnchor=('b'*40);writeGates=[pscustomobject]@{calendarActivityCommit=$false;afcSingle=$true}}
 Assert-PawsRecoveryRuntime $health $valid
+$fingerprints=[pscustomobject]@{status='ok';service='paws-university-api';authority='vetmed-ops-sql';releaseFingerprint='e33cdf9c7f7120b98e8c78408953e07f2ecd183006b5606df349b4c212acf43e';anchorFingerprint='e26d2da3ab585c9840b157a4a9b5639fda905c2ad33d04d2c598be8883b51236';gateFingerprint='d4f038f00d246793d61ab70938fbfa2c1f9b51e9b8f2aa711b408b78ec1944e3'}
+Assert-PawsRecoveryRuntime $fingerprints $valid
+$fingerprints.gateFingerprint='0'*64
+$caught=$false;try{Assert-PawsRecoveryRuntime $fingerprints $valid}catch{$caught=$true};if(-not $caught){throw 'Gate fingerprint drift accepted'}
 $bad=$health|ConvertTo-Json|ConvertFrom-Json;$bad.releaseSha=('e'*40);$caught=$false;try{Assert-PawsRecoveryRuntime $bad $valid}catch{$caught=$true};if(-not $caught){throw 'Wrong release accepted'}
 $bad=$health|ConvertTo-Json|ConvertFrom-Json;$bad.writeGates.calendarActivityCommit=$true;$caught=$false;try{Assert-PawsRecoveryRuntime $bad $valid}catch{$caught=$true};if(-not $caught){throw 'Gate drift accepted'}
 $xmlText=New-PawsRecoveryTaskXml (Join-Path $testRoot 'config & approved.json') (Join-Path $testRoot 'Invoke-PawsRecovery.ps1') 'UC\synthetic' ([datetime]'2026-10-17T08:00:00')

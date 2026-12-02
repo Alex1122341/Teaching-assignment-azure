@@ -17,7 +17,7 @@ function harness(page,options={}){
   pawsTimingLog(){},dashboardAuthFailureMessage:()=>'',dashboardAdmin:p=>['adfa_general','administrator'].includes(p?.role),isSelfServiceProfile:p=>p?.role==='faculty',
   enterAdminMode:(u,p)=>events.push(p.role),enterSelfMode:async(u,p)=>events.push(p.role),
   ownAccess:null,queueAccess:()=>teachingCapabilities.hasQueueAccess(ctx.profile,ctx.ownAccess),queueRoles:new Set(['adfa_general','hicc','visc']),role:()=>ctx.profile?.role,isAdmin:()=>ctx.profile?.role==='adfa_general',displayFaculty:x=>x,
-  academicYearNow:()=> '2026-27',bind(){},loadCapabilities:async()=>{},loadFacultyReference:async()=>{},selectView:async()=>events.push('VIEW'),apiError:()=>'',
+  setBusy(){},academicYearNow:()=> '2026-27',bind(){},loadCapabilities:async()=>{},loadFacultyReference:async()=>{},selectView:async()=>events.push('VIEW'),apiError:()=>'',
   packages:[],selectedId:'',selectedPackage:null,capabilities:{},facultyOptions:[],facultyEvidence:new Map(),aggregateCache:{},invalidateFacultyDetails(){},resetAuthData(){}};
  function $(id){return node(id);}
  if(page==='assignments')vm.runInNewContext(sourceFunction('teaching-assignments.js','isContributionOffice')+'\n'+sourceFunction('teaching-assignments.js','showGate')+'\n'+sourceFunction('teaching-assignments.js','unlock')+'\n'+sourceFunction('teaching-assignments.js','start'),ctx);
@@ -73,13 +73,13 @@ for(const [name,api,key] of [['loadTeachingSummary','dashboardTeachingSummary','
  assert.equal(key==='afc'?ctx.afcRecords.length:ctx.aggregateCache[key],key==='afc'?0:undefined);
 });
 for(const name of ['loadQueue','openPackage'])test('Assignments '+name+' rejects obsolete package data',async()=>{
- const d=deferred(),node={value:'2026-27'},ctx={authGeneration:1,selectedId:'',selectedPackage:null,packages:[],UCVM_PAWS_DATA:{teachingAssignmentWorkQueue:()=>d.promise,teachingAssignmentPackage:()=>d.promise},$:()=>node,renderQueue(){},renderDetail(){},apiError:()=>'',esc:x=>x};
- vm.runInNewContext(sourceFunction('teaching-assignments.js',name),ctx);const pending=ctx[name]('p');ctx.authGeneration++;d.resolve(name==='loadQueue'?[{private:true}]:{private:true});await pending;
+ const d=deferred(),node={value:'2026-27'},ctx={authGeneration:1,viewRequest:{year:'2026-27',identity:1},packageRequest:0,selectedId:'',selectedPackage:null,packages:[],UCVM_PAWS_DATA:{teachingAssignmentWorkQueue:()=>d.promise,teachingAssignmentPackage:()=>d.promise},$:()=>node,renderQueue(){},renderDetail(){},apiError:()=>'',esc:x=>x};
+ vm.runInNewContext(sourceFunction('teaching-assignments.js','currentView')+'\n'+sourceFunction('teaching-assignments.js',name),ctx);const pending=ctx[name]('p');ctx.authGeneration++;d.resolve(name==='loadQueue'?[{private:true}]:{private:true});await pending;
  assert.equal(name==='loadQueue'?ctx.packages.length:ctx.selectedPackage,name==='loadQueue'?0:null);
 });
 test('Assignments obsolete queue error cannot replace the next identity queue',async()=>{
- const d=deferred(),node={value:'2026-27'},ctx={authGeneration:1,$:()=>node,UCVM_PAWS_DATA:{teachingAssignmentWorkQueue:()=>d.promise},apiError:()=> 'old error',esc:x=>x};
- vm.runInNewContext(sourceFunction('teaching-assignments.js','loadQueue'),ctx);const pending=ctx.loadQueue();ctx.authGeneration++;node.innerHTML='new queue';d.reject(Error('obsolete'));await pending;assert.equal(node.innerHTML,'new queue');
+ const d=deferred(),node={value:'2026-27'},ctx={authGeneration:1,viewRequest:{year:'2026-27',identity:1},$:()=>node,UCVM_PAWS_DATA:{teachingAssignmentWorkQueue:()=>d.promise},apiError:()=> 'old error',esc:x=>x};
+ vm.runInNewContext(sourceFunction('teaching-assignments.js','currentView')+'\n'+sourceFunction('teaching-assignments.js','loadQueue'),ctx);const pending=ctx.loadQueue();ctx.authGeneration++;node.innerHTML='new queue';d.reject(Error('obsolete'));await pending;assert.equal(node.innerHTML,'new queue');
 });
 test('Assignments removes prior identity detail DOM before checking a replacement identity',async()=>{
  const h=harness('assignments');h.node('detail-panel').textContent='private prior package';const pending=h.run({uid:'next'});assert.equal(h.node('detail-panel').textContent,'');h.requests[0].resolve({active:false});await pending;

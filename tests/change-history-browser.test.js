@@ -1,12 +1,13 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
+const {repositoryPath}=require('../tools/build/frontend-paths');
 const modulePath=process.env.PAWS_UI_PLAYWRIGHT_MODULE;
 test('real history component handles initial auth, filters, pages, export, responsive layout and sign-out',{skip:!modulePath},async t=>{
  const {chromium}=require(modulePath),browser=await chromium.launch({channel:'chrome',headless:true});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1366,height:900}}),errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.setContent('<!doctype html><title>PAWS History · Synthetic UI Acceptance</title><main style="max-width:1280px;margin:24px auto;padding:0 12px"><div id="history"></div></main>');
- await page.addStyleTag({path:path.resolve('change-history.css')});await page.addScriptTag({path:path.resolve('faculty-name.js')});
- await page.addStyleTag({path:path.resolve('change-history.css')});await page.addScriptTag({path:path.resolve('change-history.js')});
+ await page.addStyleTag({path:repositoryPath(__dirname,'../change-history.css')});await page.addScriptTag({path:repositoryPath(__dirname,'../faculty-name.js')});
+ await page.addScriptTag({path:repositoryPath(__dirname,'../change-history.js')});
  await page.evaluate(()=>{
   const rows=Array.from({length:202},(_,i)=>({rowId:'synthetic-'+i,changeDate:'2026-10-16T12:00:00Z',changeType:'session_updated',domain:'Teaching',course:i%2?'206':'207',session:'Synthetic lab '+i,field:'Room',previousValue:'Room A',updatedValue:i===0?'<img src=x onerror=bad()>':'Room B',status:'Recorded',academicYear:'2026-27',affectedFaculty:'Synthetic Teacher'}));
   window.historyCalls=[];window.authCallback=null;

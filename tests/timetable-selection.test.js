@@ -100,3 +100,8 @@ test('atomic save performs two paired operations per changed session and none fo
  const result=await api.commitPlan(plan,store);
  assert.equal(result.committed,true);assert.equal(result.operations,400);assert.equal(operations.filter(x=>x[0]==='update').length,200);assert.equal(operations.filter(x=>x[0]==='set').length,200);assert.equal(operations.at(-1)[0],'commit');assert.equal(afterCommit,1);
 });
+
+test('CSV encoding preserves types, commas, line breaks and literal text prefixes',()=>{
+ const csv=load().encodeCsv([[null,-4,'-4','  +office','a,b','a"b','two\nlines',true]]);
+ assert.equal(csv,'\uFEFF"","-4","\'-4","\'  +office","a,b","a""b","two\nlines","true"');
+});

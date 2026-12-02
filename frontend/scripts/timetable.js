@@ -333,7 +333,7 @@
     if(!start||!end)return rows.slice();
     return rows.filter(row=>row.date>=start&&row.date<=end);
   }
-  function pageProfile(){return currentUser?{...currentUser.profile,name:currentUser.name,email:currentUser.email,role:currentUser.role,facultyId:currentUser.profile?.facultyId||''}:null}
+  function pageProfile(){return currentUser?{...currentUser.profile,uid:currentUser.uid,name:currentUser.name,email:currentUser.email,role:currentUser.role,facultyId:currentUser.profile?.facultyId||''}:null}
   function pageSessions(){return[...sessionCache.values()]}
   function fullSessionCacheForUser(user){
     const uid=String(user?.uid||'');
@@ -445,7 +445,8 @@
     render();
     window.PAWS_TASKS?.refresh();
   }});
-  window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser),identity:()=>currentUser?.uid||'',academicYear:()=>listAcademicYear,allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:async id=>{
+  window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser),identity:()=>JSON.stringify([currentUser?.uid,currentUser?.role,currentUser?.profile?.facultyId,window.PAWS_SUPPORT?.contextId?.()]),
+    supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:async id=>{
     const ownerUid=currentUser?.uid;
     let rows;
     try{rows=await ensureAllSessions({refresh:true,notify:false});}
@@ -2814,7 +2815,7 @@
   function exportCsv(data) {
     const header=['ID','Source','Date','Week','Semester','Year','Course','Course Name','Type','Topic','Instructor','Assignments JSON','Room','Start','End','Time Unknown','CCC'];
     const rows=[header,...data.map(s=>[s.id,s.sourceSystem||'',s.date,s.week,s.semester,s.year,s.course,s.courseName||'',s.type,s.topic,displayFacultyList(s.instructor),JSON.stringify(s.assignments||[]),s.room,s.start,s.end,!!s.timeUnknown,!!s.isCcc])];
-    const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const csv=window.UCVM_TIMETABLE_SELECTION.encodeCsv(rows);
     downloadFile(csv,'text/csv;charset=utf-8','ucvm-filtered-timetable.csv');
   }
   function icsEscape(value){return String(value??'').replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}

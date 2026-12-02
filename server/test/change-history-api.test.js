@@ -191,3 +191,15 @@ test('archive time spoofing fails closed; My History and Calendar Changes retain
  assert.equal(seen[0].startUtc,'2026-10-05T00:00:00.000Z');
  assert.equal(seen[1].startUtc,undefined);assert.equal(seen[2].startUtc,undefined);
 });
+
+test('an unlinked administrator retains calendar history while personal history explains the missing link',async()=>{
+ const h=harness({count:0});
+ h.setProfile({active:true,baseRole:'developer'});
+ const mine=await h.api.query('a',{scope:'mine'});
+ assert.equal(mine.status,403);
+ assert.equal(mine.body.error.code,'HISTORY_FACULTY_LINK_REQUIRED');
+ assert.equal(h.calls(),0);
+ assert.equal((await h.api.query('a',{scope:'timetable'})).status,200);
+ h.setProfile({active:true,baseRole:'faculty'});
+ assert.equal((await h.api.query('a',{scope:'mine'})).body.error.code,'FACULTY_LINK_REQUIRED');
+});

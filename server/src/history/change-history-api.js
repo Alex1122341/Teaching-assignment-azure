@@ -62,7 +62,7 @@ function createChangeHistoryApi({verifyToken,findUser,repository,clock=Date.now,
  function failure(error){
   const number=Number(error?.number??error?.originalError?.info?.number);
   if(number===54701)return fail(403,'ROLE_DENIED','This account cannot read the requested history.');
-  if(number===54703)return fail(403,'FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
+  if(number===54703)return fail(403,'HISTORY_FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
   if(number===54702)return invalid();
   if(number===54704||error?.code==='HISTORY_LIMIT')return historyLimit();
   return fail(503,'HISTORY_UNAVAILABLE','History is temporarily unavailable. Please retry.');
@@ -78,7 +78,7 @@ function createChangeHistoryApi({verifyToken,findUser,repository,clock=Date.now,
   async query(token,input={}){
    const auth=await authorize(token);if(auth.response)return auth.response;
    const filters=normalizeFilters(input,clock());if(!filters)return invalid();
-   if(filters.scope==='mine'&&!auth.facultyId)return fail(403,'FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
+   if(filters.scope==='mine'&&!auth.facultyId)return fail(403,'HISTORY_FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
    if(queries.has(auth.uid)||queries.size>=2)return fail(429,'HISTORY_BUSY','A history query is running. Retry shortly.');
    queries.add(auth.uid);
    try{

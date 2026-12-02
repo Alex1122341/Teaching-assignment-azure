@@ -9,7 +9,7 @@
   const requestButton = $('afc-request-btn');
   const historyButton = $('my-change-history-btn');
   const changesButton = $('cal-changes-btn');
-  let historyView = null;
+  let historyView = null, panelGeneration = 0;
   let previousFocus = null;
   let backgroundState = [];
 
@@ -48,7 +48,8 @@
     });
   }
 
-  function showPanel(view) {
+  async function showPanel(view) {
+    const generation = ++panelGeneration;
     if (panel.hidden) {
       previousFocus = document.activeElement;
       containBackground();
@@ -60,7 +61,28 @@
     if (view === 'history' || view === 'timetable-history') {
       title.textContent = view === 'history' ? 'My Change History' : 'Calendar Changes';
       content.innerHTML = '';
-      historyView = window.PAWS_CHANGE_HISTORY.mount(content, { api: window.UCVM_PAWS_DATA, scope: view === 'history' ? 'mine' : 'timetable',academicYear:window.UCVM_PAGE_DATA?.academicYear?.() });
+      const profile = window.UCVM_PAGE_DATA?.profile?.();
+      if (view === 'history' && profile && !profile.facultyId) {
+        content.textContent = 'My Change History requires a linked faculty profile.';
+        closeButton.focus();
+        return;
+      }
+      const identity = () => {
+        const user = window.UCVM_PAGE_DATA?.profile?.();
+        return JSON.stringify([user?.uid,user?.role,user?.facultyId,window.PAWS_SUPPORT?.contextId?.()]);
+      };
+      const owner = identity();
+      if (!window.PAWS_CHANGE_HISTORY) {
+        content.textContent = 'Loading change history…';
+        closeButton.focus();
+      }
+      try {
+        const historyModule = window.PAWS_CHANGE_HISTORY || await window.UCVM_ASSETS.loadScriptOnce('change-history.js','PAWS_CHANGE_HISTORY');
+        if (generation !== panelGeneration || panel.hidden || owner !== identity()) return;
+        historyView = historyModule.mount(content, { api: window.UCVM_PAWS_DATA, scope: view === 'history' ? 'mine' : 'timetable',academicYear:window.UCVM_PAGE_DATA?.academicYear?.() });
+      } catch (_) {
+        if (generation === panelGeneration && owner === identity()) content.textContent = 'Change history could not be loaded. Close and reopen to retry.';
+      }
     } else {
       title.textContent = 'AFC Request';
       const event = new Event('ucvm:afc-open');
@@ -72,6 +94,7 @@
 
   function close() {
     if (panel.hidden) return;
+    panelGeneration++;
     panel.hidden = true;
     panel.setAttribute('aria-hidden', 'true');
     setActive('');

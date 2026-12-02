@@ -5,6 +5,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let panel,button,adapter,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
  let tasks=[],navigation=[],requests=[],total=0,nextCursor=null,errors=[],notice='',loading=false,reviewBusy=false,facets={faculty:[],courses:[]};
+ let sourceRows=null, sourceNotes=[];
  const currentOwner=()=>adapter?.identity?.()||String(Boolean(adapter?.hasUser()));
  const current=token=>token===generation&&adapter?.hasUser()&&owner===currentOwner();
  const preferenceKey='paws-tasks-open';
@@ -22,7 +23,7 @@
   if(remember){try{localStorage.setItem(preferenceKey,String(open));}catch(_){}}
  }
  function clearData(){tasks=[];navigation=[];requests=[];total=0;nextCursor=null;errors=[];reviewBusy=false;}
- function resetIdentity(){clearData();year='';years=[];params={};query='';mode='all';facets={faculty:[],courses:[]};started=false;panel.querySelector('[data-task-search]').value='';panel.querySelectorAll('[data-task-filter]').forEach(node=>{node.value='';});}
+ function resetIdentity(){clearData();sourceRows=null;sourceNotes=[];year='';years=[];params={};query='';mode='all';facets={faculty:[],courses:[]};started=false;panel.querySelector('[data-task-search]').value='';panel.querySelectorAll('[data-task-filter]').forEach(node=>{node.value='';});}
  function updateOptions(){
   const options=(values,key,label,selected,placeholder,selectedLabel)=>`${placeholder?'<option value="">'+esc(placeholder)+'</option>':''}`+values.map(row=>`<option value="${esc(row[key])}" data-label="${esc(row[label])}"${String(row[key])===selected?' selected':''}>${esc(row[label])}</option>`).join('')+(selected&&!values.some(row=>String(row[key])===selected)?`<option value="${esc(selected)}" data-label="${esc(selectedLabel||selected)}" selected>${esc(selectedLabel||selected)} (not in current issues)</option>`:'');
   panel.querySelector('[data-task-year]').innerHTML=options(years.map(academicYear=>({academicYear})),'academicYear','academicYear',year,'');
@@ -44,12 +45,12 @@
   if(!panel)return;
   const visibleNavigation=navigation.filter(navigationVisible),count=total+visibleNavigation.length+requests.length;
   button.textContent=loading?'Tasks (…)':`Tasks${count||errors.length?' ('+count+(errors.length?'+':'')+')':''}`;
-  panel.querySelector('.workspace-task-caption').textContent=loading?'Loading authorized tasks…':`${total} schedule issues · ${tasks.length} loaded · All weeks`;
+  panel.querySelector('.workspace-task-caption').textContent=loading?'Loading authorized tasks…':adapter?.supportMode?.()?'Support mode · All weeks':`${total} schedule issues · ${tasks.length} loaded · All weeks`;
   panel.querySelectorAll('[data-filter]').forEach(node=>node.setAttribute('aria-pressed',String(node.dataset.filter===mode)));
   const issueCards=mode==='requests'?[]:tasks.filter(matchesSearch).map(card);
   const otherItems=[...(mode==='requests'?[]:visibleNavigation),...(mode==='schedule'?[]:requests)].filter(matchesSearch);
   const otherCards=otherItems.map(item=>`<button type="button" class="workspace-task" data-id="${esc(item.id)}" data-kind="${esc(item.kind)}"><strong>${esc(item.title)}</strong><span>${esc(item.reason)}</span><small>${esc(item.date||'Date not provided')}</small>${item.topic?`<span class="workspace-task-topic">${esc(item.topic)}</span>`:''}</button>`);
-  const messages=errors.map(message=>`<p role="alert">${esc(message)}</p>`).join('')+(notice?`<p role="status">${esc(notice)}</p>`:'');
+  const messages=sourceNotes.map(message=>`<p role="status">${esc(message)}</p>`).join('')+errors.map(message=>`<p role="alert">${esc(message)}</p>`).join('')+(notice?`<p role="status">${esc(notice)}</p>`:'');
   const list=panel.querySelector('.workspace-task-list');
   list.innerHTML=messages+(errors.length?'<button type="button" data-retry>Retry</button>':'')+issueCards.join('')+otherCards.join('')+(!loading&&!errors.length&&!issueCards.length&&!otherCards.length?'<p class="workspace-empty">No matching tasks in your authorized scope.</p>':'')+(nextCursor&&mode!=='requests'?`<button type="button" class="workspace-task-more" data-task-more${loading?' disabled':''}>Load more issues</button>`:'');
   list.querySelector('[data-retry]')?.addEventListener('click',()=>refresh());
@@ -67,27 +68,49 @@
   }catch(error){if(current(token))await refresh({message:error?.code==='SCHEDULING_TASK_STALE'?'Scheduling data changed. Check the refreshed issue before reviewing again.':'Review was not saved. Check the refreshed queue and retry.'});}
   finally{if(current(token)){reviewBusy=false;render();}}
  }
- async function refresh({append=false,message=''}={}){
+ function sourceFailure(label,error){
+  if(['SUPPORT_ROUTE_DENIED','HISTORY_SCOPE_DENIED','ROLE_DENIED'].includes(error?.code)){
+   sourceNotes.push(label+' is unavailable for this access context.');
+  }else{
+   errors.push(label+' could not be loaded. Retry to refresh.');
+  }
+ }
+ async function refresh({append=false,filtersOnly=false,message=''}={}){
   if(!panel||!adapter)return;
   if(append&&loading)return;
   const token=++generation;
   if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;panel.hidden=true;document.body.classList.remove('workspace-tasks-open');return;}
   const identity=currentOwner();if(owner!==identity){resetIdentity();owner=identity;}
   button.hidden=false;if(!started){started=true;toggle(preferredOpen());}
-  if(!append)clearData();loading=true;notice=message;render();
   if(!append){
-   const results=await Promise.allSettled([adapter.allSessions(),root.UCVM_PAWS_DATA.swapQueue()]);
-   if(!current(token))return;
-   if(results[1].status==='fulfilled')requests=(results[1].value.requests||[]).filter(row=>!['applied','approved','rejected','withdrawn'].includes(String(row.status).toLowerCase())).map(row=>({id:row.requestId,kind:'requests',title:'SWAP · '+(row.courseCode||'Session'),reason:[row.status,row.nextStage].filter(Boolean).join(' · '),date:row.date}));
-   else errors.push('SWAP requests could not be loaded. Retry to refresh.');
-   if(results[0].status==='fulfilled'){
-    const sessions=results[0].value;years=[...new Set([...sessions.map(s=>String(s.academicYear||'')),year].filter(Boolean))].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
-    if(!years.includes(year))year=years.includes(adapter.academicYear?.())?adapter.academicYear():years[0]||'';
-    navigation=sessions.filter(s=>String(s.academicYear)===year&&['before','after'].includes(adapter.disposition(s).disposition)).map(s=>({id:s.id,kind:'schedule',title:'VETM '+(s.course||'Unknown course'),courseCode:s.course,topic:s.topic,reason:adapter.reason(s,adapter.disposition(s).disposition),date:s.date}));
-   }else{year='';years=[];errors.push('Schedule scope could not be loaded. Retry to refresh.');}
+   clearData();
+   sourceNotes=[];
+   if(!filtersOnly)sourceRows=null;
+  }
+  loading=true;notice=message;render();
+  if(!append){
+   let sessions,swap;
+   if(sourceRows){
+    ({sessions,swap}=sourceRows);
+   }else{
+    const results=await Promise.allSettled([adapter.allSessions(),root.UCVM_PAWS_DATA.swapQueue()]);
+    if(!current(token))return;
+    if(results[0].status==='fulfilled')sessions=results[0].value;
+    else sourceFailure('Schedule scope',results[0].reason);
+    if(results[1].status==='fulfilled')swap=results[1].value;
+    else sourceFailure('SWAP requests',results[1].reason);
+    if(sessions && swap)sourceRows={sessions,swap};
+   }
+   requests=(swap?.requests||[]).filter(row=>!['applied','approved','rejected','withdrawn'].includes(String(row.status).toLowerCase())).map(row=>({id:row.requestId,kind:'requests',title:'SWAP · '+(row.courseCode||'Session'),reason:[row.status,row.nextStage].filter(Boolean).join(' · '),date:row.date}));
+   const preferredYear=adapter.academicYear?.();
+   years=[...new Set([...(sessions||[]).map(row=>row.academicYear),year,preferredYear].filter(value=>/^\d{4}-\d{2}$/.test(value)))].sort().reverse();
+   if(!years.includes(year))year=years.includes(preferredYear)?preferredYear:years[0]||'';
+   navigation=(sessions||[]).filter(s=>String(s.academicYear)===year&&['before','after'].includes(adapter.disposition(s).disposition)).map(s=>({id:s.id,kind:'schedule',title:'VETM '+(s.course||'Unknown course'),courseCode:s.course,topic:s.topic,reason:adapter.reason(s,adapter.disposition(s).disposition),date:s.date}));
   }
   try{
-   if(Boolean(params.start)!==Boolean(params.end)){errors.push('Choose both date bounds to filter the schedule.');}
+   if(adapter.supportMode?.()){
+    sourceNotes.push('Schedule issue reviews are unavailable in support mode. Session links and authorized SWAP requests are shown.');
+   }else if(Boolean(params.start)!==Boolean(params.end)){errors.push('Choose both date bounds to filter the schedule.');}
    else if(year){
     const data=await root.UCVM_PAWS_DATA.schedulingTasks({academicYear:year,...params,limit:50,...(append?{cursor:nextCursor}:{})});
     if(!current(token))return;
@@ -98,7 +121,7 @@
   }catch(error){
    if(!current(token))return;
    if(append&&error?.code==='SCHEDULING_TASK_STALE'){loading=false;return refresh({message:'Scheduling data changed. The queue was refreshed.'});}
-   tasks=[];total=0;nextCursor=null;errors.push('Schedule issues could not be loaded. Retry to refresh.');
+   tasks=[];total=0;nextCursor=null;sourceFailure('Schedule issues',error);
   }
   if(current(token)){loading=false;updateOptions();render();}
  }
@@ -109,8 +132,8 @@
   panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><button type="button" data-close aria-label="Close tasks">×</button></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
   document.body.append(panel);button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};panel.querySelector('[data-close]').onclick=()=>toggle(false,{remember:true});
   panel.querySelector('[data-task-search]').oninput=event=>{query=event.target.value.toLowerCase().trim();render();};
-  panel.querySelector('[data-task-year]').onchange=event=>{year=event.target.value;refresh();};
-  panel.querySelectorAll('[data-task-filter]').forEach(node=>node.onchange=event=>{if(event.target.value)params[node.dataset.taskFilter]=event.target.value;else delete params[node.dataset.taskFilter];refresh();});
+  panel.querySelector('[data-task-year]').onchange=event=>{year=event.target.value;refresh({filtersOnly:true});};
+  panel.querySelectorAll('[data-task-filter]').forEach(node=>node.onchange=event=>{if(event.target.value)params[node.dataset.taskFilter]=event.target.value;else delete params[node.dataset.taskFilter];refresh({filtersOnly:true});});
   panel.querySelectorAll('[data-filter]').forEach(node=>node.onclick=()=>{mode=node.dataset.filter;render();});
   toggle(false);render();
  }

@@ -206,3 +206,14 @@ body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);colo
 /* UX-07: inline AFC date edit (ADFA office) */
 .afc-date-edit-form{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;padding:6px 0}
 .afc-date-edit-form label{display:flex;flex-direction:column;gap:4px;font-size:12px}
+
+.doe-scroll-hint,.doe-list-columns{display:none}
+@media(max-width:600px){
+ .doe-scroll-hint,.doe-list-columns{display:block;margin:8px 0;color:var(--text2);font-size:0.875rem}
+ #doe-overview-body .data-table{min-width:0}
+ #doe-list-view:not(:has(#doe-all-columns:checked)) .data-table{min-width:0}
+ #doe-list-view:not(:has(#doe-all-columns:checked)) :is(th,td):not(:first-child,:nth-child(10),:last-child){display:none}
+ #doe-list-view:not(:has(#doe-all-columns:checked)) td{overflow-wrap:anywhere;white-space:normal}
+ #doe-list-view:not(:has(#doe-all-columns:checked)) td:first-child .muted{display:none}
+ .p4-doe-worksheet-lines .data-table{min-width:44rem}
+}

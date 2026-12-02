@@ -63,11 +63,18 @@ window.UCVM_TIMETABLE_SELECTION=(()=>{
    csv(){
     const keys=['courseCode','courseName','date','startTime','endTime','topic','type','faculty','room','visc'];
     const header=['Course Code','Course Name','Session Date','Start Time','End Time','Topic','Session Type','Faculty','Room','VISC'];
-    const cell=value=>{let valueText=String(value??'');if(/^[=+\-@]/.test(valueText))valueText="'"+valueText;return '"'+valueText.replace(/"/g,'""')+'"';};
-    return '\uFEFF'+[header,...this.preview().map(row=>keys.map(key=>row[key]))].map(row=>row.map(cell).join(',')).join('\r\n');
+    return encodeCsv([header,...this.preview().map(row=>keys.map(key=>row[key]))]);
    },
    get size(){return selection.size}
   };
+ }
+ function encodeCsv(rows){
+  function cell(value){
+   let text=String(value??'');
+   if(typeof value==='string' && /^[\s\x00-\x1f]*[=+@-]/u.test(text))text="'"+text;
+   return '"'+text.replace(/"/g,'""')+'"';
+  }
+  return '\uFEFF'+rows.map(row=>row.map(cell).join(',')).join('\r\n');
  }
  function validateRow(row,rowNumber,facultyById){
   const prefix=`Row ${rowNumber}: `,errors=[],ids=facultyIds(row),timing=scheduling.validateSessionTiming(row);
@@ -111,5 +118,5 @@ window.UCVM_TIMETABLE_SELECTION=(()=>{
   try{await store.afterCommit()}catch(error){error.committed=true;throw error}
   return{committed:true,operations:plan.updates.length+plan.logs.length,errors:[]};
  }
- return{create,createExport,createViewFlow,validateRow,selectedRows,planChanges,commitPlan};
+ return{create,createExport,encodeCsv,createViewFlow,validateRow,selectedRows,planChanges,commitPlan};
 })();

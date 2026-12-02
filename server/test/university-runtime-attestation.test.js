@@ -3,6 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const http = require('node:http');
+const {createHash} = require('node:crypto');
+const {verifyHostingHealth} = require('../../tools/recovery/verify-hosting-health');
 const { createUniversityHttpServer } = require('../src/runtime/university-http-server');
 
 const identity = {
@@ -46,7 +48,7 @@ test('University server refuses missing or malformed release SHA and trust ancho
   assert.throws(() => createUniversityHttpServer({ runtime, env: { ...identity, PAWS_RUNTIME_TRUST_ANCHOR: 'not-a-sha' } }), /PAWS_RUNTIME_TRUST_ANCHOR/);
 });
 
-test('runtime attestation is direct, read-only, no-store, and reports all P1/P2 write gates', async t => {
+test('runtime attestation is direct, read-only, no-store, and binds all P1/P2 write gates without publishing their states', async t => {
   let runtimeCalls = 0;
   const server = createUniversityHttpServer({ runtime: async () => { runtimeCalls++; return { status: 500 }; }, env: identity });
   t.after(() => server.close());
@@ -60,9 +62,7 @@ test('runtime attestation is direct, read-only, no-store, and reports all P1/P2 
   const body = JSON.parse(response.body);
   assert.equal(body.service, 'paws-university-api');
   assert.equal(body.authority, 'vetmed-ops-sql');
-  assert.equal(body.releaseSha, identity.PAWS_RELEASE_SHA);
-  assert.equal(body.runtimeTrustAnchor, identity.PAWS_RUNTIME_TRUST_ANCHOR);
-  assert.deepEqual(body.writeGates, {
+  const expectedGates = {
     swapRequest: false, swapDecision: false, swapApply: false, afcSingle: false,
     afcBatch: false,
     afcCancel: false, afcEdit: false,
@@ -80,7 +80,14 @@ test('runtime attestation is direct, read-only, no-store, and reports all P1/P2 
     doePolicyPublish: false,
     doeRecalculate: false,
     accountAccess:false,collaboration:false,schedulingTaskReview:false,calendarActivityStage:false,calendarActivityCommit:false,calendarActivityTime:false
-  });
+  };
+  const legacy = {status:'ok',service:body.service,authority:body.authority,releaseSha:identity.PAWS_RELEASE_SHA,runtimeTrustAnchor:identity.PAWS_RUNTIME_TRUST_ANCHOR,writeGates:expectedGates};
+  const legacyHash = verifyHostingHealth(legacy,identity.PAWS_RELEASE_SHA);
+  assert.equal(verifyHostingHealth(body,identity.PAWS_RELEASE_SHA),legacyHash);
+  assert.equal(body.anchorFingerprint,createHash('sha256').update(identity.PAWS_RUNTIME_TRUST_ANCHOR).digest('hex'));
+  assert.deepEqual(Object.keys(body).sort(),['anchorFingerprint','authority','gateFingerprint','releaseFingerprint','service','status']);
+  assert.throws(()=>verifyHostingHealth(body,'d'.repeat(40)));
+  assert.notEqual(verifyHostingHealth({...legacy,writeGates:{...expectedGates,taFinal:true}},identity.PAWS_RELEASE_SHA),legacyHash);
   assert.equal(runtimeCalls, 0);
 });
 

@@ -1,6 +1,7 @@
 'use strict';
 
 const http = require('node:http');
+const { createHash } = require('node:crypto');
 const { isIP } = require('node:net');
 const { createWriteGates } = require('../data/write-gates');
 
@@ -54,7 +55,14 @@ function runtimeIdentity(env) {
   if (typeof runtimeTrustAnchor !== 'string' || !/^[0-9a-f]{40}$/.test(runtimeTrustAnchor)) {
     throw new Error('PAWS_RUNTIME_TRUST_ANCHOR must be a lowercase 40-character Git commit SHA');
   }
-  return Object.freeze({ releaseSha, runtimeTrustAnchor, writeGates: createWriteGates(env) });
+  const gates = createWriteGates(env);
+  const hash = value => createHash('sha256').update(value).digest('hex');
+  const ordered = Object.fromEntries(Object.keys(gates).sort().map(key => [key,gates[key]]));
+  return Object.freeze({
+    releaseFingerprint:hash(releaseSha),
+    anchorFingerprint:hash(runtimeTrustAnchor),
+    gateFingerprint:hash(JSON.stringify(ordered) + '\n')
+  });
 }
 
 async function readBody(request, limit) {
@@ -146,9 +154,7 @@ function createUniversityHttpServer({
         status: 'ok',
         service: 'paws-university-api',
         authority: 'vetmed-ops-sql',
-        releaseSha: identity.releaseSha,
-        runtimeTrustAnchor: identity.runtimeTrustAnchor,
-        writeGates: identity.writeGates
+        ...identity
       });
       outgoing.writeHead(200, {
         ...corsHeaders,

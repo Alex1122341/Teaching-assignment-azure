@@ -24,13 +24,13 @@ async function harness(t){
     return {tasks:filtered.slice(offset,offset+50).map(row=>({...row,canReview:f.canReview})),total:filtered.length,nextCursor:filtered.length>offset+50?'C'.repeat(64)+':50':null,snapshotVersion:'C'.repeat(64),academicYears:f.academicYears||[{academicYear:'2026-27'}],filters:f.facetsByYear?.[query.academicYear]||{faculty:[{facultyKey:facultyA,displayName:'Faculty Alpha'},{facultyKey:facultyB,displayName:'Faculty Beta'}],courses:[{courseCode:'206'},{courseCode:'207'}]},capabilities:{canReview:f.canReview}};
    },
    async reviewSchedulingTask(key,body){const f=window.fixture;f.reviews.push({key,body});if(f.reviewStale)throw Object.assign(Error('stale'),{code:'SCHEDULING_TASK_STALE'});const row=f.tasks.find(row=>row.issueKey===key);row.reviewStatus=body.reviewStatus;return {...row};},
-   async swapQueue(){return {requests:[{requestId:'request-one',courseCode:'209',status:'pending',nextStage:'adfa'}]};}
+   async swapQueue(){window.fixture.swapReads=(window.fixture.swapReads||0)+1;return {requests:[{requestId:'request-one',courseCode:'209',status:'pending',nextStage:'adfa'}]};}
   };
   window.PAWS_SWAP={openDetail:id=>{document.getElementById('opened').textContent=id;}};
  });
  await page.addScriptTag({path:repositoryPath(__dirname,'../workspace-tasks.js')});
  await page.evaluate(()=>{
-  window.PAWS_TASKS.configure({hasUser:()=>window.fixture.loggedIn,identity:()=>window.fixture.identity,academicYear:()=> '2026-27',allSessions:async()=>window.fixture.sessions||[{id:'undated',academicYear:'2026-27',date:null},{id:'early',academicYear:'2026-27',course:'206',date:'2026-11-05',start:'06:00',end:'07:00'}],disposition:s=>({disposition:s.id==='undated'?'invalid':'before'}),reason:()=> 'Outside calendar display hours',openSession:id=>{document.getElementById('opened').textContent=id;}});
+  window.PAWS_TASKS.configure({hasUser:()=>window.fixture.loggedIn,identity:()=>window.fixture.identity,academicYear:()=> '2026-27',supportMode:()=>Boolean(window.fixture.support),allSessions:async()=>{window.fixture.sessionReads=(window.fixture.sessionReads||0)+1;if(window.fixture.failSessions)throw Error('unavailable');return window.fixture.sessions||[{id:'undated',academicYear:'2026-27',date:null},{id:'early',academicYear:'2026-27',course:'206',date:'2026-11-05',start:'06:00',end:'07:00'}];},disposition:s=>({disposition:s.id==='undated'?'invalid':'before'}),reason:()=> 'Outside calendar display hours',openSession:id=>{document.getElementById('opened').textContent=id;}});
   return window.PAWS_TASKS.refresh();
  });
  return {page,errors};
@@ -145,4 +145,24 @@ test('stale page and review refresh safely; mobile filters and keyboard navigati
  assert.equal(await page.locator('#workspace-tasks').evaluate(node=>node.scrollWidth<=node.clientWidth+1),true);
  assert.deepEqual(errors,[]);
  if(process.env.PAWS_UI_SCREENSHOT_DIR){require('node:fs').mkdirSync(process.env.PAWS_UI_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.PAWS_UI_SCREENSHOT_DIR,'tasks-mobile.png')});await page.setViewportSize({width:1280,height:900});await page.locator('summary').filter({hasText:'Schedule filters'}).click();await page.screenshot({path:path.join(process.env.PAWS_UI_SCREENSHOT_DIR,'tasks-desktop.png')});}
+});
+
+test('filters reuse session and SWAP sources, manual refresh renews them, and support keeps permitted tasks',{skip:!modulePath},async t=>{
+ const {page}=await harness(t);
+ const counts=()=>page.evaluate(()=>[window.fixture.sessionReads,window.fixture.swapReads,window.fixture.calls.length]);
+ assert.deepEqual(await counts(),[1,1,1]);
+ await page.getByText('Schedule filters',{exact:true}).click();
+ await page.locator('[data-task-filter="courseCode"]').selectOption('206');
+ await page.waitForFunction(()=>window.fixture.calls.length===2);
+ assert.deepEqual(await counts(),[1,1,2]);
+ await page.evaluate(()=>window.PAWS_TASKS.refresh());
+ assert.deepEqual(await counts(),[2,2,3]);
+ await page.evaluate(async()=>{window.fixture.failSessions=true;await window.PAWS_TASKS.refresh();});
+ assert.equal((await counts())[2],4);
+ assert.match(await page.locator('.workspace-task-list').innerText(),/Schedule scope could not be loaded/);
+ await page.evaluate(async()=>{window.fixture.identity='support-user';window.fixture.support=true;window.fixture.failSessions=false;await window.PAWS_TASKS.refresh();});
+ assert.equal((await counts())[2],4);
+ assert.match(await page.locator('.workspace-task-list').innerText(),/unavailable in support mode/);
+ assert.equal(await page.locator('[data-retry]').count(),0);
+ assert.ok(await page.locator('[data-kind="requests"]').count());
 });

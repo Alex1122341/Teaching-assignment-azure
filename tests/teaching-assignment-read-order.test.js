@@ -47,7 +47,7 @@ test('Teaching Assignments keeps the applied year and package history after out-
     }),
     teachingAssignmentHistory(id) {
       if (!this.history) this.history = [];
-      return new Promise(resolve => this.history.push({ id, resolve }));
+      return new Promise((resolve,reject) => this.history.push({ id, resolve, reject }));
     }
   };
   const window = {
@@ -96,10 +96,27 @@ test('Teaching Assignments keeps the applied year and package history after out-
   assert.match(node('package-activity').innerHTML, /HISTORY_FOR_B/);
   client.history[0].resolve({ activities: [{ eventType: 'HISTORY_FOR_A' }] });
   await turn();
-  const wrongPackageHistory = /HISTORY_FOR_A/.test(node('package-activity').innerHTML)
-    && /Loading audit history/.test(node('detail-panel').innerHTML)
-    && /<h2>B<\/h2>/.test(node('detail-panel').innerHTML);
   assert.equal(queueShowsOldYear, false);
-  assert.equal(wrongPackageHistory, false);
+  assert.match(node('detail-panel').innerHTML, /<h2>B<\/h2>/);
   assert.match(node('package-activity').innerHTML, /HISTORY_FOR_B/);
+
+  pickPackage('B');
+  await turn();
+  pickPackage('B');
+  await turn();
+  client.history[3].resolve({activities:[{eventType:'CURRENT_REOPEN'}]});
+  await turn();
+  const priorText=node('package-activity').textContent;
+  client.history[2].reject(Error('obsolete read'));
+  await turn();
+  assert.equal(node('package-activity').textContent,priorText);
+  assert.match(node('package-activity').innerHTML,/CURRENT_REOPEN/);
+
+  pickPackage('A');
+  await turn();
+  auth.currentUser=null;
+  await auth.start(null);
+  client.history[4].resolve({activities:[{eventType:'STALE_AFTER_SIGNOUT'}]});
+  await turn();
+  assert.doesNotMatch(node('package-activity').innerHTML,/STALE_AFTER_SIGNOUT/);
 });

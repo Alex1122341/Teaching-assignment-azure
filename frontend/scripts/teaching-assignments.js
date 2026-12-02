@@ -211,6 +211,7 @@
       clearPackage();
       facultyEvidence.clear();
       $('publication-note').value = '';
+      $('toast').textContent = '';
       $('publish-status').textContent = '';
       for (const id of ['queue-list','queue-caption','release-history','published-content','contribution-targets']) $(id).textContent = '';
     }
@@ -218,6 +219,7 @@
     if (isContributionOffice()) view = 'contributions';
     else if (view === 'contributions') view = 'published';
     if (['publish','releases'].includes(view) && !isAdmin()) view = 'published';
+    if (view === 'publish' && activeView !== view) $('publish-status').textContent = '';
     viewRequest = {identity:authGeneration, year};
     activeView = view;
     if (view === 'queue' && selectedId) {

@@ -4,6 +4,7 @@
   "leadershipAccessProcedures": ["paws_api.GetTeachingLeadershipAccessSnapshot", "paws_api.GetTeachingLeadershipAccessOperation", "paws_api.GetTeachingLeadershipAccessHistory", "paws_api.SetTeachingLeadershipAccess"],
   "accessWriteProcedures": ["paws_api.SetAccountAccess"],
   "ownerDirectoryReadProcedures": ["paws_api.ListOwnerAccountDirectory"],
+  "ownerDeveloperSupportReadFunctions": ["paws_api.HasOwnerDeveloperSupport"],
   "readObjects": [
     "paws.AfcRequest",
     "paws.DoeFacultyAllocation",

@@ -37,12 +37,17 @@ function isSelfServiceRole(value) {
   return SELF_SERVICE_ROLES.has(role);
 }
 
+function hasOwnerDeveloperSupport(profile) {
+  return profile?.developerSupportEnabled === true && normalizeBaseRole(profile.baseRole) === 'adfa_general';
+}
+
 module.exports = {
   normalizeBaseRole,
   isSupportedRole,
   isAdministratorRole,
   isGeneralRole,
   isSelfServiceRole,
+  hasOwnerDeveloperSupport,
   SUPPORTED_ROLES,
   ADMINISTRATOR_ROLES,
   GENERAL_ROLES,

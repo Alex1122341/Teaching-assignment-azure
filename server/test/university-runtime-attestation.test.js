@@ -82,12 +82,13 @@ test('runtime attestation is direct, read-only, no-store, and binds all P1/P2 wr
     accountAccess:false,collaboration:false,schedulingTaskReview:false,calendarActivityStage:false,calendarActivityCommit:false,calendarActivityTime:false
   };
   const legacy = {status:'ok',service:body.service,authority:body.authority,releaseSha:identity.PAWS_RELEASE_SHA,runtimeTrustAnchor:identity.PAWS_RUNTIME_TRUST_ANCHOR,writeGates:expectedGates};
-  const legacyHash = verifyHostingHealth(legacy,identity.PAWS_RELEASE_SHA);
-  assert.equal(verifyHostingHealth(body,identity.PAWS_RELEASE_SHA),legacyHash);
+  const legacyHash = verifyHostingHealth(legacy,identity.PAWS_RELEASE_SHA,identity.PAWS_RUNTIME_TRUST_ANCHOR);
+  assert.equal(verifyHostingHealth(body,identity.PAWS_RELEASE_SHA,identity.PAWS_RUNTIME_TRUST_ANCHOR),legacyHash);
   assert.equal(body.anchorFingerprint,createHash('sha256').update(identity.PAWS_RUNTIME_TRUST_ANCHOR).digest('hex'));
   assert.deepEqual(Object.keys(body).sort(),['anchorFingerprint','authority','gateFingerprint','releaseFingerprint','service','status']);
-  assert.throws(()=>verifyHostingHealth(body,'d'.repeat(40)));
-  assert.notEqual(verifyHostingHealth({...legacy,writeGates:{...expectedGates,taFinal:true}},identity.PAWS_RELEASE_SHA),legacyHash);
+  assert.throws(()=>verifyHostingHealth(body,'d'.repeat(40),identity.PAWS_RUNTIME_TRUST_ANCHOR));
+  assert.notEqual(verifyHostingHealth({...legacy,writeGates:{...expectedGates,taFinal:true}},identity.PAWS_RELEASE_SHA,identity.PAWS_RUNTIME_TRUST_ANCHOR),legacyHash);
+  assert.throws(()=>verifyHostingHealth(body,identity.PAWS_RELEASE_SHA,'d'.repeat(40)));
   assert.equal(runtimeCalls, 0);
 });
 

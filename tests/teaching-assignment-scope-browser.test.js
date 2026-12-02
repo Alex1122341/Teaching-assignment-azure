@@ -94,3 +94,76 @@ test('name picker distinguishes duplicate names, enforces the start date, and se
   const sent=await page.evaluate(()=>window.finalSave);
   assert.deepEqual(sent.assignments,[{sessionId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',facultyId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',teachingRole:'Lecturer'}]);
 });
+
+test('same-year keyboard refresh and tab reselection retain the pending publication receipt',{skip:!modulePath},async t=>{
+  const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await pageFor(browser,'developer');
+  await page.locator('[data-view="publish"]').click();
+  await page.evaluate(()=>{
+    window.publications=[];
+    UCVM_PAWS_DATA.publishTeachingAssignmentRelease=payload=>new Promise(resolve=>window.publications.push({payload,resolve}));
+  });
+  await page.locator('#publish-button').click();
+  await page.locator('#academic-year').press('Enter');
+  await page.locator('[data-view="publish"]').click();
+  assert.equal(await page.locator('#publish-button').isDisabled(),true);
+  await page.evaluate(()=>window.publications[0].resolve({versionNumber:3}));
+  await page.getByText('Release published.',{exact:true}).waitFor();
+  await page.locator('[data-view="queue"]').click();
+  await page.locator('[data-view="publish"]').click();
+  assert.equal(await page.locator('#publish-status').innerText(),'Release published.');
+  assert.equal(await page.evaluate(()=>window.publications.length),1);
+});
+
+test('a replaced two-session editor cannot overwrite the newer faculty evidence',{skip:!modulePath},async t=>{
+  const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await pageFor(browser,'developer');
+  await page.evaluate(()=>{
+    const a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    let calls=0;
+    UCVM_PAWS_DATA.teachingAssignmentPackage=async()=>{
+      const first=++calls===1;
+      const sessions=[a,b].map((id,index)=>({sessionId:id,sessionDate:'2027-09-10',topic:'Fixture '+index,
+        assignments:(first?index===0:index===1)?[{facultyId:id,teachingRole:'Lecturer'}]:[]}));
+      return {packageId:'P',status:'submitted_to_adfad',workingRevision:calls,revisions:[{revisionNumber:calls,sessions}]};
+    };
+    UCVM_PAWS_DATA.dashboardFacultyById=id=>id===a?new Promise(resolve=>{window.finishOldEvidence=resolve;}):
+      Promise.resolve({faculty:{displayName:'Fixture, Current'},contractDoe:{teachingDoe:16}});
+  });
+  await page.locator('[data-open-package]').click();
+  await page.locator('textarea[data-purpose="final"]').first().dispatchEvent('focusout');
+  await page.waitForFunction(()=>typeof window.finishOldEvidence==='function');
+  await page.locator('[data-open-package]').click();
+  await page.locator('textarea[data-purpose="final"]').last().dispatchEvent('focusout');
+  const current=page.locator('[data-evidence-for]').last();
+  await current.getByText('Contract teaching target: 16.00 DOE').waitFor();
+  await page.evaluate(async()=>{window.finishOldEvidence({});await new Promise(resolve=>setTimeout(resolve,0));});
+  assert.match(await current.innerText(),/Contract teaching target: 16\.00 DOE/);
+});
+
+test('surname search finds an eligible instructor outside the initial directory and supports removal',{skip:!modulePath},async t=>{
+  const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await pageFor(browser,'developer');
+  await page.locator('[data-open-package]').click();
+  await page.evaluate(()=>{
+    window.rosterQueries=[];
+    UCVM_PAWS_DATA.dashboardFaculty=async query=>{
+      window.rosterQueries.push(query);
+      return query.status==='active'?[{facultyId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',displayName:'Mary Jane de la Cruz',
+        preferredFirstName:'Mary Jane',preferredLastName:'de la Cruz'}]:[];
+    };
+  });
+  const name=page.locator('[data-pick-name]');
+  await name.fill('de la Cruz');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('#final-faculty-choices option')).some(row=>row.value==='de la Cruz, Mary Jane'));
+  await name.fill('de la Cruz, Mary Jane');
+  await page.locator('[data-add-assignee]').click();
+  assert.match(await page.locator('[data-selected-instructors]').innerText(),/de la Cruz, Mary Jane/);
+  assert.equal(await page.locator('textarea[data-purpose="final"]').isVisible(),false);
+  await page.getByRole('button',{name:'Remove de la Cruz, Mary Jane'}).click();
+  assert.equal(await page.locator('textarea[data-purpose="final"]').inputValue(),'');
+  assert.deepEqual(await page.evaluate(()=>window.rosterQueries.map(r=>r.status).sort()),['active','pending']);
+});

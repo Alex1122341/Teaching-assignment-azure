@@ -9,7 +9,7 @@ function harness(page,options={}){
  let handler;
  const auth={currentUser:null,setPersistence:()=>Promise.resolve(),onAuthStateChanged:f=>{handler=f;}};
  const firebase={apps:[{}],auth:()=>auth};firebase.auth.Auth={Persistence:{LOCAL:'local'}};
- const ctx={console:{error(){}},performance:{now:()=>0},firebase,FIREBASE_CONFIG:{},auth,authGeneration:0,currentUser:null,profile:null,
+ const ctx={console:{error(){}},performance:{now:()=>0},firebase,FIREBASE_CONFIG:{},auth,authGeneration:0,currentUser:null,profile:null,searchTimer:null,publication:null,facultyDirectoryAvailable:false,
   $,document:{body:{classList:{add(){},remove(){}}},querySelector:()=>node('query'),querySelectorAll:()=>[]},window:{PAWS_FACULTY_ROUTE_ACCESS:routeAccess,...options.window},location:{replace:()=>events.push('redirect')},
   officeWorkspace:{sync:p=>events.push(p?.role||'LOCK')},traineesEntry:null,otherWorkTab:null,afcForms:null,facultyArchive:null,cccReplace:null,workView:null,workImport:null,
   UCVM_PAWS_DATA:{currentUser:()=>{const r=deferred();requests.push(r);return r.promise;},effectiveAccess:options.effectiveAccess||(async()=>({allowed:true,status:'ready',academicYear:'2026-27',role:ctx.profile?.role,scopeVersion:null,effectiveRoles:[ctx.profile?.role]}))},

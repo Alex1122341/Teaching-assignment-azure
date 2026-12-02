@@ -69,11 +69,21 @@
   finally{if(current(token)){reviewBusy=false;render();}}
  }
  function sourceFailure(label,error){
-  if(['SUPPORT_ROUTE_DENIED','HISTORY_SCOPE_DENIED','ROLE_DENIED'].includes(error?.code)){
-   sourceNotes.push(label+' is unavailable for this access context.');
-  }else{
-   errors.push(label+' could not be loaded. Retry to refresh.');
+  const denied=['SUPPORT_ROUTE_DENIED','HISTORY_SCOPE_DENIED','ROLE_DENIED'].includes(error?.code);
+  const messages=denied?sourceNotes:errors;
+  const message=denied?label+' is unavailable for this access context.':label+' could not be loaded. Retry to refresh.';
+  if(!messages.includes(message))messages.push(message);
+ }
+ async function readSource(cache,key,load,label,token,apply){
+  const read=cache[key] || (cache[key]=Promise.resolve().then(load));
+  try{
+   const value=await read;
+   if(current(token))apply(value);
+  }catch(error){
+   if(cache[key]===read)delete cache[key];
+   if(current(token))sourceFailure(label,error);
   }
+  if(current(token)){updateOptions();render();}
  }
  async function refresh({append=false,filtersOnly=false,message=''}={}){
   if(!panel||!adapter)return;
@@ -82,31 +92,22 @@
   if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;panel.hidden=true;document.body.classList.remove('workspace-tasks-open');return;}
   const identity=currentOwner();if(owner!==identity){resetIdentity();owner=identity;}
   button.hidden=false;if(!started){started=true;toggle(preferredOpen());}
-  if(!append){
-   clearData();
-   sourceNotes=[];
-   if(!filtersOnly)sourceRows=null;
-  }
+  if(!append){clearData();sourceNotes=[];}
+  if(!sourceRows||(!append&&!filtersOnly))sourceRows={};
+  const preferredYear=adapter.academicYear?.();
+  if(!year&&/^\d{4}-\d{2}$/.test(preferredYear))year=preferredYear;
+  if(!append)years=year?[year]:[];
   loading=true;notice=message;render();
-  if(!append){
-   let sessions,swap;
-   if(sourceRows){
-    ({sessions,swap}=sourceRows);
-   }else{
-    const results=await Promise.allSettled([adapter.allSessions(),root.UCVM_PAWS_DATA.swapQueue()]);
-    if(!current(token))return;
-    if(results[0].status==='fulfilled')sessions=results[0].value;
-    else sourceFailure('Schedule scope',results[0].reason);
-    if(results[1].status==='fulfilled')swap=results[1].value;
-    else sourceFailure('SWAP requests',results[1].reason);
-    if(sessions && swap)sourceRows={sessions,swap};
-   }
-   requests=(swap?.requests||[]).filter(row=>!['applied','approved','rejected','withdrawn'].includes(String(row.status).toLowerCase())).map(row=>({id:row.requestId,kind:'requests',title:'SWAP · '+(row.courseCode||'Session'),reason:[row.status,row.nextStage].filter(Boolean).join(' · '),date:row.date}));
-   const preferredYear=adapter.academicYear?.();
-   years=[...new Set([...(sessions||[]).map(row=>row.academicYear),year,preferredYear].filter(value=>/^\d{4}-\d{2}$/.test(value)))].sort().reverse();
-   if(!years.includes(year))year=years.includes(preferredYear)?preferredYear:years[0]||'';
-   navigation=(sessions||[]).filter(s=>String(s.academicYear)===year&&['before','after'].includes(adapter.disposition(s).disposition)).map(s=>({id:s.id,kind:'schedule',title:'VETM '+(s.course||'Unknown course'),courseCode:s.course,topic:s.topic,reason:adapter.reason(s,adapter.disposition(s).disposition),date:s.date}));
-  }
+  const sessionRead=readSource(sourceRows,'sessions',()=>adapter.allSessions(),'Schedule scope',token,sessions=>{
+   years=[...new Set([...years,...sessions.map(row=>row.academicYear),year,preferredYear].filter(value=>/^\d{4}-\d{2}$/.test(value)))].sort().reverse();
+   if(!year)year=years[0]||'';
+   navigation=sessions.filter(s=>String(s.academicYear)===year&&['before','after'].includes(adapter.disposition(s).disposition)).map(s=>({id:s.id,kind:'schedule',title:'VETM '+(s.course||'Unknown course'),courseCode:s.course,topic:s.topic,reason:adapter.reason(s,adapter.disposition(s).disposition),date:s.date}));
+  });
+  const swapRead=readSource(sourceRows,'swap',()=>root.UCVM_PAWS_DATA.swapQueue(),'SWAP requests',token,swap=>{
+   requests=(swap.requests||[]).filter(row=>!['applied','approved','rejected','withdrawn'].includes(String(row.status).toLowerCase())).map(row=>({id:row.requestId,kind:'requests',title:'SWAP · '+(row.courseCode||'Session'),reason:[row.status,row.nextStage].filter(Boolean).join(' · '),date:row.date}));
+  });
+  if(!year)await sessionRead;
+  if(!current(token))return;
   try{
    if(adapter.supportMode?.()){
     sourceNotes.push('Schedule issue reviews are unavailable in support mode. Session links and authorized SWAP requests are shown.');
@@ -124,6 +125,7 @@
    tasks=[];total=0;nextCursor=null;sourceFailure('Schedule issues',error);
   }
   if(current(token)){loading=false;updateOptions();render();}
+  await Promise.all([sessionRead,swapRead]);
  }
  function configure(options){
   adapter=options;if(panel)return;

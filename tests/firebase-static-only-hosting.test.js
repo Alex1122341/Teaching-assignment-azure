@@ -22,10 +22,11 @@ test('only static-only accepts an older live API; normal release pins the exact 
  assert.match(after,/verify-hosting-health\.js postdeploy-runtime\.json "\$PREFLIGHT_RELEASE_SHA"/);
  const {verifyHostingHealth}=require('../tools/recovery/verify-hosting-health');
  const health={status:'ok',service:'paws-university-api',authority:'vetmed-ops-sql',releaseSha:'a'.repeat(40),runtimeTrustAnchor:'b'.repeat(40),writeGates:{doeAdmin:true}};
- assert.match(verifyHostingHealth(health,health.releaseSha),/^[a-f0-9]{64}$/);
- assert.throws(()=>verifyHostingHealth(health,'c'.repeat(40)));
- assert.throws(()=>verifyHostingHealth({...health,writeGates:{doeAdmin:1}},health.releaseSha));
- assert.throws(()=>verifyHostingHealth({...health,writeGates:{}},health.releaseSha));
+ assert.match(verifyHostingHealth(health,health.releaseSha,health.runtimeTrustAnchor),/^[a-f0-9]{64}$/);
+ assert.throws(()=>verifyHostingHealth(health,'c'.repeat(40),health.runtimeTrustAnchor));
+ assert.throws(()=>verifyHostingHealth(health,health.releaseSha,'c'.repeat(40)));
+ assert.throws(()=>verifyHostingHealth({...health,writeGates:{doeAdmin:1}},health.releaseSha,health.runtimeTrustAnchor));
+ assert.throws(()=>verifyHostingHealth({...health,writeGates:{}},health.releaseSha,health.runtimeTrustAnchor));
 });
 
 test('static-only Hosting verifies pre/post gate fingerprint and produces auditable evidence',()=>{
@@ -35,7 +36,7 @@ test('static-only Hosting verifies pre/post gate fingerprint and produces audita
  assert.match(before,/gateHash=\$gate_hash/);
  assert.match(after,/PREFLIGHT_GATE_HASH/);
  assert.match(after,/test "\$gate_hash" = "\$PREFLIGHT_GATE_HASH"/);
- for(const field of ['staticOnly','expectedLiveApiSha','preflightApiSha','preflightGateHash'])assert.ok(evidence.includes(field),'missing receipt field '+field);
+ for(const field of ['staticOnly','expectedLiveApiSha','preflightApiSha','preflightTrustAnchor','preflightGateHash'])assert.ok(evidence.includes(field),'missing receipt field '+field);
  assert.match(flow,/--only hosting/);
  assert.doesNotMatch(flow,/--only firestore|--only functions/);
 });

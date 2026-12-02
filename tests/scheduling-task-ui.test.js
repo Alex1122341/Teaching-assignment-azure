@@ -166,3 +166,19 @@ test('filters reuse session and SWAP sources, manual refresh renews them, and su
  assert.equal(await page.locator('[data-retry]').count(),0);
  assert.ok(await page.locator('[data-kind="requests"]').count());
 });
+
+test('scheduling remains usable while SWAP is pending and a failed SWAP does not evict sessions',{skip:!modulePath},async t=>{
+ const {page}=await harness(t);
+ await page.evaluate(()=>{
+   window.UCVM_PAWS_DATA.swapQueue=()=>new Promise((resolve,reject)=>{window.rejectSwap=reject;});
+   window.pendingRefresh=window.PAWS_TASKS.refresh();
+ });
+ await page.waitForFunction(()=>typeof window.rejectSwap==='function'&&document.querySelectorAll('[data-issue-key]').length===50);
+ assert.equal(await page.locator('[data-review-issue]').first().isEnabled(),true);
+ await page.evaluate(()=>{window.rejectSwap(Error('Temporary outage'));return window.pendingRefresh;});
+ const sessionReads=await page.evaluate(()=>window.fixture.sessionReads);
+ await page.getByText('Schedule filters',{exact:true}).click();
+ await page.locator('[data-task-filter="courseCode"]').selectOption('206');
+ await page.waitForFunction(()=>window.fixture.calls.at(-1).courseCode==='206');
+ assert.equal(await page.evaluate(()=>window.fixture.sessionReads),sessionReads);
+});

@@ -11,7 +11,7 @@
   const FIREBASE_CONFIG = { apiKey: "AIzaSyDS9VE2zTXv0656_Mh0uDXB67-mZ5Y_LkY", authDomain: 'tester-teaching.firebaseapp.com', projectId: 'tester-teaching', storageBucket: 'tester-teaching.firebasestorage.app', messagingSenderId: '566638053186', appId: '1:566638053186:web:90e04b52251c4b859baadb' };
   const $ = id => document.getElementById(id);
   const officeWorkspace = window.PAWS_OFFICE_WORKSPACE?.mount({document,window,page:'assignments'});
-  const displayFaculty = value => window.PAWS_FACULTY_NAME.format(value);
+  const displayFaculty = (value, fallback = '') => window.PAWS_FACULTY_NAME.format(value, fallback);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const adminRoles = new Set(['developer','owner','administrator','adfa_general','adfa_regular','admin']);
@@ -20,7 +20,7 @@
   let profile = null, packages = [], selectedId = '', selectedPackage = null, capabilities = {}, facultyOptions = [], facultyEvidence = new Map();
   let auth = null, authGeneration = 0, activeView = 'queue', busy = false, focusedAssignmentEditor = null, controlsBound = false;
 
-  let appliedYear = '', viewRequest = null, packageRequest = 0;
+  let appliedYear = '', viewRequest = null, packageRequest = 0, publication = null;
 
   function currentView(request) {
     return request === viewRequest && request?.identity === authGeneration;
@@ -69,20 +69,67 @@
       return { facultyId:facultyId.trim(), teachingRole:roleParts.join('|').trim() };
     });
   }
-  let facultyByChoice = new Map();
+  let facultyByChoice = new Map(), facultyDirectoryAvailable = false, searchTimer;
   function indexFacultyChoices(rows) {
-    const names = rows.map(row => displayFaculty(row.displayName || row.name || row.facultyId));
-    const counts = new Map();
-    for (const name of names) counts.set(name,(counts.get(name) || 0) + 1);
-    return new Map(rows.map((row,index) => {
-      const name = names[index];
-      return [counts.get(name) > 1 ? `${name} · ${row.facultyId}` : name, row];
-    }));
+    const groups = new Map(), choices = new Map();
+    const qualifier = row => [row.rank,row.specialty,row.activationDate].filter(Boolean).join(' · ');
+    for (const row of rows) {
+      const name = displayFaculty(row, row.facultyId);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(row);
+    }
+    for (const [name, people] of groups) {
+      for (const person of people) {
+        let label = name;
+        if (people.length > 1) {
+          const detail = qualifier(person);
+          if (detail) label += ' · ' + detail;
+          if (people.filter(row => qualifier(row) === detail).length > 1) {
+            const suffix = person.facultyId.slice(-8);
+            label += ' · ' + (people.filter(row => row.facultyId.endsWith(suffix)).length === 1 ? suffix : person.facultyId);
+          }
+        }
+        choices.set(label, person);
+      }
+    }
+    return choices;
+  }
+  function optionMarkup() {
+    return [...facultyByChoice.keys()].map(label => `<option value="${esc(label)}"></option>`).join('');
+  }
+  function searchFaculty(input) {
+    if (searchTimer) window.clearTimeout(searchTimer);
+    const value = input.value.trim(), generation = authGeneration;
+    if (value.length < 2 || facultyByChoice.has(value)) return;
+    const current = () => generation === authGeneration && input.isConnected && input.value.trim() === value;
+    searchTimer = window.setTimeout(async () => {
+      if (!current()) return;
+      try {
+        const search = value.split(',')[0].trim() || value;
+        const groups = await Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit:60})));
+        if (!current()) return;
+        const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
+        for (const row of groups.flat()) if (row.administrativeActive !== false) records.set(row.facultyId,row);
+        facultyOptions = [...records.values()];
+        facultyByChoice = indexFacultyChoices(facultyOptions);
+        $('final-faculty-choices').innerHTML = optionMarkup();
+      } catch (_) {
+        if (current()) setStatus('Faculty search is unavailable. Check the available names or retry your search.',true);
+      }
+    }, 250);
+  }
+  function selectedInstructors(rows) {
+    return rows.map(row => {
+      const person = facultyOptions.find(member => member.facultyId === row.facultyId);
+      const name = displayFaculty(person || row.facultyName, 'Assigned instructor');
+      return `<li><span>${esc(name)} · ${esc(row.teachingRole)}</span> <button type="button" class="link-button" data-remove-instructor="${esc(row.facultyId)}" aria-label="${esc('Remove '+name)}">Remove</button></li>`;
+    }).join('');
   }
   function assignmentTextControl(session, purpose) {
     const contents = assignmentsAsText(session.assignments);
-    const picker = purpose === 'final' && facultyByChoice.size ? `<div class="assignment-picker" data-session-date="${esc(session.sessionDate || '')}"><label>Faculty<input type="text" list="final-faculty-choices" data-pick-name placeholder="Search by name" autocomplete="off"></label><label>Teaching role<input data-pick-role value="Lecturer" maxlength="256"></label><button type="button" class="button" data-add-assignee>Add instructor</button></div>` : '';
-    return `${picker}<label class="assignment-editor">Canonical Faculty ID | teaching role<textarea data-assignment-for="${esc(session.sessionId)}" data-purpose="${purpose}" rows="2" placeholder="${isAdmin() ? 'Choose a canonical faculty below or enter UUID | Role' : 'Exact Faculty UUID | Role'}">${esc(contents)}</textarea><span>One assignment per line. Suggestions shown below remain suggestions until a final assignment is saved.</span></label>${purpose === 'final' ? `<div class="decision-evidence" data-evidence-for="${esc(session.sessionId)}"><span class="muted">Faculty capacity and DOE evidence loads after you enter a canonical Faculty ID.</span></div>` : ''}`;
+    const picker = purpose === 'final' && facultyDirectoryAvailable ? `<div class="assignment-picker" data-session-date="${esc(session.sessionDate || '')}"><label>Faculty<input type="text" list="final-faculty-choices" data-pick-name placeholder="Search by name" autocomplete="off"></label><label>Teaching role<input data-pick-role value="Lecturer" maxlength="256"></label><button type="button" class="button" data-add-assignee>Add instructor</button></div>` : '';
+    if (picker) return `${picker}<ul data-selected-instructors>${selectedInstructors(session.assignments || [])}</ul><textarea hidden data-assignment-for="${esc(session.sessionId)}" data-purpose="final">${esc(contents)}</textarea><div class="decision-evidence" data-evidence-for="${esc(session.sessionId)}"></div>`;
+    return `<label class="assignment-editor">Canonical Faculty ID | teaching role<textarea data-assignment-for="${esc(session.sessionId)}" data-purpose="${purpose}" rows="2" placeholder="${isAdmin() ? 'Choose a canonical faculty below or enter UUID | Role' : 'Exact Faculty UUID | Role'}">${esc(contents)}</textarea><span>One assignment per line. Suggestions shown below remain suggestions until a final assignment is saved.</span></label>${purpose === 'final' ? `<div class="decision-evidence" data-evidence-for="${esc(session.sessionId)}"><span class="muted">Faculty capacity and DOE evidence loads after you enter a canonical Faculty ID.</span></div>` : ''}`;
   }
   function renderSessionRows(sessions, { editable = false, purpose = 'draft' } = {}) {
     if (!sessions.length) return '<p class="empty compact">No sessions are attached to this package.</p>';
@@ -129,13 +176,14 @@
       <section class="detail-section"><div class="section-heading"><div><h3>Working proposal</h3><p>Revision ${esc(working.revisionNumber)} · changes here are not published.</p></div></div>${renderSessionRows(working.sessions || [],{editable:canEdit,purpose:'draft'})}${canEdit ? `<label class="note-field">Revision note<input id="revision-note" maxlength="1000" placeholder="What changed in this revision?"></label><div class="action-row">${actionButton('save-draft','Save working revision')}${canSubmit ? actionButton('submit','Submit to VISC') : ''}</div>` : ''}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>VISC review history</h3><p>Decisions stay attached to the revision reviewed.</p></div></div><ul class="history-list">${reviewList}</ul>${canReview ? `<label class="note-field">Review comment<textarea id="review-comment" rows="3" maxlength="2000" placeholder="Required when requesting changes"></textarea></label><div class="action-row">${actionButton('push-back','Request changes')}${actionButton('approve','Approve revision')}</div>` : ''}${canFinalSubmit ? `<div class="notice success">Revision ${esc(pkg.approvedRevision)} is approved. HICC must explicitly final-submit it to ADFAD.</div><div class="action-row">${actionButton('final-submit','Final submit to ADFAD')}</div>` : ''}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>Contribution suggestions</h3><p>Suggestions are informational and never become assignments automatically.</p></div></div><ul class="history-list">${contributionList}</ul>${isHicc && capabilities.taDraft && working.sessions?.length ? `<form class="inline-contribution" data-hicc-contribution="${esc(pkg.packageId)}" data-revision="${esc(pkg.workingRevision)}"><label>Session<select name="sessionId" required>${working.sessions.map(session=>`<option value="${esc(session.sessionId)}">${esc(session.courseCode)} · ${esc(session.topic || session.courseName || 'Session')}</option>`).join('')}</select></label><div class="contribution-form-row"><label>Opaque candidate key<input name="candidateKey" maxlength="128" required></label><label>Suggested display name<input name="suggestedDisplayName" maxlength="260" required></label></div><label>Note<textarea name="note" rows="2" maxlength="1000"></textarea></label><button class="button" type="submit">Add suggestion</button></form>` : ''}</section>
-      <section class="detail-section"><div class="section-heading"><div><h3>ADFAD final assignment</h3><p>Authoritative assignment is separate from the HICC proposal and VISC decision.</p></div></div>${canFinalize ? `<datalist id="final-faculty-choices">${[...facultyByChoice.keys()].map(label=>`<option value="${esc(label)}"></option>`).join('')}</datalist><p class="notice">${facultyByChoice.size ? 'Choose an instructor and teaching role for each session.' : 'The faculty picker is unavailable. Enter canonical IDs or refresh the page to retry.'} Saving creates a new finalization version.</p>${renderSessionRows(finalEditable,{editable:true,purpose:'final'})}<label class="note-field">Final note<textarea id="final-note" rows="3" maxlength="2000" placeholder="Decision context (optional)"></textarea></label><div class="action-row">${actionButton('save-final','Save final assignment')}</div>` : finalization ? `<p class="version-label">Finalization version ${esc(finalization.versionNumber)} · ${esc(displayFaculty(finalization.actorName || ''))}</p>${finalization.finalNote ? `<p class="session-topic"><strong>Final note</strong> · ${esc(finalization.finalNote)}</p>` : ''}${finalRows.length ? renderSessionRows(finalRows,{purpose:'final'}) : '<p class="muted">No instructors were assigned.</p>'}` : '<p class="muted">No ADFAD final assignment has been saved.</p>'}</section>
+      <section class="detail-section"><div class="section-heading"><div><h3>ADFAD final assignment</h3><p>Authoritative assignment is separate from the HICC proposal and VISC decision.</p></div></div>${canFinalize ? `<datalist id="final-faculty-choices">${optionMarkup()}</datalist><p class="notice">${facultyDirectoryAvailable ? 'Choose an instructor and teaching role for each session.' : 'The faculty picker is unavailable. Enter canonical IDs or refresh the page to retry.'} Saving creates a new finalization version.</p>${renderSessionRows(finalEditable,{editable:true,purpose:'final'})}<label class="note-field">Final note<textarea id="final-note" rows="3" maxlength="2000" placeholder="Decision context (optional)"></textarea></label><div class="action-row">${actionButton('save-final','Save final assignment')}</div>` : finalization ? `<p class="version-label">Finalization version ${esc(finalization.versionNumber)} · ${esc(displayFaculty(finalization.actorName || ''))}</p>${finalization.finalNote ? `<p class="session-topic"><strong>Final note</strong> · ${esc(finalization.finalNote)}</p>` : ''}${finalRows.length ? renderSessionRows(finalRows,{purpose:'final'}) : '<p class="muted">No instructors were assigned.</p>'}` : '<p class="muted">No ADFAD final assignment has been saved.</p>'}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>Published state</h3><p>A later working or final change does not alter an existing release.</p></div></div><p class="muted">${status === 'adfad_finalized' ? (capabilities.taPublish ? 'This package is finalized and can be included when the academic year is published.' : 'Finalized; publication is currently disabled.') : 'This package has not reached final assignment.'}</p></section>
       <section class="detail-section"><div class="section-heading"><div><h3>Activity history</h3><p>Server audit events for this package.</p></div></div><div id="package-activity" class="activity-list"><span class="muted">Loading audit history…</span></div></section>
-      ${isAdmin() && facultyOptions.length ? `<details class="faculty-reference"><summary>Canonical Faculty picker reference</summary><p>Use a canonical Faculty ID. Pending-start Faculty may only be assigned to sessions on or after their official start date; the University SQL API enforces this.</p><ul>${facultyOptions.slice(0,200).map(f=>`<li><button type="button" class="link-button" data-copy-faculty="${esc(f.facultyId)}">${esc(displayFaculty(f.displayName || f.name || f.facultyId))} · ${esc(f.facultyId)}</button></li>`).join('')}</ul></details>` : ''}`;
+      ${isAdmin() && !canFinalize && facultyOptions.length ? `<details class="faculty-reference"><summary>Canonical Faculty picker reference</summary><p>Use a canonical Faculty ID. Pending-start Faculty may only be assigned to sessions on or after their official start date; the University SQL API enforces this.</p><ul>${facultyOptions.slice(0,200).map(f=>`<li><button type="button" class="link-button" data-copy-faculty="${esc(f.facultyId)}">${esc(displayFaculty(f, f.facultyId))} · ${esc(f.facultyId)}</button></li>`).join('')}</ul></details>` : ''}`;
     if (canReview) document.querySelectorAll('[data-workflow-action="approve"],[data-workflow-action="push-back"]').forEach(button => { button.dataset.revision = String(pkg.submittedRevision); });
     if (canFinalize) document.querySelectorAll('textarea[data-purpose="final"]').forEach(input => input.dataset.purpose = 'final');
     loadPackageHistory(pkg.packageId);
+    if (canFinalize) loadDecisionEvidence();
   }
   async function loadPackageHistory(packageId) {
     const request = packageRequest, view = viewRequest, node = $('package-activity');
@@ -219,7 +267,7 @@
     if (isContributionOffice()) view = 'contributions';
     else if (view === 'contributions') view = 'published';
     if (['publish','releases'].includes(view) && !isAdmin()) view = 'published';
-    if (view === 'publish' && activeView !== view) $('publish-status').textContent = '';
+    if (view === 'publish') $('publish-status').textContent = publication?.year === year ? publication.message : '';
     viewRequest = {identity:authGeneration, year};
     activeView = view;
     if (view === 'queue' && selectedId) {
@@ -260,7 +308,7 @@
   async function loadFacultyReference() {
     if (!isAdmin()) return;
     const g=authGeneration;
-    try { const value = await UCVM_PAWS_DATA.dashboardFaculty({limit:200,status:'all'}); if(g!==authGeneration)return; facultyOptions=(value||[]).filter(f=>f.administrativeActive!==false); }
+    try { const value = await UCVM_PAWS_DATA.dashboardFaculty({limit:200,status:'all'}); if(g!==authGeneration)return; facultyOptions=(value||[]).filter(f=>f.administrativeActive!==false); facultyDirectoryAvailable=true; }
     catch (_) { if(g!==authGeneration)return; facultyOptions = []; }
     facultyByChoice = indexFacultyChoices(facultyOptions);
   }
@@ -271,8 +319,9 @@
     for(const input of editors){
       const contents = input.value;
       const current = () => currentView(view) && request === packageRequest && input.isConnected && contents === input.value;
-      const sessionId=input.dataset.assignmentFor, node=document.querySelector(`[data-evidence-for="${CSS.escape(sessionId)}"]`), ids=[...new Set(parseAssignments(input.value).map(row=>row.facultyId).filter(id=>uuid.test(id)))];
-      if(!node)continue;if(!ids.length){node.innerHTML='<span class="muted">Enter an exact canonical Faculty ID to view available decision evidence.</span>';continue;}
+      if (!current()) continue;
+      const node = input.closest('.session-card')?.querySelector('[data-evidence-for]'), ids=[...new Set(parseAssignments(input.value).map(row=>row.facultyId).filter(id=>uuid.test(id)))];
+      if(!node)continue;if(!ids.length){node.innerHTML='<span class="muted">Choose an instructor to view available decision evidence.</span>';continue;}
       node.innerHTML='<span class="muted">Loading stored Faculty and DOE evidence…</span>';
       try{
         const records=await Promise.all(ids.map(async id=>{const key = `${view.year}::${id}`;
@@ -289,7 +338,7 @@
           const roleDoe=roles.filter(item=>item.effectiveDoe!==null&&item.effectiveDoe!==undefined&&Number.isFinite(Number(item.effectiveDoe))).reduce((sum,item)=>sum+Number(item.effectiveDoe),0);
           const teachingMissing=assignments.filter(item=>item.doeCredit===null||item.doeCredit===undefined).length,roleMissing=roles.filter(item=>item.effectiveDoe===null||item.effectiveDoe===undefined).length;
           const complete=teachingMissing===0&&roleMissing===0&&assignments.length+roles.length>0;
-          return `<article class="evidence-card"><strong>${esc(displayFaculty(faculty.displayName||id))}</strong><span>${esc(id)} · FTE ${formatEvidenceValue(faculty.fte)}</span><div>Contract teaching target: ${formatEvidenceValue(target)} DOE</div><div>Known assigned teaching DOE: ${teaching.toFixed(2)} · ${teachingMissing} unresolved line(s)</div><div>Known role/service DOE: ${roleDoe.toFixed(2)} · ${roleMissing} unresolved line(s)</div><div>Total known DOE: ${(teaching+roleDoe).toFixed(2)} · ${complete?'Recorded lines complete':'Needs review'}</div><small>Decision support only. No DOE is inferred or written by this workflow.</small></article>`;
+          return `<article class="evidence-card"><strong>${esc(displayFaculty(faculty,id))}</strong><span>${esc(id)} · FTE ${formatEvidenceValue(faculty.fte)}</span><div>Contract teaching target: ${formatEvidenceValue(target)} DOE</div><div>Known assigned teaching DOE: ${teaching.toFixed(2)} · ${teachingMissing} unresolved line(s)</div><div>Known role/service DOE: ${roleDoe.toFixed(2)} · ${roleMissing} unresolved line(s)</div><div>Total known DOE: ${(teaching+roleDoe).toFixed(2)} · ${complete?'Recorded lines complete':'Needs review'}</div><small>Decision support only. No DOE is inferred or written by this workflow.</small></article>`;
         }).join('');
       }catch(error){if (current() && node.isConnected) node.textContent=`Faculty decision evidence is unavailable: ${apiError(error)}`;}
     }
@@ -337,12 +386,24 @@
     if (busy || !isAdmin() || !capabilities.taPublish || activeView !== 'publish' || !yearReady()) return;
     const view = viewRequest, year = view.year;
     if (!window.confirm(`Publish the complete finalized release for ${year}? Faculty will see this new immutable release.`)) return;
-    setBusy(true); $('publish-status').textContent = 'Publishing…';
+    const receipt = {year, message:'Publishing…'};
+    publication = receipt;
+    const payload = {academicYear:year, publicationNote:$('publication-note').value || null};
+    setBusy(true);
+    $('publish-status').textContent = receipt.message;
+    let failed = false;
     try {
-      await UCVM_PAWS_DATA.publishTeachingAssignmentRelease({academicYear:year,publicationNote:$('publication-note').value || null});
-      if (currentView(view)) { $('publish-status').textContent = 'Release published.'; setStatus('Publication complete.'); }
-    } catch (error) { if (currentView(view)) { $('publish-status').textContent = apiError(error); setStatus(apiError(error),true); } }
-    finally { if (view.identity === authGeneration) setBusy(false); }
+      await UCVM_PAWS_DATA.publishTeachingAssignmentRelease(payload);
+      receipt.message = 'Release published.';
+    } catch (error) {
+      failed = true;
+      receipt.message = apiError(error);
+    }
+    if (publication === receipt && appliedYear === year && activeView === 'publish') {
+      $('publish-status').textContent = receipt.message;
+      setStatus(failed ? receipt.message : 'Publication complete.',failed);
+    }
+    if (view.identity === authGeneration) setBusy(false);
   }
   function bind() {
     if(controlsBound)return;controlsBound=true;
@@ -357,7 +418,19 @@
       if(!uuid.test(payload.sessionId)||!payload.candidateKey||!payload.suggestedDisplayName){setStatus('Choose a session and enter a candidate key and display name.',true);return;}
       setBusy(true);try{await UCVM_PAWS_DATA.addTeachingAssignmentContribution(packageId,payload);if (!currentView(view)) return; form.reset();setStatus('Suggestion recorded for HICC review.');}catch(error){if (currentView(view) && request === packageRequest) setStatus(apiError(error),true);}finally{if (view.identity === authGeneration) setBusy(false);}
     });
+    $('detail-panel').addEventListener('input',event => {
+      if (event.target.matches('[data-pick-name]')) searchFaculty(event.target);
+    });
     $('detail-panel').addEventListener('click',event => {
+      const remove = event.target.closest('[data-remove-instructor]');
+      if (remove) {
+        const card = remove.closest('.session-card'), editor = card.querySelector('textarea[data-purpose="final"]');
+        editor.value = assignmentsAsText(parseAssignments(editor.value).filter(row => row.facultyId !== remove.dataset.removeInstructor));
+        remove.closest('li').remove();
+        card.querySelector('[data-pick-name]').focus();
+        loadDecisionEvidence();
+        return;
+      }
       const action = event.target.closest('[data-workflow-action]'); if (action) { performAction(action.dataset.workflowAction,action); return; }
       const add = event.target.closest('[data-add-assignee]');
       if (add) {
@@ -372,6 +445,8 @@
           setStatus('This instructor already has an assignment for this session.',true); return;
         }
         editor.value += `${editor.value.trim() ? '\n' : ''}${person.facultyId} | ${teachingRole}`;
+        group.closest('.session-card').querySelector('[data-selected-instructors]').insertAdjacentHTML('beforeend',
+          selectedInstructors([{facultyId:person.facultyId,teachingRole}]));
         name.value = '';
         name.focus();
         setStatus('Instructor added to the final assignment draft.');
@@ -395,6 +470,9 @@
     const generation=++authGeneration;
     viewRequest = null;
     appliedYear = '';
+    publication = null;
+    if (searchTimer) window.clearTimeout(searchTimer);
+    facultyDirectoryAvailable = false;
     facultyByChoice = new Map();
     setBusy(false);
     for (const id of ['publication-note','publish-status','applied-year','toast']) {

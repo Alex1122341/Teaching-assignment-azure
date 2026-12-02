@@ -58,11 +58,20 @@ jobs:
         shell: pwsh
         run: |
           . ./tools/test-calendar-activity-sql.ps1 -ContainerName paws-calendar-afc-068 -Through '041' -SkipAcceptance
-          foreach($file in @('042_adfa_swap_preview','043_scheduling_tasks','047_change_history','048_afc_form_upload','050_afc_record_documents','056_faculty_availability_read','064_afc_date_edit','068_afc_special_leave','071_afc_batch_record_document')){
+          Invoke-TestSql (Get-Content -LiteralPath 'server/test/fixtures/history-pre-migration.sql' -Raw) 'VetMed-Ops'
+          foreach($file in @('042_adfa_swap_preview','043_scheduling_tasks','045_calendar_away_classification','046_calendar_commit_preflight','047_change_history','048_afc_form_upload','050_afc_record_documents','056_faculty_availability_read','064_afc_date_edit','068_afc_special_leave','071_afc_batch_record_document')){
             Invoke-TestSql (Get-Content -LiteralPath "database/azure-sql/$file.sql" -Raw) 'VetMed-Ops'
           }
+          $historyBench=Get-Content -LiteralPath 'server/test/fixtures/history-directory-benchmark.sql' -Raw
+          Write-Output 'Original history projection sample'
+          Invoke-TestSql $historyBench 'VetMed-Ops' | Tee-Object -Variable beforeHistory
           Write-Output 'Apply verified History directory projection'
           Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/075_history_directory_projection.sql' -Raw) 'VetMed-Ops'
+          Write-Output 'Indexed history projection sample'
+          Invoke-TestSql $historyBench 'VetMed-Ops' | Tee-Object -Variable afterHistory
+          $beforeSignature=@($beforeHistory -match '^HISTORY_RESULT ')
+          $afterSignature=@($afterHistory -match '^HISTORY_RESULT ')
+          if($beforeSignature.Count -ne 1 -or $afterSignature.Count -ne 1 -or $beforeSignature[0] -cne $afterSignature[0]){throw 'History directory output differs between versions.'}
           Write-Output 'SQL 075 cross-scope history acceptance'
           Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/047_change_history_acceptance.sql' -Raw) 'VetMed-Ops' | Tee-Object -Variable history
           if(-not ($history -match 'CHANGE_HISTORY_SQL_ACCEPTANCE_OK')){throw 'History projection acceptance failed.'}

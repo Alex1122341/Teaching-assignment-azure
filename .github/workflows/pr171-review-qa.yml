@@ -14,8 +14,9 @@ concurrency:
   group: pr171-review-qa-${{ github.ref }}
   cancel-in-progress: true
 env:
-  PRODUCT_SHA: 75191cd454064a70293d34c549338469aa34fbb8
+  PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
   GOVERNANCE_SHA: 5d90e1ffffafa4ba3b482abd010355d6abfa6e4e
+  BASE_SHA: 027e9f94127ed46e4c69a1a2eac3a2e4199403fc
 jobs:
   availability_072:
     if: github.event.pull_request.number == 171
@@ -31,7 +32,10 @@ jobs:
           node-version: '22'
       - name: Confirm exact product
         shell: bash
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          test "$EVENT_BASE" = "$BASE_SHA"
           test "$(git rev-parse HEAD)" = "$PRODUCT_SHA"
           git rev-parse HEAD
       - run: npm ci --prefix server
@@ -86,11 +90,15 @@ jobs:
         shell: bash
         env:
           EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          test "$EVENT_BASE" = "$BASE_SHA"
           test "$(git -C product rev-parse HEAD)" = "$PRODUCT_SHA"
           test "$(git -C qa rev-parse HEAD)" = "$EVENT_HEAD"
+          git -C qa merge-base --is-ancestor "$BASE_SHA" "$PRODUCT_SHA"
           git -C qa merge-base --is-ancestor "$PRODUCT_SHA" HEAD
-          git -C qa diff --exit-code "$PRODUCT_SHA" HEAD -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json tools/beta-api-freeze.js
+          git -C qa diff --exit-code "$PRODUCT_SHA" HEAD -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json package.json package-lock.json firestore.rules firestore.indexes.json
+          git -C qa diff --exit-code "$BASE_SHA" "$PRODUCT_SHA" -- tools/beta-freeze.js tools/beta-api-freeze.js tools/beta-baseline.json
           git -C qa merge-base --is-ancestor "$GOVERNANCE_SHA" HEAD
           echo "Governance $GOVERNANCE_SHA"
           echo "Product $(git -C product rev-parse HEAD)"

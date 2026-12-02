@@ -10,7 +10,7 @@ const {execFileSync}=require('node:child_process');
 const {randomUUID,randomBytes}=require('node:crypto');
 const root=path.resolve(__dirname,'..');
 const originalSha='343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8';
-const sha='75191cd454064a70293d34c549338469aa34fbb8';
+const sha='0bc610a3968a52e355537878a3d123cc040bf8bf';
 const baselineRoot=process.env.PAWS_BASELINE_ROOT;
 const project='demo-paws-pr171';
 const marker=process.env.PAWS_BROWSER_TEST_MARKER;
@@ -1136,8 +1136,7 @@ async function main(){
     if(user.role==='adc'&&viewport.width===1440){
      // Extra denial regression AFTER the normal ADC desktop logout has
      // passed. This is not part of notification startup or a new capability.
-     // Use the real login UI and actual product data client (not raw fetch
-     // or a mocked denial) to prove a genuine 403 still blocks old access.
+     // Exercise both outcomes of the actual access check with the SQL fixture.
      stage='browser-real-denial-relogin:'+user.uid+':'+viewport.width;
      const visitStart=trace.length;
      await page.locator('#gate-sign-in').click();
@@ -1163,18 +1162,38 @@ async function main(){
       catch(error){return {status:error?.status,code:error?.code};}
      });
      assert.deepEqual(denied,{status:403,code:'ROLE_DENIED'});
-     await page.getByRole('alert').getByRole('heading',{name:'Your access has changed',exact:true}).waitFor({state:'visible'});
      const rejection=await waitTrace(()=>trace.slice(denialStart).find(event=>event.event==='browser-response'&&matchesRead(event,'afc-requests')&&event.status===403&&event.code==='ROLE_DENIED'),15000);
-     await waitTrace(()=>trace.slice(denialStart).find(event=>event.event==='access-invalidated'&&event.reason==='changed'&&event.branch==='api-revocation-error'),15000);
-     const cleared=await page.evaluate(async()=>{
+     const afcResponse=await waitTrace(()=>trace.slice(denialStart).find(event=>event.event==='api-finished'&&event.endpoint==='afc-requests'&&event.status===403),15000);
+     await waitTrace(()=>trace.slice(afcResponse.sequence).find(event=>event.event==='api-finished'&&event.endpoint==='access-self'&&event.status===200),15000);
+     const preserved=await page.evaluate(()=>{
       const data=window.UCVM_PAGE_DATA,guard=window.UCVM_EFFECTIVE_ACCESS.guard;
-      let subsequent;
-      try{await window.UCVM_PAWS_DATA.currentUser();subsequent='unexpected-success';}catch(error){subsequent=error?.code;}
-      return {guardCurrent:guard.current(guard.capture()),privateProfilePresent:!!data.profile(),cachedSessions:data.sessions().length,cachedFaculty:data.facultyDirectory().length,subsequent};
+      return {privateProfilePresent:!!data.profile(),cachedSessions:data.sessions().length,guardCurrent:guard.current(guard.capture())};
      });
-     assert.deepEqual(cleared,{guardCurrent:false,privateProfilePresent:false,cachedSessions:0,cachedFaculty:0,subsequent:'ACCESS_CHANGED'});
-     result.checks.realRoleDenialBlocks=true;
-     receipt.realRoleDenial={status:'passed',role:'adc',viewport:1440,normalVisitCompleted:true,httpStatus:rejection.status,errorCode:rejection.code,oldGuardBlocked:true,privateDataCleared:true,subsequentReadDenied:true};
+     assert.deepEqual(preserved,before);
+
+     stage='browser-changed-sql-binding:'+user.uid+':'+viewport.width;
+     async function changeFixtureRole(from,to){
+      const [result]=await db.query('UPDATE paws.UserProfile SET BaseRole=@to WHERE FirebaseUid=@uid AND BaseRole=@from; SELECT @@ROWCOUNT AS updated;',{from,to,uid:user.uid});
+      assert.equal(result?.updated,1);
+     }
+     await changeFixtureRole('adc','lab');
+     try{
+      const changedStart=trace.length;
+      const cleared=await page.evaluate(async()=>{
+       const data=window.UCVM_PAGE_DATA,guard=window.UCVM_EFFECTIVE_ACCESS.guard;
+       let subsequent;
+       try{await window.UCVM_PAWS_DATA.currentUser();subsequent='unexpected-success';}catch(error){subsequent=error?.code;}
+       return {guardCurrent:guard.current(guard.capture()),privateProfilePresent:!!data.profile(),cachedSessions:data.sessions().length,cachedFaculty:data.facultyDirectory().length,subsequent};
+      });
+      assert.deepEqual(cleared,{guardCurrent:false,privateProfilePresent:false,cachedSessions:0,cachedFaculty:0,subsequent:'ACCESS_CHANGED'});
+      await page.getByRole('alert').getByRole('heading',{name:'Your access has changed',exact:true}).waitFor({state:'visible'});
+      await waitTrace(()=>trace.slice(changedStart).find(event=>event.event==='access-invalidated'&&event.reason==='changed'),15000);
+     }finally{
+      await changeFixtureRole('lab','adc');
+     }
+     result.checks.realRoleDenialRemainsScoped=true;
+     result.checks.changedBindingBlocks=true;
+     receipt.realRoleDenial={status:'passed',role:'adc',viewport:1440,normalVisitCompleted:true,httpStatus:rejection.status,errorCode:rejection.code,stableBindingPreserved:true,oldGuardBlocked:true,privateDataCleared:true,subsequentReadDenied:true};
      console.log('BROWSER_QA_REAL_ROLE_DENIAL '+JSON.stringify(receipt.realRoleDenial));
      // Synthetic browser context is discarded in finally; its ordinary
      // product-button signout was already independently accepted above.
@@ -1224,7 +1243,7 @@ async function main(){
  assert.equal(receipt.roles.filter(row=>row.checks.notificationSources===true).length,18);
  assert.equal(receipt.roles.filter(row=>officeOnly.has(row.role)&&row.checks.noForbiddenAfcRead===true).length,4);
  assert.equal(receipt.realRoleDenial?.status,'passed');
- console.log('BROWSER_QA_NOTIFICATION_MATRIX_OK '+JSON.stringify({allCases:18,officeNoAfcReads:4,otherEligibleAfcReads:14,swapAllCases:18,realDenialBlocked:true}));
+ console.log('BROWSER_QA_NOTIFICATION_MATRIX_OK '+JSON.stringify({allCases:18,officeNoAfcReads:4,otherEligibleAfcReads:14,swapAllCases:18,realDenialRemainedScoped:true,changedBindingBlocked:true}));
  assert.equal(tasksPassed,true,'Independent Tasks read-contract acceptance must pass; no false conflict-free success.');
 }
 main().catch(error=>{

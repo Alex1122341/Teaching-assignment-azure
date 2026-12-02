@@ -21,8 +21,9 @@ jobs:
     timeout-minutes: 35
     env:
       ORIGINAL_PRODUCT_SHA: 343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8
-      PRODUCT_SHA: 75191cd454064a70293d34c549338469aa34fbb8
+      PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
       GOVERNANCE_SHA: 5d90e1ffffafa4ba3b482abd010355d6abfa6e4e
+      BASE_SHA: 027e9f94127ed46e4c69a1a2eac3a2e4199403fc
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,18 +39,45 @@ jobs:
           java-version: '21'
       - name: Check exact review candidate and unchanged approved governance
         shell: bash
+        env:
+          EVENT_BASE: ${{ github.event.pull_request.base.sha }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          git rev-parse HEAD
+          test "$EVENT_BASE" = "$BASE_SHA"
+          test "$(git rev-parse HEAD)" = "$EVENT_HEAD"
           git merge-base --is-ancestor "$ORIGINAL_PRODUCT_SHA" "$PRODUCT_SHA"
+          git merge-base --is-ancestor "$BASE_SHA" "$PRODUCT_SHA"
           git merge-base --is-ancestor "$PRODUCT_SHA" HEAD
-          # New product is an unapproved-for-release review candidate. Its
-          # only protected delta from the accepted anchor must be these files.
-          actual="$(git diff --name-only "$ORIGINAL_PRODUCT_SHA" "$PRODUCT_SHA" -- frontend server/src swa-api database/azure-sql tools/static-assets.json deploy/aca/Dockerfile server/package.json server/package-lock.json package.json package-lock.json firestore.rules firestore.indexes.json)"
-          expected="$(printf '%s\n' database/azure-sql/073_owner_account_directory_read.sql database/azure-sql/rollback_073_owner_account_directory_read.sql frontend/scripts/calendar-tested-features.js frontend/scripts/effective-access-guard.js frontend/scripts/timetable.js server/src/access/account-access-api.js server/src/afc/afc-request-api.js server/src/data/sql-account-access-repository.js server/src/data/sql-scheduling-task-repository.js server/src/data/sql-user-repository.js)"
+          actual="$(git diff --name-only "$BASE_SHA" "$PRODUCT_SHA" -- frontend server/src swa-api database/azure-sql tools/static-assets.json deploy/aca/Dockerfile server/package.json server/package-lock.json package.json package-lock.json firestore.rules firestore.indexes.json)"
+          expected="$(cat <<'EXPECTED'
+          database/azure-sql/073_owner_account_directory_read.sql
+          database/azure-sql/rollback_073_owner_account_directory_read.sql
+          frontend/pages/index.html
+          frontend/scripts/calendar-search.js
+          frontend/scripts/calendar-tested-features.js
+          frontend/scripts/effective-access-guard.js
+          frontend/scripts/paws-data-client.js
+          frontend/scripts/timetable.js
+          frontend/scripts/user-management.js
+          frontend/styles/timetable.css
+          server/src/access/account-access-api.js
+          server/src/afc/afc-request-api.js
+          server/src/data/data-api.js
+          server/src/data/sql-account-access-repository.js
+          server/src/data/sql-scheduling-task-repository.js
+          server/src/data/sql-session-repository.js
+          server/src/data/sql-user-repository.js
+          server/src/data/write-gates.js
+          server/src/runtime/swa-functions.js
+          server/src/runtime/swa-sql-runtime.js
+          server/src/runtime/university-http-server.js
+          tools/static-assets.json
+          EXPECTED
+          )"
           test "$actual" = "$expected"
           git merge-base --is-ancestor "$GOVERNANCE_SHA" HEAD
           git diff --exit-code "$PRODUCT_SHA" HEAD -- frontend server/src swa-api database/azure-sql tools/static-assets.json deploy/aca/Dockerfile server/package.json server/package-lock.json package.json package-lock.json firestore.rules firestore.indexes.json
-          git diff --exit-code "$GOVERNANCE_SHA" HEAD -- tools/beta-freeze.js tools/beta-api-freeze.js tools/beta-baseline.json
+          git diff --exit-code "$BASE_SHA" "$PRODUCT_SHA" -- tools/beta-freeze.js tools/beta-api-freeze.js tools/beta-baseline.json
       - name: Materialize immutable original product for same-identity comparison
         shell: bash
         run: |
@@ -96,7 +124,7 @@ jobs:
             Start-Sleep -Seconds 2
           }
           if(-not $ready){throw 'Disposable SQL did not become ready'}
-      - name: Apply isolated reviewed schema through 072
+      - name: Apply isolated reviewed schema through 073
         shell: pwsh
         run: ./tools/test-pr171-browser-schema.ps1
       - name: Auth emulator, real SQL API, desktop and mobile browser roles

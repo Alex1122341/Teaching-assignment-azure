@@ -12,7 +12,8 @@ concurrency:
   group: pr171-candidate-doe-qa
   cancel-in-progress: false
 env:
-  PRODUCT_SHA: 75191cd454064a70293d34c549338469aa34fbb8
+  PRODUCT_SHA: 0bc610a3968a52e355537878a3d123cc040bf8bf
+  PREVIOUS_PRODUCT_SHA: 75191cd454064a70293d34c549338469aa34fbb8
   LEGACY_PRODUCT_SHA: 343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8
   QA_SHA: bf53af54ff6f91223819d56a4d66aa460d0589df
   PREVIOUS_QA_HEAD: d884dd522ed522892d3018cdca89dbbb4653ac57
@@ -21,7 +22,7 @@ env:
   ROLLBACK_RECEIPT_SHA: 8d2b7aa2f238b132b43f61c631fd74f65291ae94
   WORKFLOW_SHA256: b8493acf5089c73d6ac38de84af48830056e1611b8f8eab706eeb077e359fcd8
   GOVERNANCE_SHA: 5d90e1ffffafa4ba3b482abd010355d6abfa6e4e
-  BASE_SHA: f10f7eb2bec22447359627bf814b2b551512e108
+  BASE_SHA: 027e9f94127ed46e4c69a1a2eac3a2e4199403fc
   QA_WORKFLOW: .github/workflows/pr171-candidate-doe-qa.yml
 jobs:
   candidate_synthetic_doe:
@@ -73,11 +74,14 @@ jobs:
           test "$(git -C qa diff --name-status "$PREVIOUS_QA_HEAD" "$EVIDENCE_HEAD")" = "$(printf 'M\t%s' "$QA_WORKFLOW")"
           test "$(git -C qa diff --name-status "$QA_SHA" "$EVIDENCE_HEAD")" = "$(printf 'A\t%s' "$QA_WORKFLOW")"
           echo "Verified QA test commit $APPROVED_TEST_HEAD and historical evidence $EVIDENCE_HEAD."
-          git -C qa merge-base --is-ancestor "$PRODUCT_SHA" "$QA_SHA"
+          git -C qa merge-base --is-ancestor "$PREVIOUS_PRODUCT_SHA" "$QA_SHA"
           git -C qa merge-base --is-ancestor "$GOVERNANCE_SHA" "$QA_SHA"
-          git -C qa diff --exit-code "$PRODUCT_SHA" HEAD -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json tools/beta-api-freeze.js
+          git -C qa merge-base --is-ancestor "$BASE_SHA" "$PRODUCT_SHA"
+          git -C qa merge-base --is-ancestor "$PRODUCT_SHA" HEAD
+          git -C qa diff --exit-code "$PRODUCT_SHA" HEAD -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json package.json package-lock.json firestore.rules firestore.indexes.json
+          git -C qa diff --exit-code "$BASE_SHA" "$PRODUCT_SHA" -- tools/beta-freeze.js tools/beta-api-freeze.js tools/beta-baseline.json
           git -C qa diff --exit-code "$GOVERNANCE_SHA" "$ROLLBACK_RECEIPT_SHA" -- tools/beta-freeze.js tools/beta-api-freeze.js tools/beta-baseline.json tests/pr171-freeze-governance.test.js
-          actual="$(git -C qa diff --name-only "$LEGACY_PRODUCT_SHA" "$PRODUCT_SHA" -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json tools/beta-api-freeze.js)"
+          actual="$(git -C qa diff --name-only "$LEGACY_PRODUCT_SHA" "$PREVIOUS_PRODUCT_SHA" -- frontend server/src swa-api database/azure-sql deploy/aca/Dockerfile server/package.json server/package-lock.json tools/static-assets.json tools/beta-api-freeze.js)"
           expected="$(cat <<'EXPECTED'
           database/azure-sql/073_owner_account_directory_read.sql
           database/azure-sql/rollback_073_owner_account_directory_read.sql

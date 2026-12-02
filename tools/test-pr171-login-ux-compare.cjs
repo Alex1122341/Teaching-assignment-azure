@@ -8,10 +8,11 @@ const original='343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8';
 assert.equal(process.env.GITHUB_ACTIONS,'true');
 assert.equal(execFileSync('git',['rev-parse','HEAD'],{cwd:baseline,encoding:'utf8'}).trim(),original);
 const css='frontend/styles/timetable.css';
-assert.deepEqual(fs.readFileSync(path.join(root,css)),fs.readFileSync(path.join(baseline,css)));
-const source=fs.readFileSync(path.join(root,css),'utf8');
-assert.match(source,/login-ripple 1\.45s linear infinite/);
-assert.match(source,/prefers-reduced-motion:\s*reduce/);
+for(const dir of [baseline,root]){
+ const source=fs.readFileSync(path.join(dir,css),'utf8');
+ assert.match(source,/login-ripple 1\.45s linear infinite/);
+ assert.match(source,/prefers-reduced-motion:\s*reduce/);
+}
 const deferred=()=>{let resolve;return {promise:new Promise(done=>{resolve=done;}),resolve};};
 const flush=()=>new Promise(done=>setImmediate(done));
 async function check(dir,label){
@@ -31,7 +32,7 @@ async function check(dir,label){
   loginPerformance:()=>tracker,getRoleProfile:()=>profileGate.promise,
   invalidateAllSessions:no,resetWorkingCalendar:no,resetCalendarActivityFilterForUser:no,resetSessionSelection:no,publishPageData:no,roleIsFaculty:()=>false,
   setViewButtons:no,updateAuthUI:no,subscribeSessions:()=>Promise.resolve([]),unsubscribeFacultyDirectory:no,render:no,prefetchDashboardShell:no,
-  setAccessRecovery:no,updateScheduleSourceUI:no,clearRecaptcha:no,toast:no,scheduleAllSessionsPrefetch:no,scheduleOptionalFacultyEnrichment:no,canEdit:()=>true,
+  setAccessRecovery:no,updateScheduleSourceUI:no,clearRecaptcha:no,toast:no,scheduleAllSessionsPrefetch:no,scheduleOptionalFacultyEnrichment:no,canEdit:()=>true,canEditExistingSqlSession:()=>true,
   console:{warn(){},error(){throw Error('Unexpected bootstrap failure');}}
  };
  const tt=fs.readFileSync(path.join(dir,'frontend/scripts/timetable.js'),'utf8');

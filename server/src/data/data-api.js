@@ -1,6 +1,6 @@
 'use strict';
 
-const { SUPPORTED_ROLES, ADMINISTRATOR_ROLES, SELF_SERVICE_ROLES, normalizeBaseRole } = require('../auth/role-policy');
+const { SUPPORTED_ROLES, ADMINISTRATOR_ROLES, SELF_SERVICE_ROLES, normalizeBaseRole, hasOwnerDeveloperSupport } = require('../auth/role-policy');
 
 // Only roles that represent a canonical Faculty person are Faculty-scoped.
 const FACULTY_SCOPED_ROLES = SELF_SERVICE_ROLES;
@@ -256,6 +256,7 @@ function createDataApi({
       try {
         const auth = await authorize(token, timing);
         if (auth.status) return auth;
+        const ownerSupport = auth.decoded.uid === auth.profile.firebaseUid && hasOwnerDeveloperSupport(auth.profile);
         return result(200, {
           profile: {
             email: auth.profile.email || null,
@@ -263,7 +264,8 @@ function createDataApi({
             role: auth.profile.baseRole,
             facultyId: auth.profile.facultyId || null,
             active: true,
-            mustChangePassword: false
+            mustChangePassword: false,
+            ...(ownerSupport ? { canUseDeveloperSupport: true } : {})
           }
         });
       } finally {

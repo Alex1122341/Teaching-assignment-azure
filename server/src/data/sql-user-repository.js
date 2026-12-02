@@ -14,7 +14,8 @@ function createSqlUserRepository(db) {
                   AND (f.FacultyId IS NULL OR f.Active=0 OR
                     (f.ActivationDate IS NOT NULL AND f.ActivationDate>CONVERT(date,SYSDATETIMEOFFSET() AT TIME ZONE 'Mountain Standard Time')))
                   THEN CAST(0 AS bit) ELSE u.Active END AS active,
-                u.MustChangePassword AS mustChangePassword
+                u.MustChangePassword AS mustChangePassword,
+                paws_api.HasOwnerDeveloperSupport(u.FirebaseUid) AS developerSupportEnabled
          FROM paws.UserProfile u
          LEFT JOIN paws.Faculty f ON f.FacultyId=u.FacultyId
          WHERE u.FirebaseUid = @uid`,

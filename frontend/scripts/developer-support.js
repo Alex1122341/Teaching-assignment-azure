@@ -14,7 +14,7 @@
   if(active){bar.innerHTML=`<span><strong>Developer support</strong> · ${esc(showName(support?.targetName||'Selected account'))} ${support?.targetRole?'· '+esc(support.targetRole):''} · Actions audited</span><button type="button" data-return>Return to myself</button>`;bar.querySelector('[data-return]').onclick=leave;}
   let button=document.getElementById('developer-support-toggle');
   if(!button){button=document.createElement('button');button.id='developer-support-toggle';button.className='workspace-tool';button.textContent='Developer support';button.type='button';const parent=document.querySelector('.timetable-top-actions,.masthead-actions,.header-actions,header');(parent||document.body).append(button);button.onclick=open;}
-  button.hidden=!(profile?.role==='developer'||support||active);document.body.classList.toggle('paws-support-active',active);
+  button.hidden=!(profile?.role==='developer'||profile?.canUseDeveloperSupport===true||support||active);document.body.classList.toggle('paws-support-active',active);
  }
  async function open(){
   close();dialog=document.createElement('dialog');dialog.className='developer-support-dialog';dialog.innerHTML='<div class="workspace-dialog-heading"><h2>Developer support</h2><button type="button" data-close aria-label="Close developer support">×</button></div><p class="support-status" role="status">Loading accounts and operations…</p>';document.body.append(dialog);dialog.querySelector('[data-close]').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.showModal();

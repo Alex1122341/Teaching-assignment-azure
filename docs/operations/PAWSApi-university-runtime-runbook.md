@@ -23,6 +23,14 @@ In isolated staging, use synthetic session records and the candidate API/static 
 
 After separate DBA approval, apply migration 073 before switching the API. Verify the procedure definition, the object-level `EXECUTE` grant to `paws_runtime_account_access`, and effective denial of direct `paws.UserProfile.Email` reads under the actual API identity. Verify an authorized Owner directory read and a non-Owner denial before switching Hosting. If rolling back 073, restore the previous API first and use the hash-guarded rollback.
 
+## Developer Support for a specific Owner
+
+Apply `074_owner_developer_support.sql` before starting the runtime that reads the new grant. The migration installs the authorization check and leaves Owner grants empty. The runtime identity needs the existing `paws_runtime_read` role with permission to execute `paws_api.HasOwnerDeveloperSupport`.
+
+A database Owner may use `paws_api.SetOwnerDeveloperSupportGrant` with the exact Firebase UID and email of the approved active Owner, `@Enabled=1`, and the approval reason. Confirm the Firebase record and SQL profile refer to the same account. The operation is audited and the base role stays Owner. Verify both the Developer Support selector and Manage Users with the approved account after deployment.
+
+Revoke the grant through the same procedure with `@Enabled=0` and a reason. A change to the SQL account profile also invalidates its grant because the grant is tied to the profile's access version. Both session operations and Undo recheck the grant. An application rollback can keep the additive SQL schema in place with the grant revoked.
+
 ## Runtime attestation contract
 
 `GET /api/health/runtime` is served directly by the loopback University HTTP adapter. It does not invoke the generic runtime, Firebase, or SQL. The no-store JSON response identifies service `paws-university-api`, business authority `vetmed-ops-sql`, configured release SHA, configured trust-anchor SHA, and the seven booleans produced by the `createWriteGates(env)` parser. Gates default false; a domain gate may be true only under its explicitly accepted Beta or later authorization. The route is GET-only (other methods receive 405), uses the adapter's existing exact-origin CORS policy, and sends `X-Content-Type-Options: nosniff`.

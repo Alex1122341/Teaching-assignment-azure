@@ -1,7 +1,7 @@
 'use strict';
 const { AsyncLocalStorage } = require('node:async_hooks');
 const { randomUUID } = require('node:crypto');
-const {isSupportedRole}=require('../auth/role-policy');
+const {isSupportedRole,hasOwnerDeveloperSupport}=require('../auth/role-policy');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const response=(status,jsonBody)=>({status,jsonBody});
 const fail=(status,code,message)=>Object.assign(new Error(message),{status,code});
@@ -10,10 +10,11 @@ function createSupportService({db,verifyToken,findUser}){
  const scope=new AsyncLocalStorage();
  async function payload(request){try{const value=await request.json();if(!value||typeof value!=='object'||Array.isArray(value))throw Error();return value;}catch{throw fail(400,'INVALID_JSON','Provide a valid support action.');}}
  const realToken=request=>String(request.headers.get('authorization')||'').replace(/^Bearer\s+/i,'');
- async function developer(request){
+ async function authorizeSupportActor(request){
   let decoded;try{decoded=await verifyToken(realToken(request));}catch{throw fail(401,'UNAUTHENTICATED','Sign in required.');}
   const actor=await findUser(decoded.uid);
-  if(!actor||!actor.active||actor.mustChangePassword||actor.baseRole!=='developer')throw fail(403,'DEVELOPER_REQUIRED','An active Developer account is required.');
+  if(!actor||actor.firebaseUid!==decoded.uid||!actor.active||actor.mustChangePassword||
+     (actor.baseRole!=='developer'&&!hasOwnerDeveloperSupport(actor)))throw fail(403,'DEVELOPER_REQUIRED','Developer Support access is required.');
   return {decoded,actor};
  }
  async function context(id,uid){
@@ -25,7 +26,7 @@ function createSupportService({db,verifyToken,findUser}){
   return {...rows[0],target};
  }
  async function api(request){
-  const {actor}=await developer(request),path=new URL(request.url).pathname;
+  const {actor}=await authorizeSupportActor(request),path=new URL(request.url).pathname;
   if(request.method==='GET'&&path==='/api/v1/support'){
    const accounts=await db.query(`SELECT FirebaseUid AS uid,DisplayName AS name,BaseRole AS role FROM paws.UserProfile WHERE Active=1 AND MustChangePassword=0 ORDER BY BaseRole,DisplayName`);
    const operations=await db.query(`SELECT TOP(50) o.OperationId AS id,o.Route AS route,o.CreatedAtUtc AS createdAtUtc,o.UndoneAtUtc AS undoneAtUtc,c.Reason AS reason,u.DisplayName AS targetName,u.BaseRole AS targetRole,(SELECT COUNT_BIG(*) FROM paws.SupportChange ch WHERE ch.OperationId=o.OperationId) AS changeCount FROM paws.SupportOperation o JOIN paws.SupportContext c ON c.ContextId=o.ContextId LEFT JOIN paws.UserProfile u ON u.FirebaseUid=o.TargetUid WHERE o.ActorUid=@uid ORDER BY o.CreatedAtUtc DESC`,{uid:actor.firebaseUid});
@@ -36,7 +37,20 @@ function createSupportService({db,verifyToken,findUser}){
    if(!reason||reason.length>1000)throw fail(400,'SUPPORT_REASON_REQUIRED','Provide a support or test reason (up to1000 characters).');
    const target=await findUser(targetUid);if(!target||!target.active||target.mustChangePassword||!isSupportedRole(target.baseRole))throw fail(400,'SUPPORT_TARGET_UNAVAILABLE','Choose an active SQL account.');
    const id=randomUUID();
-   await db.query(`SET XACT_ABORT ON; BEGIN TRANSACTION; IF NOT EXISTS(SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK) WHERE FirebaseUid=@actor AND BaseRole=N'developer' AND Active=1 AND MustChangePassword=0) THROW 53303,'Developer identity required.',1; IF NOT EXISTS(SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK) WHERE FirebaseUid=@target AND Active=1 AND MustChangePassword=0) THROW 53303,'Target account unavailable.',1; INSERT paws.SupportContext(ContextId,ActorUid,TargetUid,Reason,ExpiresAtUtc) VALUES(@id,@actor,@target,@reason,DATEADD(minute,30,SYSUTCDATETIME())); INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,ActorFirebaseUid,OccurredAtUtc,MetadataJson) VALUES(NEWID(),N'developer_support_start',N'support_context',@id,@actor,SYSUTCDATETIME(),(SELECT @target AS targetUid FOR JSON PATH,WITHOUT_ARRAY_WRAPPER)); COMMIT;`,{id,actor:actor.firebaseUid,target:targetUid,reason});
+   await db.query(`SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    IF NOT EXISTS (
+     SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK)
+     WHERE FirebaseUid COLLATE Latin1_General_100_BIN2=@actor AND Active=1 AND MustChangePassword=0
+       AND (BaseRole=N'developer' OR paws_api.HasOwnerDeveloperSupport(FirebaseUid)=1)
+    ) THROW 53303,'Developer Support access is required.',1;
+    IF NOT EXISTS(SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK) WHERE FirebaseUid=@target AND Active=1 AND MustChangePassword=0)
+     THROW 53303,'Target account unavailable.',1;
+    INSERT paws.SupportContext(ContextId,ActorUid,TargetUid,Reason,ExpiresAtUtc)
+    VALUES(@id,@actor,@target,@reason,DATEADD(minute,30,SYSUTCDATETIME()));
+    INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,ActorFirebaseUid,OccurredAtUtc,MetadataJson)
+    VALUES(NEWID(),N'developer_support_start',N'support_context',@id,@actor,SYSUTCDATETIME(),(SELECT @target AS targetUid FOR JSON PATH,WITHOUT_ARRAY_WRAPPER));
+    COMMIT;`,{id,actor:actor.firebaseUid,target:targetUid,reason});
    return response(201,{contextId:id});
   }
   if(request.method==='POST'&&path==='/api/v1/support/end'){
@@ -56,7 +70,7 @@ function createSupportService({db,verifyToken,findUser}){
    const id=request.headers.get('x-paws-support-context');
    if(!id)return await next(request);
    // Identity is always resolved from the real Firebase credential, then from SQL.
-   const {decoded,actor}=await developer(request),selected=await context(id,decoded.uid);
+   const {decoded,actor}=await authorizeSupportActor(request),selected=await context(id,decoded.uid);
    if(!/^\/api\/v1\/(me|sessions(?:\/|$)|dashboard(?:\/|$)|swaps(?:\/|$)|teaching-assignments(?:\/|$)|doe(?:\/|$)|afc-requests(?:\/|$))/.test(path)||/approved-artifact/.test(path))throw fail(403,'SUPPORT_ROUTE_DENIED','This operation is unavailable in support mode. Return to yourself.');
    const state={decoded:{...decoded,uid:selected.targetUid},contextId:id,targetName:selected.target.displayName,targetRole:selected.target.baseRole,actorName:actor.displayName};
    const invoke=()=>scope.run(state,()=>next(request));
@@ -66,7 +80,7 @@ function createSupportService({db,verifyToken,findUser}){
    const operationId=randomUUID();
    return await db.transaction(async()=>{
     // Revalidate both profiles and context inside the mutation transaction.
-    await developer(request);await context(id,decoded.uid);
+    await authorizeSupportActor(request);await context(id,decoded.uid);
     await db.query(`INSERT paws.SupportOperation(OperationId,ContextId,ActorUid,TargetUid,Route) VALUES(@op,@context,@actor,@target,@route); EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@op`,{op:operationId,context:id,actor:decoded.uid,target:selected.targetUid,route:request.method+' '+path});
     const result=await invoke();
     if(result.status>=400)throw Object.assign(fail(result.status,result.jsonBody?.error?.code||'SUPPORT_WRITE_FAILED',result.jsonBody?.error?.message||'Support operation failed.'),{outcome:result});
@@ -76,6 +90,7 @@ function createSupportService({db,verifyToken,findUser}){
   }catch(error){
    if(error.outcome)return error.outcome;
    const number=error.number||error.originalError?.info?.number;
+   if(number===53303)return response(403,{error:{code:'SUPPORT_ACCESS_CHANGED',message:'Support access or the target account changed. Refresh before trying again.'}});
    if(number===53305)return response(409,{error:{code:'SUPPORT_UNDO_CONFLICT',message:'Records changed since this action. Nothing was restored.'}});
    if(number===53302)return response(409,{error:{code:'SUPPORT_WRITE_UNSUPPORTED',message:'This data cannot be safely restored in support mode. Nothing was saved.'}});
    return response(error.status||([53302,53304].includes(number)?409:503),{error:{code:error.code||'SUPPORT_UNAVAILABLE',message:error.status?error.message:'Support operation could not complete. No partial recovery was applied.'}});

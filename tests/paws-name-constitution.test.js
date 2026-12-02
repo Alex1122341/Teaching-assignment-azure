@@ -42,7 +42,9 @@ test('history person labels follow the shared rule while original change values 
 test('history pages load the formatter before capturing it',()=>{
  for(const page of ['index.html','faculty-admin.html']){
   const html=fs.readFileSync(path.join(root,'frontend/pages',page),'utf8');
-  assert.ok(html.indexOf('src="faculty-name.js"')<html.indexOf('src="change-history.js"'),page);
+  const formatter=html.indexOf('src="faculty-name.js"');
+  const history=html.indexOf(page==='index.html'?'src="afc-timetable-panel.js"':'src="change-history.js"');
+  assert.ok(formatter>=0 && formatter<history,page);
  }
 });
 

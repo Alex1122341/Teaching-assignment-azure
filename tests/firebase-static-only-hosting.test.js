@@ -15,25 +15,26 @@ test('only static-only accepts an older live API; normal release pins the exact 
  const before=between('Verify University API before Firebase release','Verify Firebase-site CORS before release');
  const after=between('Verify University API after Firebase release','Write Firebase deploy evidence');
  assert.match(before,/\[ "\$STATIC_ONLY" = "true" \]/);
- assert.match(before,/\.releaseSha == \$expected/);
- assert.match(before,/\.releaseSha == \$commit/);
- assert.match(after,/\[ "\$STATIC_ONLY" != "true" \]/);
- assert.match(after,/\.releaseSha == \$expected/);
- assert.match(after,/\.releaseSha == \$commit/);
- for(const section of [before,after]){
-  assert.match(section,/\.writeGates \| type == "object" and length > 0 and all\(\.\[\]; type == "boolean"\)/);
-  for(const name of ['doeAdmin','doePolicyPublish','doeRecalculate'])
-   assert.ok(!section.includes('.writeGates.'+name+' == false'),'must not require switching off an approved live gate: '+name);
- }
+ assert.match(before,/expected="\$COMMIT_SHA"/);
+ assert.match(before,/if \[ "\$STATIC_ONLY" = "true" \]; then expected="\$EXPECTED_LIVE_API_SHA"/);
+ assert.match(before,/verify-hosting-health\.js predeploy-runtime\.json "\$expected"/);
+ assert.match(before,/apiReleaseSha=\$expected/);
+ assert.match(after,/verify-hosting-health\.js postdeploy-runtime\.json "\$PREFLIGHT_RELEASE_SHA"/);
+ const {verifyHostingHealth}=require('../tools/recovery/verify-hosting-health');
+ const health={status:'ok',service:'paws-university-api',authority:'vetmed-ops-sql',releaseSha:'a'.repeat(40),runtimeTrustAnchor:'b'.repeat(40),writeGates:{doeAdmin:true}};
+ assert.match(verifyHostingHealth(health,health.releaseSha),/^[a-f0-9]{64}$/);
+ assert.throws(()=>verifyHostingHealth(health,'c'.repeat(40)));
+ assert.throws(()=>verifyHostingHealth({...health,writeGates:{doeAdmin:1}},health.releaseSha));
+ assert.throws(()=>verifyHostingHealth({...health,writeGates:{}},health.releaseSha));
 });
 
 test('static-only Hosting verifies pre/post gate fingerprint and produces auditable evidence',()=>{
  const before=between('Verify University API before Firebase release','Verify Firebase-site CORS before release');
  const after=between('Verify University API after Firebase release','Write Firebase deploy evidence');
  const evidence=between('Write Firebase deploy evidence','Upload Firebase deploy evidence');
- assert.match(before,/gateHash=.*jq -cS '\.writeGates'/);
+ assert.match(before,/gateHash=\$gate_hash/);
  assert.match(after,/PREFLIGHT_GATE_HASH/);
- assert.match(after,/jq -cS '\.writeGates'/);
+ assert.match(after,/test "\$gate_hash" = "\$PREFLIGHT_GATE_HASH"/);
  for(const field of ['staticOnly','expectedLiveApiSha','preflightApiSha','preflightGateHash'])assert.ok(evidence.includes(field),'missing receipt field '+field);
  assert.match(flow,/--only hosting/);
  assert.doesNotMatch(flow,/--only firestore|--only functions/);

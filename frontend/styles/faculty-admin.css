@@ -210,6 +210,9 @@ body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);colo
 .doe-scroll-hint,.doe-list-columns{display:none}
 @media(max-width:600px){
  .doe-scroll-hint,.doe-list-columns{display:block;margin:8px 0;color:var(--text2);font-size:0.875rem}
+ .p4-doe-worksheet{display:flex;flex-direction:column}
+ .p4-doe-worksheet>.section-title{order:-2}
+ .p4-doe-worksheet>.doe-master-balance{order:-1}
  #doe-overview-body .data-table{min-width:0}
  #doe-list-view:not(:has(#doe-all-columns:checked)) .data-table{min-width:0}
  #doe-list-view:not(:has(#doe-all-columns:checked)) :is(th,td):not(:first-child,:nth-child(10),:last-child){display:none}

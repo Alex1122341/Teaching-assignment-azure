@@ -1,6 +1,6 @@
 # Beta audit remediation candidate
 
-Base `132e2c861739c362481b96e53584a6dd97446ec4`. Review the Teaching Assignments year and package response guards, Calendar history and export behavior, Tasks filters, mobile DOE and runtime proof readers together with their regression tests.
+Audit base `132e2c861739c362481b96e53584a6dd97446ec4`. PR #177 rebased onto `3921b169430ed57621e9660d7552e688aeb12d15` following the merge of #176. Review the Teaching Assignments year and package response guards, Calendar history and export behavior, Tasks filters, mobile DOE and runtime proof readers together with their regression tests.
 
 Read-only University Query Store observations over seven days showed five directory projections averaging 11,651.72 ms and five candidate reads averaging 173.93 ms. SQL 075 materializes historical membership after the existing authorization and volume checks. Its predecessor fingerprint matched the University procedure at review. The rollback restores that procedure. Validate both migrations and business scopes in disposable SQL before any University change.
 

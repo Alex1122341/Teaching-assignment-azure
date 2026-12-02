@@ -6,6 +6,9 @@ const freeze=require('../tools/beta-freeze'),api=require('../tools/beta-api-free
 const previous='54a8e23cc88b628eb5cf3234c29388b7f800dfb9';
 const previousReceipt='a0d21690f443a5b4520a2b9c989c932fb7f1fbde';
 const product='343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8';
+const historicalApproval='5d90e1ffffafa4ba3b482abd010355d6abfa6e4e';
+const integratedBase='fd7f89ad171082cbd8a05a828662d296c41a38c1';
+const integratedProduct='0bc610a3968a52e355537878a3d123cc040bf8bf';
 const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
 const blob=(ref,file)=>execFileSync('git',['cat-file','blob',ref+':'+file],{cwd:root,maxBuffer:256*1024*1024});
 const manifest=ref=>freeze.readBaselineManifest({root,baselineCommit:ref}).slice().sort();
@@ -51,17 +54,24 @@ test('PR171 approved immutable product changes exactly six static and seven API 
  assert.equal(git('diff','--name-only',previous,product,'--','database','package.json','package-lock.json','server/package.json','server/package-lock.json','deploy/aca/Dockerfile','firestore.rules','firestore.indexes.json'),'');
 });
 
-test('PR171 governance pins the exact approved product and leaves immutable byte verification intact',()=>{
+test('PR171 retains the historical approval and pins the integrated product',()=>{
+ const historical=JSON.parse(blob(historicalApproval,'tools/beta-baseline.json').toString('utf8'));
+ assert.equal(historical.sourceCommit,product);
+ assert.deepEqual(historical.sha256,hashes(product));
+ git('merge-base','--is-ancestor',historicalApproval,integratedProduct);
+ git('merge-base','--is-ancestor',integratedBase,integratedProduct);
  const report=JSON.parse(fs.readFileSync(path.join(root,'tools/beta-baseline.json'),'utf8'));
- assert.equal(freeze.BASELINE_COMMIT,product);assert.equal(api.BASELINE_COMMIT,product);
- assert.equal(report.sourceCommit,product);assert.equal(report.siteUrl,'https://tester-teaching.web.app');
- assert.deepEqual(report.sha256,hashes(product));
- const original=blob(product,'tools/beta-freeze.js').toString('utf8');
- const oldAnchor="const BASELINE_COMMIT='"+previous+"';",newAnchor="const BASELINE_COMMIT='"+product+"';";
+ assert.equal(freeze.BASELINE_COMMIT,integratedProduct);assert.equal(api.BASELINE_COMMIT,integratedProduct);
+ assert.equal(report.sourceCommit,integratedProduct);assert.equal(report.siteUrl,'https://tester-teaching.web.app');
+ assert.deepEqual(report.sha256,hashes(integratedProduct));
+ const original=blob(integratedProduct,'tools/beta-freeze.js').toString('utf8');
+ const oldAnchor="const BASELINE_COMMIT='"+integratedBase+"';",newAnchor="const BASELINE_COMMIT='"+integratedProduct+"';";
  assert.equal(original.split(oldAnchor).length,2);
  assert.ok(freeze.bytesMatch(Buffer.from(original.replace(oldAnchor,newAnchor)),fs.readFileSync(path.join(root,'tools/beta-freeze.js'))),'Only the reviewed anchor may change.');
- assert.ok(api.bytesMatch(blob(product,'tools/beta-api-freeze.js'),fs.readFileSync(path.join(root,'tools/beta-api-freeze.js'))),'API verifier must not change.');
- const current=manifest(product);
+ assert.ok(api.bytesMatch(blob(integratedProduct,'tools/beta-api-freeze.js'),fs.readFileSync(path.join(root,'tools/beta-api-freeze.js'))),'API verifier must not change.');
+ const current=manifest(integratedProduct);
+ assert.deepEqual(manifest(integratedBase).filter(file=>!current.includes(file)),[]);
+ assert.deepEqual(api.baselineRuntimeFiles({root,baselineCommit:integratedBase}),api.baselineRuntimeFiles({root,baselineCommit:integratedProduct}));
  assert.deepEqual(freeze.protectedPaths({root}),current);
  assert.deepEqual(freeze.protectedPaths({root,readManifest:()=>['index.html']}),current);
  const stat=freeze.verifyFreeze({root}),runtime=api.verifyFreeze({root});

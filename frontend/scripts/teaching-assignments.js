@@ -70,6 +70,7 @@
     });
   }
   let facultyByChoice = new Map(), facultyDirectoryAvailable = false, searchTimer;
+  const facultySearches = new Map(), truncatedMatches = new Set();
   function indexFacultyChoices(rows) {
     const groups = new Map(), choices = new Map();
     const qualifier = row => [row.rank,row.specialty,row.activationDate].filter(Boolean).join(' · ');
@@ -81,10 +82,10 @@
     for (const [name, people] of groups) {
       for (const person of people) {
         let label = name;
-        if (people.length > 1) {
+        if (people.length > 1 || truncatedMatches.has(person.facultyId)) {
           const detail = qualifier(person);
           if (detail) label += ' · ' + detail;
-          if (people.filter(row => qualifier(row) === detail).length > 1) {
+          if (!detail || truncatedMatches.has(person.facultyId) || people.filter(row => qualifier(row) === detail).length > 1) {
             const suffix = person.facultyId.slice(-8);
             label += ' · ' + (people.filter(row => row.facultyId.endsWith(suffix)).length === 1 ? suffix : person.facultyId);
           }
@@ -97,31 +98,57 @@
   function optionMarkup() {
     return [...facultyByChoice.keys()].map(label => `<option value="${esc(label)}"></option>`).join('');
   }
+  async function confirmFacultyChoices(input) {
+    const value = input.value.trim(), seed = facultyByChoice.get(value);
+    const fullName = seed ? displayFaculty(seed) : value.split(' · ')[0];
+    const search = fullName.split(',')[0].trim() || fullName;
+    if (!search) return null;
+    const generation = authGeneration, key = search.toLowerCase(), limit = 200;
+    let pending = facultySearches.get(key);
+    if (!pending) {
+      pending = Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit})));
+      facultySearches.set(key,pending);
+    }
+    try {
+      const groups = await pending;
+      if (generation !== authGeneration || !input.isConnected || input.value.trim() !== value) return null;
+      const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
+      const matches = new Set();
+      for (const group of groups) {
+        for (const row of group) {
+          if (row.administrativeActive === false) continue;
+          if (group.length === limit) truncatedMatches.add(row.facultyId);
+          matches.add(row.facultyId);
+          records.set(row.facultyId,row);
+        }
+      }
+      facultyOptions = [...records.values()];
+      facultyByChoice = indexFacultyChoices(facultyOptions);
+      $('final-faculty-choices').innerHTML = optionMarkup();
+      const chosen = facultyByChoice.get(value);
+      return chosen && matches.has(chosen.facultyId) ? chosen : null;
+    } catch (error) {
+      if (facultySearches.get(key) === pending) facultySearches.delete(key);
+      throw error;
+    }
+  }
   function searchFaculty(input) {
     if (searchTimer) window.clearTimeout(searchTimer);
     const value = input.value.trim(), generation = authGeneration;
-    if (value.length < 2 || facultyByChoice.has(value)) return;
-    const current = () => generation === authGeneration && input.isConnected && input.value.trim() === value;
+    if (value.length < 2) return;
     searchTimer = window.setTimeout(async () => {
-      if (!current()) return;
-      try {
-        const search = value.split(',')[0].trim() || value;
-        const groups = await Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit:60})));
-        if (!current()) return;
-        const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
-        for (const row of groups.flat()) if (row.administrativeActive !== false) records.set(row.facultyId,row);
-        facultyOptions = [...records.values()];
-        facultyByChoice = indexFacultyChoices(facultyOptions);
-        $('final-faculty-choices').innerHTML = optionMarkup();
-      } catch (_) {
-        if (current()) setStatus('Faculty search is unavailable. Check the available names or retry your search.',true);
+      if (generation !== authGeneration || !input.isConnected || input.value.trim() !== value) return;
+      try { await confirmFacultyChoices(input); }
+      catch (_) {
+        if (generation === authGeneration && input.isConnected && input.value.trim() === value)
+          setStatus('Faculty search is unavailable. Retry your search.',true);
       }
     }, 250);
   }
   function selectedInstructors(rows) {
     return rows.map(row => {
       const person = facultyOptions.find(member => member.facultyId === row.facultyId);
-      const name = displayFaculty(person || row.facultyName, 'Assigned instructor');
+      const name = displayFaculty(person || row.facultyName, 'Unknown faculty');
       return `<li><span>${esc(name)} · ${esc(row.teachingRole)}</span> <button type="button" class="link-button" data-remove-instructor="${esc(row.facultyId)}" aria-label="${esc('Remove '+name)}">Remove</button></li>`;
     }).join('');
   }
@@ -345,6 +372,10 @@
   }
   async function performAction(action, button) {
     if (!selectedPackage || busy || !yearReady()) return;
+    if (action === 'save-final' && [...document.querySelectorAll('[data-pick-name]')].some(input => input.value.trim())) {
+      setStatus('Add or clear the entered instructor before saving the final assignment.',true);
+      return;
+    }
     const view = viewRequest, request = packageRequest;
     setBusy(true);
     const pkg = selectedPackage, expected = Number(pkg.workingRevision || 0);
@@ -421,9 +452,10 @@
     $('detail-panel').addEventListener('input',event => {
       if (event.target.matches('[data-pick-name]')) searchFaculty(event.target);
     });
-    $('detail-panel').addEventListener('click',event => {
+    $('detail-panel').addEventListener('click',async event => {
       const remove = event.target.closest('[data-remove-instructor]');
       if (remove) {
+        if (busy) return;
         const card = remove.closest('.session-card'), editor = card.querySelector('textarea[data-purpose="final"]');
         editor.value = assignmentsAsText(parseAssignments(editor.value).filter(row => row.facultyId !== remove.dataset.removeInstructor));
         remove.closest('li').remove();
@@ -435,9 +467,19 @@
       const add = event.target.closest('[data-add-assignee]');
       if (add) {
         const group = add.closest('.assignment-picker'), name = group.querySelector('[data-pick-name]');
-        const person = facultyByChoice.get(name.value.trim()), teachingRole = group.querySelector('[data-pick-role]').value.trim();
+        if (busy || add.disabled) return;
+        const view = viewRequest, request = packageRequest;
+        const requested = name.value.trim();
+        if (!requested) { setStatus('Choose a listed faculty member.',true); return; }
+        let person;
+        add.disabled = true;
+        try { person = await confirmFacultyChoices(name); }
+        catch (_) { if (name.isConnected) setStatus('Faculty search is unavailable. Retry before adding the instructor.',true); return; }
+        finally { add.disabled = false; }
+        if (!currentView(view) || request !== packageRequest || !name.isConnected || name.value.trim() !== requested) return;
+        const teachingRole = group.querySelector('[data-pick-role]').value.trim();
         const editor = group.closest('.session-card').querySelector('textarea[data-purpose="final"]');
-        if (!person || !teachingRole) { setStatus('Choose a listed faculty member and enter a teaching role.',true); return; }
+        if (!person || !teachingRole) { setStatus('Choose a matching name from the list and enter a teaching role. Use the additional details to distinguish instructors.',true); return; }
         if (person.activationDate && (!group.dataset.sessionDate || group.dataset.sessionDate < person.activationDate)) {
           setStatus('This session must be dated on or after the faculty start date '+person.activationDate+'.',true); return;
         }
@@ -473,6 +515,8 @@
     publication = null;
     if (searchTimer) window.clearTimeout(searchTimer);
     facultyDirectoryAvailable = false;
+    facultySearches.clear();
+    truncatedMatches.clear();
     facultyByChoice = new Map();
     setBusy(false);
     for (const id of ['publication-note','publish-status','applied-year','toast']) {

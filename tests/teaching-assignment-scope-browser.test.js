@@ -6,12 +6,12 @@ const path = require('node:path');
 const modulePath = process.env.PAWS_UI_PLAYWRIGHT_MODULE;
 const frontend = path.join(__dirname, '../frontend');
 
-async function pageFor(browser,role) {
+async function pageFor(browser,role,splitNames=false) {
   const page = await browser.newPage({viewport:{width:1100,height:850}});
   const html = fs.readFileSync(path.join(frontend,'pages/teaching-assignments.html'),'utf8');
   await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]+>/gi,''));
   await page.addStyleTag({path:path.join(frontend,'styles/teaching-assignments.css')});
-  await page.evaluate(role=>{
+  await page.evaluate(({role,splitNames})=>{
     const id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', future='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
     const user={uid:'test-'+role}, profile={active:true,role,displayName:'Morgan, Sample'};
     const auth={currentUser:user,setPersistence:async()=>{},onAuthStateChanged(fn){queueMicrotask(()=>fn(user));}};
@@ -20,10 +20,12 @@ async function pageFor(browser,role) {
     function waitFor(kind,year) {
       return new Promise((resolve,reject)=>(window.reads[kind]??=[]).push({year,resolve,reject}));
     }
+    const cutOff=[...Array.from({length:199},(_,n)=>({facultyId:n.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000',displayName:'Account '+n})),{facultyId:id,displayName:'Taylor, Alex',rank:'Lecturer'}];
+    const laterTwin={facultyId:future,displayName:'Taylor, Alex',rank:'Professor'};
     window.UCVM_PAWS_DATA={
       currentUser:async()=>profile,effectiveAccess:async()=>({allowed:true}),
       teachingAssignmentWriteCapabilities:async()=>({taFinal:true,taPublish:true}),
-      dashboardFaculty:async()=>[{facultyId:id,displayName:'Taylor, Sample'},{facultyId:future,displayName:'Taylor, Sample',activationDate:'2028-05-01'}],
+      dashboardFaculty:async query=>splitNames?(query.search?(query.status==='active'?[cutOff[199],laterTwin]:[]):cutOff):[{facultyId:id,displayName:'Taylor, Sample'},{facultyId:future,displayName:'Taylor, Sample',activationDate:'2028-05-01'}],
       dashboardFacultyById:async()=>({}),teachingAssignmentWorkQueue:async()=>[{packageId:'P',status:'submitted_to_adfad',groupName:'Clinical fixture'}],
       teachingAssignmentPackage:async()=>({packageId:'P',status:'submitted_to_adfad',workingRevision:1,revisions:[{revisionNumber:1,sessions:[{sessionId:id,sessionDate:'2027-09-10',courseCode:'201',topic:'Clinical fixture',assignments:[]}]}]}),
       teachingAssignmentHistory:async()=>({activities:[]}),
@@ -34,7 +36,7 @@ async function pageFor(browser,role) {
       saveTeachingAssignmentFinalization:async(pkg,data)=>{window.finalSave={pkg,...data};}
     };
     window.confirm = message => { window.confirmation = message;return true; };
-  },role);
+  },{role,splitNames});
   for(const name of ['faculty-name','faculty-route-access','teaching-assignments']){
     await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
   }
@@ -166,4 +168,24 @@ test('surname search finds an eligible instructor outside the initial directory 
   await page.getByRole('button',{name:'Remove de la Cruz, Mary Jane'}).click();
   assert.equal(await page.locator('textarea[data-purpose="final"]').inputValue(),'');
   assert.deepEqual(await page.evaluate(()=>window.rosterQueries.map(r=>r.status).sort()),['active','pending']);
+});
+
+test('an exact preloaded name cannot choose the wrong instructor when its homonym is past row 200',{skip:!modulePath},async t=>{
+  const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await pageFor(browser,'developer',true);
+  await page.locator('[data-open-package]').click();
+  const field=page.locator('[data-pick-name]');
+  await field.fill('Taylor, Alex');
+  await page.locator('[data-add-assignee]').click();
+  await page.waitForFunction(()=>document.querySelector('#final-faculty-choices option[value="Taylor, Alex · Professor"]'));
+  assert.equal(await page.locator('textarea[data-purpose="final"]').inputValue(),'');
+  assert.equal(await page.locator('#final-faculty-choices option[value="Taylor, Alex"]').count(),0);
+  await page.locator('[data-workflow-action="save-final"]').click();
+  assert.equal(await page.evaluate(()=>window.finalSave),undefined);
+  await field.fill('Taylor, Alex · Professor');
+  await page.locator('[data-add-assignee]').click();
+  await page.locator('[data-workflow-action="save-final"]').click();
+  const sent=await page.evaluate(()=>window.finalSave);
+  assert.equal(sent.assignments[0].facultyId,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 });

@@ -1,11 +1,25 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-02 PR #171 integration checkpoint
+
+- [Draft PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) integrates post-#174 main `027e9f94127ed46e4c69a1a2eac3a2e4199403fc`. Product `0bc610a3968a52e355537878a3d123cc040bf8bf` preserves Owner directory contacts after an access update and uses each Calendar session date for Faculty eligibility. QA commit `4a418b9284c6e405b72e3c7bdac720180757c11e` binds the isolated Browser, Availability and DOE checks to that candidate. The focused suite passed 148 tests and the local server suite passed 1,124 tests with 7 skipped.
+- The approved main freeze still pins `fd7f89ad171082cbd8a05a828662d296c41a38c1`. The [separate rehearsal](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46933541241) builds 97 static assets and 137 API runtime files from the integrated candidate. Independent Owner approval and complete exact-PR CI stay open. Verify this run and the current PR head before signoff.
+- The separate University Staging round was canceled. Production deployment still requires approval of SQL 073, acceptance with the actual least-privileged runtime identity, disposition of the open annual DOE reconciliation, and exact-main CI. No production change has occurred for this candidate.
+
 ## 2026-12-01 repository and release evidence
 
 - **Beta main:** e5242d2b6bdc52e4c85b32f948cce2575c3ed598. [PR #173](https://github.com/Alex1122341/Teaching-assignment-azure/pull/173) merged at this SHA. Its [exact main build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46495147768/job/142117926987) passed and produced artifact 15413169896. The static release and rollback rehearsal used synthetic data on loopback. A Firebase Hosting release ID binding this SHA to the live site remains to be verified.
 - **Beta PR #171:** [Open Draft](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) at 91d02b6050707ebc8b81555f1f213e7bb230213d. The [Draft build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46032542986/job/140619705280) stopped at the root tests. Local integration candidate c6da042978ba78f7e6be29ff2027ead4df9558d9 is separate. Formal CI and SQL acceptance for that local candidate remain pending. The Owner canceled the separate University Staging round. Applicable repository and University release controls continue to govern production work.
 - **Teaching Assignments cross-year candidate:** 3f0f39315039130921fb435b7400a37a546f43cb was verified locally on synthetic desktop and narrow-screen fixtures. Formal CI and integration into Beta main remain pending.
 - The entries below retain their original dates and scope. Recheck the exact PR, GitHub run, artifact, and deployment receipt for the decision in front of you.
+
+## 2026-11-25 Testing parity candidate (not live)
+
+[Draft PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) contains University Closures, Workflow Notifications, gated Select Sessions batch editing and the Owner directory candidate with SQL 073. The exact candidate product is `75191cd454064a70293d34c549338469aa34fbb8`. At `8d2b7aa2f238b132b43f61c631fd74f65291ae94`, isolated browser and DOE rollback CI passed. The Beta build stopped on 58 active freeze assertions, and Exact Product Review stopped before DOE SQL because its checkout still pinned an earlier product. Exact Product Review now binds to the candidate and reads the earlier Owner-approved governance receipt `5d90e1ffffafa4ba3b482abd010355d6abfa6e4e` at its own commit. The active PR freeze still pins `343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8`. Re-fetch the PR head and CI before signoff. Dot owns independent acceptance. University Staging, real Firebase and mobile acceptance, annual DOE reconciliation, SQL 073 authorization and candidate freeze approval remain open. See the [handoff](updates/2026-11-25-testing-pass-parity.md) and [University UAT gates](../docs/testing/pr171-university-uat-gates.md).
+
+## 2026-11-25 Faculty Availability coordination merged to main (not live evidence)
+
+[Coordination scope and release notes](../docs/faculty-availability-coordination.md) cover multi-Faculty queries, Agenda, Summary, Timeline, common time, and the additive read-only migration 072. PR #170 merged to main at f10f7eb2bec22447359627bf814b2b551512e108. Its accepted shared freeze anchor is 54a8e23cc88b628eb5cf3234c29388b7f800dfb9. This is repository evidence only, not proof of migration 072, runtime or Hosting deployment. Check exact-main CI and separately authorized deployment evidence.
 
 ## 2026-11-24 Faculty Availability coordination candidate
 

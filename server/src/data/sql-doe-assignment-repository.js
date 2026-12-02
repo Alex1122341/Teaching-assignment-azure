@@ -56,9 +56,7 @@ function createSqlDoeAssignmentRepository(db) {
            SELECT j.assignmentFactId,j.sessionAssignmentId,j.sessionId,j.facultyId,j.academicYear,j.category,j.roleType,
                   j.activityType,j.scopeText,j.courseCode,j.sourceEntityType,j.sourceEntityId,j.revision,j.calculationId,
                   j.policyVersionId,j.policyRevision,j.ruleId,j.ruleKey,j.exceptionId,j.factsJson,j.inputsJson,j.parametersJson,
-                  j.ruleJson,j.referenceJson,j.calculationText,j.resultDoe,j.calculationStatus,j.calculationTrigger,j.calculatedBy,j.calculatedAt,
-                  CASE WHEN EXISTS(SELECT 1 FROM paws.DoeAssignmentFact AS old WHERE old.SessionAssignmentId=j.sessionAssignmentId)
-                       THEN N'doe_assignment_recalculated' ELSE N'doe_assignment_created' END
+                  j.ruleJson,j.referenceJson,j.calculationText,j.resultDoe,j.calculationStatus,j.calculationTrigger,j.calculatedBy,j.calculatedAt,NULL
              FROM OPENJSON(@rowsJson) WITH (
                assignmentFactId uniqueidentifier '$.assignmentFactId', sessionAssignmentId uniqueidentifier '$.sessionAssignmentId',
                sessionId uniqueidentifier '$.sessionId', facultyId uniqueidentifier '$.facultyId', academicYear nvarchar(32) '$.academicYear',
@@ -81,6 +79,12 @@ function createSqlDoeAssignmentRepository(db) {
                        ON p.PolicyVersionId=i.policyVersionId AND p.AcademicYear=i.academicYear
                       WHERE p.PolicyVersionId IS NULL OR p.Status<>N'active' OR p.Revision<>i.policyRevision)
              THROW 52511, 'DOE_POLICY_CHANGED', 1;
+
+           -- Take the policy lock before reading fact keys, which can hold a range lock.
+           UPDATE i
+              SET action=CASE WHEN EXISTS(SELECT 1 FROM paws.DoeAssignmentFact AS old WHERE old.SessionAssignmentId=i.sessionAssignmentId)
+                              THEN N'doe_assignment_recalculated' ELSE N'doe_assignment_created' END
+             FROM @items AS i;
 
            INSERT paws.DoeCalculationRecord
              (CalculationId,AcademicYear,PolicyVersionId,RuleId,RuleKey,ExceptionId,Category,FacultyId,SessionId,AssignmentId,

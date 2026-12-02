@@ -12,7 +12,12 @@
    const title=root.document.createElement('h1');title.textContent=reason==='unverified'?'Access could not be checked':'Your access has changed';
    const message=root.document.createElement('p');message.textContent='Reload to verify your current access before continuing.';
    const reload=root.document.createElement('button');reload.type='button';reload.className='primary';reload.textContent='Reload';reload.onclick=()=>root.location.reload();
-   const signout=root.document.createElement('button');signout.type='button';signout.textContent='Sign out';signout.onclick=()=>Promise.resolve(auth.signOut()).finally(()=>root.location.replace('index.html'));
+   const signout=root.document.createElement('button');signout.type='button';signout.textContent='Sign out';
+   signout.onclick=async()=>{
+    signout.disabled=true;
+    try{await controller.signOut();}
+    catch(_){signout.disabled=false;message.textContent='Could not sign out. Try again.';}
+   };
    panel.append(title,message,reload,signout);root.document.body.replaceChildren(panel);reload.focus();
    if(reason==='password_required')root.location.replace('password.html');
   }});
@@ -29,6 +34,7 @@
     try{
      await auth.signOut();
      if(auth.currentUser)throw Error('The authentication session is still active.');
+     try{root.sessionStorage?.removeItem('paws-support-context-v1');}catch(_){}
      guard.invalidate('signed_out');
      root.location.replace('index.html');
     }finally{signingOutUid=null;}

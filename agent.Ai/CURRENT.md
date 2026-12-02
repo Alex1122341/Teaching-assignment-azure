@@ -1,5 +1,11 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-02 PR #171 merge checkpoint
+
+- [PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) merged as `501293d57eae4538a44b4b708dde6d94d457642f`. Its final head `f78666b111915b8a61b9fdb54b1ea85518fef845` passed all 15 checks. The Owner approved product `2be4c619daa63c37e349502dd9fd470fbd55f070` as the shared freeze baseline. The merged tree matched the verified PR tree. [PR build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46941614087)
+- Exact-product checks covered concurrent batch DOE persistence, interrupted transaction recovery, the browser role matrix and isolated migration 073. The merged-main dependency graph was rebuilt and both views were verified.
+- Production release remains pending a successful current-main push build, DBA approval for SQL 073, verification of the approved restricted API identity, and disposition of the outstanding annual DOE discrepancies. This checkpoint records repository verification only.
+
 ## 2026-12-02 PR #171 integration checkpoint
 
 - [Draft PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) integrates post-#174 main `027e9f94127ed46e4c69a1a2eac3a2e4199403fc`. Product `0bc610a3968a52e355537878a3d123cc040bf8bf` preserves Owner directory contacts after an access update and uses each Calendar session date for Faculty eligibility. QA commit `4a418b9284c6e405b72e3c7bdac720180757c11e` binds the isolated Browser, Availability and DOE checks to that candidate. The focused suite passed 148 tests and the local server suite passed 1,124 tests with 7 skipped.

@@ -98,39 +98,45 @@
   function optionMarkup() {
     return [...facultyByChoice.keys()].map(label => `<option value="${esc(label)}"></option>`).join('');
   }
+  const facultySearchLimit = 200;
+  function facultyMatches(search) {
+    const key = search.toLowerCase();
+    if (facultySearches.has(key)) return facultySearches.get(key);
+    const request = Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit:facultySearchLimit})));
+    facultySearches.set(key,request);
+    request.catch(() => { if (facultySearches.get(key) === request) facultySearches.delete(key); });
+    return request;
+  }
   async function confirmFacultyChoices(input) {
     const value = input.value.trim(), seed = facultyByChoice.get(value);
     const fullName = seed ? displayFaculty(seed) : value.split(' · ')[0];
-    const search = fullName.split(',')[0].trim() || fullName;
+    const [last, ...given] = fullName.split(','), first = given.join(',').trim(), search = last.trim() || fullName;
     if (!search) return null;
-    const generation = authGeneration, key = search.toLowerCase(), limit = 200;
-    let pending = facultySearches.get(key);
-    if (!pending) {
-      pending = Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit})));
-      facultySearches.set(key,pending);
+    const generation = authGeneration;
+    const current = () => generation === authGeneration && input.isConnected && input.value.trim() === value;
+    const surnameGroups = await facultyMatches(search);
+    if (!current()) return null;
+    let groups = surnameGroups;
+    if (first && surnameGroups.some(group => group.length === facultySearchLimit)) {
+      const [structured,recorded] = await Promise.all([facultyMatches(first + ' ' + search),facultyMatches(fullName)]);
+      if (!current()) return null;
+      groups = [...surnameGroups,...structured,...recorded];
     }
-    try {
-      const groups = await pending;
-      if (generation !== authGeneration || !input.isConnected || input.value.trim() !== value) return null;
-      const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
-      const matches = new Set();
-      for (const group of groups) {
-        for (const row of group) {
-          if (row.administrativeActive === false) continue;
-          if (group.length === limit) truncatedMatches.add(row.facultyId);
-          matches.add(row.facultyId);
-          records.set(row.facultyId,row);
-        }
+    const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
+    const matches = new Set();
+    for (const group of groups) {
+      for (const row of group) {
+        if (row.administrativeActive === false) continue;
+        if (group.length === facultySearchLimit) truncatedMatches.add(row.facultyId);
+        matches.add(row.facultyId);
+        records.set(row.facultyId,row);
       }
-      facultyOptions = [...records.values()];
-      facultyByChoice = indexFacultyChoices(facultyOptions);
-      $('final-faculty-choices').innerHTML = optionMarkup();
-      const chosen = facultyByChoice.get(value);
-      return chosen && matches.has(chosen.facultyId) ? chosen : null;
-    } catch (error) {
-      if (facultySearches.get(key) === pending) facultySearches.delete(key);
-      throw error;
     }
+    facultyOptions = [...records.values()];
+    facultyByChoice = indexFacultyChoices(facultyOptions);
+    $('final-faculty-choices').innerHTML = optionMarkup();
+    const chosen = facultyByChoice.get(value);
+    return chosen && matches.has(chosen.facultyId) ? chosen : null;
   }
   function searchFaculty(input) {
     if (searchTimer) window.clearTimeout(searchTimer);

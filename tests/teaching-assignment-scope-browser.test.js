@@ -189,3 +189,25 @@ test('an exact preloaded name cannot choose the wrong instructor when its homony
   const sent=await page.evaluate(()=>window.finalSave);
   assert.equal(sent.assignments[0].facultyId,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
 });
+
+test('an instructor found by given name remains selectable past the surname result limit',{skip:!modulePath},async t=>{
+  const browser=await require(modulePath).chromium.launch({channel:'chrome',headless:true});
+  t.after(()=>browser.close());
+  const page=await pageFor(browser,'developer');
+  await page.locator('[data-open-package]').click();
+  await page.evaluate(()=>{
+    const last={facultyId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',preferredFirstName:'Zadie',preferredLastName:'Lee'};
+    const common=Array.from({length:200},(_,n)=>({facultyId:n.toString(16).padStart(8,'0')+'-0000-4000-8000-000000000000',
+      preferredFirstName:'First '+n,preferredLastName:'Lee'}));
+    UCVM_PAWS_DATA.dashboardFaculty=async ({search,status})=>status==='pending'?[]:search==='Lee'?common:
+      ['Zadie','Zadie Lee','Lee, Zadie'].includes(search)?[last]:[];
+  });
+  const field=page.locator('[data-pick-name]');
+  await field.fill('Zadie');
+  await page.waitForFunction(()=>document.querySelector('#final-faculty-choices option[value="Lee, Zadie"]'));
+  await field.fill('Lee, Zadie');
+  await page.locator('[data-add-assignee]').click();
+  await page.locator('[data-selected-instructors] li').waitFor();
+  await page.locator('[data-workflow-action="save-final"]').click();
+  assert.equal((await page.evaluate(()=>window.finalSave)).assignments[0].facultyId,'cccccccc-cccc-4ccc-8ccc-cccccccccccc');
+});

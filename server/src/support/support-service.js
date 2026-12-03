@@ -45,7 +45,8 @@ function createSupportService({db,verifyToken,findUser}){
   }
   if(request.method==='POST'&&path==='/api/v1/support/end'){
    const body=await payload(request);if(!UUID.test(String(body.contextId||'')))throw fail(400,'SUPPORT_CONTEXT_INVALID','Context identifier required.');
-   await db.query(`UPDATE paws.SupportContext SET EndedAtUtc=SYSUTCDATETIME() WHERE ContextId=@id AND ActorUid=@uid AND EndedAtUtc IS NULL`,{id:body.contextId,uid:actor.firebaseUid});return response(200,{ended:true});
+   await db.query('EXEC paws_api.EndDeveloperSupportContext @ContextId=@id, @ActorUid=@uid',
+    {id:body.contextId,uid:actor.firebaseUid});return response(200,{ended:true});
   }
   if(request.method==='POST'&&path==='/api/v1/support/undo'){
    const body=await payload(request);if(!UUID.test(String(body.operationId||'')))throw fail(400,'SUPPORT_OPERATION_INVALID','Operation identifier required.');
@@ -71,7 +72,8 @@ function createSupportService({db,verifyToken,findUser}){
    return await db.transaction(async()=>{
     // Revalidate both profiles and context inside the mutation transaction.
     await authorizeSupportActor(request);await context(id,decoded.uid);
-    await db.query(`INSERT paws.SupportOperation(OperationId,ContextId,ActorUid,TargetUid,Route) VALUES(@op,@context,@actor,@target,@route); EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@op`,{op:operationId,context:id,actor:decoded.uid,target:selected.targetUid,route:request.method+' '+path});
+    await db.query('EXEC paws_api.BeginDeveloperSupportOperation @OperationId=@op, @ContextId=@context, @ActorUid=@actor, @Route=@route',
+     {op:operationId,context:id,actor:decoded.uid,route:request.method+' '+path});
     const result=await invoke();
     if(result.status>=400)throw Object.assign(fail(result.status,result.jsonBody?.error?.code||'SUPPORT_WRITE_FAILED',result.jsonBody?.error?.message||'Support operation failed.'),{outcome:result});
     await db.query('EXEC paws_api.CompleteDeveloperSupportOperation @OperationId=@op, @ActorUid=@actor',

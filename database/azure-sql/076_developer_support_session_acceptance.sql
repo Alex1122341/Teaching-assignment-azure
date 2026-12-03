@@ -25,6 +25,8 @@ DECLARE @id uniqueidentifier=NEWID(),@op uniqueidentifier=NEWID(),@deniedId uniq
 EXECUTE AS USER=N'Support076Runtime';
 IF HAS_PERMS_BY_NAME(N'paws.AuditEvent',N'OBJECT',N'INSERT')<>0
  OR HAS_PERMS_BY_NAME(N'paws.SupportContext',N'OBJECT',N'INSERT')<>0
+ OR HAS_PERMS_BY_NAME(N'paws.SupportContext',N'OBJECT',N'UPDATE',N'EndedAtUtc',N'COLUMN')<>0
+ OR HAS_PERMS_BY_NAME(N'paws.SupportOperation',N'OBJECT',N'INSERT')<>0
  OR HAS_PERMS_BY_NAME(N'paws.SupportChange',N'OBJECT',N'SELECT',N'BeforeJson',N'COLUMN')<>0
  OR HAS_PERMS_BY_NAME(N'paws_api.SetOwnerDeveloperSupportGrant',N'OBJECT',N'EXECUTE')<>0
     THROW 53361,'The support role gained direct audit, context, payload or administrative authority.',1;
@@ -42,8 +44,7 @@ BEGIN TRY
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53303 THROW; END CATCH;
 EXEC paws_api.StartDeveloperSupportContext @id,N'Owner076',N'Faculty076',N'Review a synthetic teaching record';
 BEGIN TRANSACTION;
-INSERT paws.SupportOperation(OperationId,ContextId,ActorUid,TargetUid,Route)
-VALUES(@op,@id,N'Owner076',N'Faculty076',N'PATCH /fixture');
+EXEC paws_api.BeginDeveloperSupportOperation @op,@id,N'Owner076',N'PATCH /fixture';
 DECLARE @operationText nvarchar(36)=CONVERT(nvarchar(36),@op);
 EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@operationText;
 UPDATE paws.Fixture076Note SET Note=N'updated' WHERE Id=1;
@@ -54,8 +55,21 @@ BEGIN TRY
     EXEC paws_api.CompleteDeveloperSupportOperation @op,N'Owner076';
     THROW 53361,'A finished operation could append another audit event.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>53343 THROW; END CATCH;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@operationText;
+    EXEC paws_api.CompleteDeveloperSupportOperation @op,N'Owner076';
+    THROW 53361,'A completed operation was reused in another transaction.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>53303 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
 EXEC paws_api.UndoSupportOperation @op,N'Owner076';
-UPDATE paws.SupportContext SET EndedAtUtc=SYSUTCDATETIME() WHERE ContextId=@id AND ActorUid=N'Owner076';
+EXEC paws_api.EndDeveloperSupportContext @id,N'Other076';
+IF NOT EXISTS(SELECT 1 FROM paws.SupportContext WHERE ContextId=@id AND EndedAtUtc IS NULL)
+    THROW 53361,'Another actor ended the context.',1;
+EXEC paws_api.EndDeveloperSupportContext @id,N'Owner076';
 REVERT;
 IF EXISTS(SELECT 1 FROM paws.SupportContext WHERE ContextId=@deniedId)
  OR NOT EXISTS(SELECT 1 FROM paws.SupportContext WHERE ContextId=@id AND ActorUid=N'Owner076' AND TargetUid=N'Faculty076'
@@ -80,4 +94,50 @@ BEGIN TRY
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>547 THROW; END CATCH;
 REVERT;
 IF EXISTS(SELECT 1 FROM paws.SupportContext WHERE ContextId=@blocked) THROW 53363,'A partial support session survived.',1;
+GO
+CREATE PROCEDURE paws_api.EditFixture076Note AS UPDATE paws.Fixture076Note SET Note=N'changed by business procedure' WHERE Id=1;
+GO
+GRANT EXECUTE ON OBJECT::paws_api.EditFixture076Note TO Support076Runtime;
+DECLARE @id uniqueidentifier=NEWID(),@op uniqueidentifier=N'1cfbfcb4-5cff-4d44-b078-001ce87c2200';
+ALTER TABLE paws.AuditEvent ADD CONSTRAINT CK_Fixture076OperationAudit CHECK
+    (EntityId<>N'1cfbfcb4-5cff-4d44-b078-001ce87c2200');
+EXECUTE AS USER=N'Support076Runtime';
+EXEC paws_api.StartDeveloperSupportContext @id,N'Owner076',N'Faculty076',N'Operation rollback fixture';
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC paws_api.BeginDeveloperSupportOperation @op,@id,N'Owner076',N'PATCH /fixture';
+    EXEC paws_api.EditFixture076Note;
+    EXEC paws_api.CompleteDeveloperSupportOperation @op,N'Owner076';
+    THROW 53363,'Expected an operation audit failure.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>547 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
+REVERT;
+IF EXISTS(SELECT 1 FROM paws.SupportOperation WHERE OperationId=@op)
+ OR NOT EXISTS(SELECT 1 FROM paws.Fixture076Note WHERE Id=1 AND Note=N'original')
+    THROW 53363,'The operation audit failure left a business mutation.',1;
+
+-- Ordinary procedure-only access must never commit a delegated edit that 074 cannot undo.
+REVOKE UPDATE ON OBJECT::paws.Fixture076Note (Note) FROM Support076Runtime;
+SET @op=NEWID();
+EXECUTE AS USER=N'Support076Runtime';
+IF HAS_PERMS_BY_NAME(N'paws.Fixture076Note',N'OBJECT',N'UPDATE',N'Note',N'COLUMN')<>0 THROW 53364,'Expected procedure-only access.',1;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC paws_api.BeginDeveloperSupportOperation @op,@id,N'Owner076',N'PATCH /fixture';
+    EXEC paws_api.EditFixture076Note;
+    EXEC paws_api.CompleteDeveloperSupportOperation @op,N'Owner076';
+    THROW 53364,'A procedure-only edit with unavailable Undo could complete.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>53302 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
+REVERT;
+IF EXISTS(SELECT 1 FROM paws.SupportOperation WHERE OperationId=@op)
+ OR EXISTS(SELECT 1 FROM paws.AuditEvent WHERE EntityId=CONVERT(nvarchar(36),@op))
+ OR NOT EXISTS(SELECT 1 FROM paws.Fixture076Note WHERE Id=1 AND Note=N'original')
+    THROW 53364,'The unsupported delegated write left data or audit records.',1;
 PRINT 'DEVELOPER_SUPPORT_076_OK';

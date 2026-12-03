@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'server/src/support/**'
+      - 'database/azure-sql/001_foundation.sql'
+      - 'database/azure-sql/033_developer_support.sql'
+      - 'database/azure-sql/034_developer_support_binary_capture.sql'
+      - 'database/azure-sql/060_account_access.sql'
       - 'database/azure-sql/074_owner_developer_support.sql'
       - 'database/azure-sql/076_developer_support_session*.sql'
       - '.github/workflows/developer-support-sql.yml'
@@ -10,6 +14,10 @@ on:
     branches: [main]
     paths:
       - 'server/src/support/**'
+      - 'database/azure-sql/001_foundation.sql'
+      - 'database/azure-sql/033_developer_support.sql'
+      - 'database/azure-sql/034_developer_support_binary_capture.sql'
+      - 'database/azure-sql/060_account_access.sql'
       - 'database/azure-sql/074_owner_developer_support.sql'
       - 'database/azure-sql/076_developer_support_session*.sql'
       - '.github/workflows/developer-support-sql.yml'

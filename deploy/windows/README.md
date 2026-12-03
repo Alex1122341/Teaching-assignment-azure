@@ -15,7 +15,16 @@ This directory documents a future service package only. Nothing here installs a 
 
 ## Future wrapper configuration
 
-Use an organization-approved, signed Windows service wrapper (for example, a vetted WinSW package) alongside the deployed Node 22 runtime. The wrapper must run the entry point with working directory set to the repository's `server` folder, forward stop signals, capture bounded rotating logs, and use the existing virtual service identity `NT SERVICE\PAWSApi`.
+Use a reviewed Windows service wrapper alongside the deployed Node 22 runtime. Prefer an organization-approved, signed package. For the existing PAWS Beta environment only, the release owner may approve an exact unsigned upstream WinSW artifact after an independent supply-chain and operational review. This is an exception to the PAWS package-signature requirement, not an exemption from University security policy, application control, antivirus, or other host enforcement. Do not disable or bypass those controls. Reject unexpected hashes, invalid signatures, unknown sources, and unapproved versions.
+
+### Approved Beta wrapper candidate (2026-12-03)
+
+- Upstream: [WinSW v2.14.2](https://github.com/winsw/winsw/releases/tag/v2.14.2), asset `WinSW-x64.exe`.
+- Pinned SHA-256: `77BC980A0AD882ADA588D7682AD4281FCDF4A540E6DD599E35D3A28D1F622448`.
+- The upstream download matched this digest on the University host; Authenticode reported `NotSigned`. The PAWS release owner explicitly approved using the exact hash-pinned unsigned candidate instead of requiring a publisher signature. This does not establish institutional approval or completed service activation.
+- Before execution, recheck the exact upstream asset and pinned digest, record Authenticode status, review available security advisories and scan the binary using existing approved host security tooling. Require independent review and loopback-only staging with all writes disabled, service identity and strict SQL TLS validation, authenticated read-only checks, bounded logging, restart and rollback verification. Do not substitute a different binary or version without renewed review.
+
+The wrapper must run the entry point with working directory set to the repository's `server` folder, forward stop signals, capture bounded rotating logs, and use the existing virtual service identity `NT SERVICE\PAWSApi`.
 
 Required environment values must be provisioned through the organization's machine/service secret-management process. Do not put Firebase service-account keys or any other secret in this repository or wrapper XML. The SQL endpoint contains no SQL password; authentication is the PAWSApi Windows service identity.
 

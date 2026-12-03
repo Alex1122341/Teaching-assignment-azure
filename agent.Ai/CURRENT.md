@@ -1,5 +1,9 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-03 Restricted Developer Support sessions
+
+The [restricted support release](https://github.com/Alex1122341/Teaching-assignment-azure/pull/178) pins product `a33496ce650a4bbeb32ecbc3109cb176e58394ca`. Its sole protected runtime change is `server/src/support/support-service.js`. The API delegates session and operation auditing to migration 076. The [University runbook](../docs/operations/PAWSApi-university-runtime-runbook.md#restricted-support-sessions) covers the service role. The SQL fixture covers actor binding, rollback, concurrent revocation, reversible writes and rejection of delegated writes outside the runtime's Undo permissions.
+
 ## 2026-12-02 Beta audit remediation under review
 
 [Draft PR #177](https://github.com/Alex1122341/Teaching-assignment-azure/pull/177) is based on the #176 merge. See the [remediation handoff](updates/2026-12-02-beta-audit-remediation.md) for the SQL reader prerequisite, coordinated runtime verifier change and outstanding University acceptance.

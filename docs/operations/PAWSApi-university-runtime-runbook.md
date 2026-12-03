@@ -31,6 +31,14 @@ A database Owner may use `paws_api.SetOwnerDeveloperSupportGrant` with the exact
 
 Revoke the grant through the same procedure with `@Enabled=0` and a reason. A change to the SQL account profile also invalidates its grant because the grant is tied to the profile's access version. Both session operations and Undo recheck the grant. Revocation or issuing a new grant ends prior support sessions. An application rollback can keep the additive SQL schema in place with the grant revoked.
 
+### Restricted support sessions
+
+Apply `076_developer_support_session.sql` after 074 and before installing an API that calls `StartDeveloperSupportContext`. The DBA can add the approved service database user to `paws_runtime_developer_support`. Its named procedures create the 30-minute session and append the two fixed support events. The role includes access to the session and operation fields used by the API. Preserve the existing denial of direct audit inserts, context inserts and access to raw change snapshots.
+
+Migration 076 installs support-only guards on business tables with a missing or outdated capture projection. Normal writes continue without a support operation marker. A delegated write touching an untracked table or column rolls back together with its other changes. Reconcile 076 after later changes to the `paws` schema if the support preflight reports stale coverage. DBAs can inspect `paws_api.DeveloperSupportCaptureCoverage()` for affected tables.
+
+Verify session start, end, audit atomicity and Undo in disposable SQL with a restricted user. Undo 074 performs guarded restoration under that user's existing business permissions. If an ordinary business procedure can write but its recorded change cannot be restored, the API rolls back the delegated mutation with `SUPPORT_WRITE_UNSUPPORTED`. During cutover verify the real service login and authenticated read-only views before allowing traffic. For rollback, restore the previous API and its reviewed identity configuration. Membership can be withdrawn separately without deleting support sessions or audit records.
+
 ## Runtime attestation contract
 
 `GET /api/health/runtime` is served directly by the loopback University HTTP adapter. It does not invoke the generic runtime, Firebase, or SQL. The no-store JSON response identifies the service and business authority. It exposes SHA-256 fingerprints for the configured release, its immutable trust anchor and its complete ordered Boolean gate set. Use the approved private service configuration to check individual gates. The Hosting verifier derives the expected trust anchor from the exact API release's immutable Git object and compares both identities before and after release. Recovery also compares the gate fingerprint to the locally approved configuration. The route is GET-only (other methods receive 405), uses the adapter's existing exact-origin CORS policy, and sends `X-Content-Type-Options: nosniff`.

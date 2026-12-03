@@ -1,0 +1,109 @@
+name: Developer Support SQL acceptance
+on:
+  pull_request:
+    paths:
+      - 'server/src/support/**'
+      - 'database/azure-sql/001_foundation.sql'
+      - 'database/azure-sql/033_developer_support.sql'
+      - 'database/azure-sql/034_developer_support_binary_capture.sql'
+      - 'database/azure-sql/060_account_access.sql'
+      - 'database/azure-sql/074_owner_developer_support.sql'
+      - 'database/azure-sql/076_developer_support_session*.sql'
+      - '.github/workflows/developer-support-sql.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'server/src/support/**'
+      - 'database/azure-sql/001_foundation.sql'
+      - 'database/azure-sql/033_developer_support.sql'
+      - 'database/azure-sql/034_developer_support_binary_capture.sql'
+      - 'database/azure-sql/060_account_access.sql'
+      - 'database/azure-sql/074_owner_developer_support.sql'
+      - 'database/azure-sql/076_developer_support_session*.sql'
+      - '.github/workflows/developer-support-sql.yml'
+permissions:
+  contents: read
+jobs:
+  restricted-session:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify the support session, audit and Undo under a restricted user
+        shell: bash
+        run: |
+          set -euo pipefail
+          SQLCMDPASSWORD="Fixture-$(cat /proc/sys/kernel/random/uuid)!Aa1"
+          echo "::add-mask::$SQLCMDPASSWORD"
+          export SQLCMDPASSWORD
+          container=$(docker run --detach --rm --env ACCEPT_EULA=Y --env "MSSQL_SA_PASSWORD=$SQLCMDPASSWORD" \
+            --volume "$PWD/database/azure-sql:/sql:ro" \
+            mcr.microsoft.com/mssql/server:2022-latest@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718)
+          trap 'docker stop "$container" >/dev/null' EXIT
+          sql=(docker exec -i --env SQLCMDPASSWORD --workdir /sql "$container" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b)
+          for attempt in {1..45}; do
+            if "${sql[@]}" -l 2 -Q 'SELECT 1' >/dev/null 2>&1; then break; fi
+            sleep 2
+          done
+          "${sql[@]}" <<'SQL'
+          :ON ERROR EXIT
+          CREATE DATABASE [VetMed-Ops];
+          GO
+          USE [VetMed-Ops];
+          GO
+          CREATE SCHEMA paws_api AUTHORIZATION dbo;
+          GO
+          CREATE ROLE paws_runtime_read AUTHORIZATION dbo;
+          CREATE TABLE dbo.PawsDisposableSupport076 (Id int NOT NULL);
+          GO
+          :r 001_foundation.sql
+          GO
+          ALTER TABLE paws.Faculty ADD ActivationDate date NULL;
+          CREATE TABLE paws.Fixture076Note (Id int PRIMARY KEY, Note nvarchar(32) NOT NULL);
+          CREATE TABLE paws.Fixture076Drift (Id int PRIMARY KEY, ExistingValue int);
+          GO
+          :r 033_developer_support.sql
+          GO
+          :r 034_developer_support_binary_capture.sql
+          GO
+          :r 060_account_access.sql
+          GO
+          :r 074_owner_developer_support.sql
+          GO
+          CREATE TABLE paws.Fixture076Late (Id int PRIMARY KEY, Value int);
+          ALTER TABLE paws.Fixture076Drift ADD LaterValue int;
+          GO
+          :r 076_developer_support_session.sql
+          GO
+          :r 076_developer_support_session.sql
+          GO
+          :r 076_developer_support_session_acceptance.sql
+          GO
+          SQL
+          # Coordinate two real SQL connections on the same synthetic Owner row.
+          "${sql[@]}" -d VetMed-Ops -Q "
+            SET XACT_ABORT ON; BEGIN TRAN;
+            SELECT FirebaseUid FROM paws.UserProfile WITH (UPDLOCK,HOLDLOCK) WHERE FirebaseUid=N'Owner076';
+            EXEC sys.sp_getapplock @Resource=N'paws076-revocation',@LockMode='Exclusive',@LockOwner='Session';
+            WAITFOR DELAY '00:00:06';
+            EXEC paws_api.SetOwnerDeveloperSupportGrant N'Owner076',N'owner076@example.test',0,N'Concurrent fixture';
+            COMMIT;" > /dev/null &
+          revocation=$!
+          "${sql[@]}" -d VetMed-Ops -Q "
+            DECLARE @deadline datetime2=DATEADD(second,15,SYSUTCDATETIME()),@id uniqueidentifier=NEWID();
+            WHILE APPLOCK_TEST(N'public',N'paws076-revocation',N'Shared',N'Session')=1 AND SYSUTCDATETIME()<@deadline
+              WAITFOR DELAY '00:00:00.100';
+            IF SYSUTCDATETIME()>=@deadline THROW 53365,'Revocation fixture timed out.',1;
+            SET LOCK_TIMEOUT 1200;
+            EXECUTE AS USER=N'Support076Runtime';
+            BEGIN TRY
+              EXEC paws_api.StartDeveloperSupportContext @id,N'Owner076',N'Faculty076',N'Concurrent start';
+              THROW 53365,'Session start escaped the grant transition.',1;
+            END TRY BEGIN CATCH IF ERROR_NUMBER()<>1222 THROW; END CATCH;
+            REVERT;"
+          wait "$revocation"
+          "${sql[@]}" -d VetMed-Ops -Q "
+            IF paws_api.HasOwnerDeveloperSupport(N'Owner076')<>0 OR EXISTS
+              (SELECT 1 FROM paws.SupportContext WHERE ActorUid=N'Owner076' AND EndedAtUtc IS NULL)
+              THROW 53365,'Revocation left an active owner session.',1;
+            PRINT 'DEVELOPER_SUPPORT_076_REVOCATION_OK';"

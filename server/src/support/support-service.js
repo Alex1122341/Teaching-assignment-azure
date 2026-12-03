@@ -37,25 +37,16 @@ function createSupportService({db,verifyToken,findUser}){
    if(!reason||reason.length>1000)throw fail(400,'SUPPORT_REASON_REQUIRED','Provide a support or test reason (up to1000 characters).');
    const target=await findUser(targetUid);if(!target||!target.active||target.mustChangePassword||!isSupportedRole(target.baseRole))throw fail(400,'SUPPORT_TARGET_UNAVAILABLE','Choose an active SQL account.');
    const id=randomUUID();
-   await db.query(`SET XACT_ABORT ON;
-    BEGIN TRANSACTION;
-    IF NOT EXISTS (
-     SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK)
-     WHERE FirebaseUid COLLATE Latin1_General_100_BIN2=@actor AND Active=1 AND MustChangePassword=0
-       AND (BaseRole=N'developer' OR paws_api.HasOwnerDeveloperSupport(FirebaseUid)=1)
-    ) THROW 53303,'Developer Support access is required.',1;
-    IF NOT EXISTS(SELECT 1 FROM paws.UserProfile WITH(UPDLOCK,HOLDLOCK) WHERE FirebaseUid=@target AND Active=1 AND MustChangePassword=0)
-     THROW 53303,'Target account unavailable.',1;
-    INSERT paws.SupportContext(ContextId,ActorUid,TargetUid,Reason,ExpiresAtUtc)
-    VALUES(@id,@actor,@target,@reason,DATEADD(minute,30,SYSUTCDATETIME()));
-    INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,ActorFirebaseUid,OccurredAtUtc,MetadataJson)
-    VALUES(NEWID(),N'developer_support_start',N'support_context',@id,@actor,SYSUTCDATETIME(),(SELECT @target AS targetUid FOR JSON PATH,WITHOUT_ARRAY_WRAPPER));
-    COMMIT;`,{id,actor:actor.firebaseUid,target:targetUid,reason});
+   await db.query(
+    'EXEC paws_api.StartDeveloperSupportContext @ContextId=@id, @ActorUid=@actor, @TargetUid=@target, @Reason=@reason',
+    {id,actor:actor.firebaseUid,target:targetUid,reason}
+   );
    return response(201,{contextId:id});
   }
   if(request.method==='POST'&&path==='/api/v1/support/end'){
    const body=await payload(request);if(!UUID.test(String(body.contextId||'')))throw fail(400,'SUPPORT_CONTEXT_INVALID','Context identifier required.');
-   await db.query(`UPDATE paws.SupportContext SET EndedAtUtc=SYSUTCDATETIME() WHERE ContextId=@id AND ActorUid=@uid AND EndedAtUtc IS NULL`,{id:body.contextId,uid:actor.firebaseUid});return response(200,{ended:true});
+   await db.query('EXEC paws_api.EndDeveloperSupportContext @ContextId=@id, @ActorUid=@uid',
+    {id:body.contextId,uid:actor.firebaseUid});return response(200,{ended:true});
   }
   if(request.method==='POST'&&path==='/api/v1/support/undo'){
    const body=await payload(request);if(!UUID.test(String(body.operationId||'')))throw fail(400,'SUPPORT_OPERATION_INVALID','Operation identifier required.');
@@ -81,10 +72,12 @@ function createSupportService({db,verifyToken,findUser}){
    return await db.transaction(async()=>{
     // Revalidate both profiles and context inside the mutation transaction.
     await authorizeSupportActor(request);await context(id,decoded.uid);
-    await db.query(`INSERT paws.SupportOperation(OperationId,ContextId,ActorUid,TargetUid,Route) VALUES(@op,@context,@actor,@target,@route); EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@op`,{op:operationId,context:id,actor:decoded.uid,target:selected.targetUid,route:request.method+' '+path});
+    await db.query('EXEC paws_api.BeginDeveloperSupportOperation @OperationId=@op, @ContextId=@context, @ActorUid=@actor, @Route=@route',
+     {op:operationId,context:id,actor:decoded.uid,route:request.method+' '+path});
     const result=await invoke();
     if(result.status>=400)throw Object.assign(fail(result.status,result.jsonBody?.error?.code||'SUPPORT_WRITE_FAILED',result.jsonBody?.error?.message||'Support operation failed.'),{outcome:result});
-    await db.query(`EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL; INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,ActorFirebaseUid,OccurredAtUtc,MetadataJson) VALUES(NEWID(),N'developer_support_operation',N'support_operation',@op,@actor,SYSUTCDATETIME(),(SELECT @target AS targetUid,@context AS contextId FOR JSON PATH,WITHOUT_ARRAY_WRAPPER))`,{op:operationId,actor:decoded.uid,target:selected.targetUid,context:id});
+    await db.query('EXEC paws_api.CompleteDeveloperSupportOperation @OperationId=@op, @ActorUid=@actor',
+     {op:operationId,actor:decoded.uid});
     if(result.jsonBody)result.jsonBody.supportOperationId=operationId;return result;
    },{supportOperationId:operationId});
   }catch(error){

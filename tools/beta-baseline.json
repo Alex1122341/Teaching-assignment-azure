@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "5b6931c17d0e5ef6796068e6e058b9543cd8877d",
+  "sourceCommit": "7f5698ff6cd4b681238d7d3e39bcb449849e6531",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "faculty-reports.js": "ad4f070c3aa319ec20dd9139cec4d6fcfcf23f4350b73a84d0c8b8648aa238c9",
@@ -46,7 +46,7 @@
     "faculty-admin-doe-rulebook.css": "075002b903a9ffa0afc19a4d0571e0f0c6570d23d7fada797ef689f794cb1916",
     "teaching-assignments.css": "f6d5058523b5d78316b7935496370ef52663a8794b20987986affa52c5b0a4ac",
     "teaching-assignments.html": "b3f9363856cc8bb7623cee43c2594f47034e2640ac4229856556c05632f5a5f4",
-    "teaching-assignments.js": "bc9c4ca115cef34664c75281c82127278d3f31dc2f73084b603ebf97d6f87520",
+    "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
     "dashboard-view-model.js": "c9204b4db494f916553b268d6abf831ec5fb8f9dc1fabcbfe7133460182dccbc",
     "faculty-swap-handoff.js": "1b68dcf3e287c97097640051a26634b95d321c89e392600a9e97bc45c97d3ce7",
     "faculty-swap-safe.js": "558c3150444f2a9ad66ac54437618297f6e45632d0375d502816e3eda331649c",

@@ -36,3 +36,15 @@ test('Beta audit product preserves the Owner Support freeze history and the prot
     'server/src/runtime/university-http-server.js','swa-api/package-lock.json','swa-api/package.json'
   ]);
 });
+
+test('the reviewed roster follow-up changes one protected browser script after the first audit freeze', () => {
+  const approval = 'bff43c376b660f6ff87cf4bd438550e63ea5fb01';
+  const revised = '7f5698ff6cd4b681238d7d3e39bcb449849e6531';
+  git('merge-base','--is-ancestor',product,approval);
+  git('merge-base','--is-ancestor',approval,revised);
+  git('merge-base','--is-ancestor',revised,'HEAD');
+  assert.equal(JSON.parse(git('show',approval + ':tools/beta-baseline.json')).sourceCommit,product);
+  assert.deepEqual(git('diff','--name-only',approval,revised).split('\n'),[
+    'frontend/scripts/teaching-assignments.js','tests/teaching-assignment-scope-browser.test.js'
+  ]);
+});

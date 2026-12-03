@@ -40,7 +40,25 @@ function Assert-PawsRecoveryFiles($Config){
   if($hash -ine $file.sha256){throw 'RECOVERY_RUNTIME_SOURCE_DRIFT'}
  }
 }
+function Get-PawsStringSha256([string]$Value){
+ $sha=[Security.Cryptography.SHA256]::Create()
+ try{return ([BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($Value)))).Replace('-','').ToLowerInvariant()}finally{$sha.Dispose()}
+}
 function Assert-PawsRecoveryRuntime($Health,$Config){
+ if($null -ne $Health -and $Health.PSObject.Properties['gateFingerprint']){
+  if($Health.status -cne 'ok' -or $Health.service -cne 'paws-university-api' -or $Health.authority -cne 'vetmed-ops-sql' -or
+   $Health.releaseFingerprint -cne (Get-PawsStringSha256 $Config.ReleaseSha) -or $Health.anchorFingerprint -cne (Get-PawsStringSha256 $Config.TrustAnchor)){throw 'RECOVERY_RUNTIME_IDENTITY'}
+  [string[]]$keys=@($Config.ExpectedGates.PSObject.Properties.Name)
+  [Array]::Sort($keys,[StringComparer]::Ordinal)
+  if(-not $keys.Count){throw 'RECOVERY_RUNTIME_GATES'}
+  $pairs=foreach($key in $keys){
+   if($key -cnotmatch '^[a-zA-Z][a-zA-Z0-9]*$' -or $Config.ExpectedGates.$key -isnot [bool]){throw 'RECOVERY_RUNTIME_GATES'}
+   '"{0}":{1}' -f $key,($Config.ExpectedGates.$key.ToString().ToLowerInvariant())
+  }
+  if($Health.gateFingerprint -cne (Get-PawsStringSha256 ('{'+($pairs -join ',')+"}`n"))){throw 'RECOVERY_RUNTIME_GATES'}
+  return
+ }
+ # Support the already deployed API during the coordinated transition.
  if($null -eq $Health -or $Health.status -cne 'ok' -or $Health.service -cne 'paws-university-api' -or $Health.authority -cne 'vetmed-ops-sql' -or $Health.releaseSha -cne $Config.ReleaseSha -or $Health.runtimeTrustAnchor -cne $Config.TrustAnchor){throw 'RECOVERY_RUNTIME_IDENTITY'}
  if(@($Health.writeGates.PSObject.Properties).Count -ne @($Config.ExpectedGates.PSObject.Properties).Count){throw 'RECOVERY_RUNTIME_GATES'}
  foreach($gate in $Config.ExpectedGates.PSObject.Properties){if(-not $Health.writeGates.PSObject.Properties[$gate.Name] -or $Health.writeGates.($gate.Name) -isnot [bool] -or $Health.writeGates.($gate.Name) -ne $gate.Value){throw 'RECOVERY_RUNTIME_GATES'}}

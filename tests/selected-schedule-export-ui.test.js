@@ -6,7 +6,7 @@ const modulePath=process.env.PAWS_UI_PLAYWRIGHT_MODULE;
 async function harness(t){
  const {chromium}=require(modulePath),browser=await chromium.launch({channel:'chrome',headless:true});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1280,height:900},acceptDownloads:true});const errors=[];page.on('pageerror',e=>errors.push(e.message));
- await page.setContent('<!doctype html><title>Selected schedule synthetic acceptance</title><div id="modal" class="modal-container"></div><div id="toast"></div>');
+ await page.setContent('<!doctype html><title>Selected schedule synthetic acceptance</title><div id="auth-gate"></div><div id="modal" class="modal-container"></div><div id="toast"></div>');
  await page.addStyleTag({path:repositoryPath(__dirname,'../timetable.css')});
  for(const file of ['faculty-name.js','scheduling-core.js','timetable-selection.js'])await page.addScriptTag({path:repositoryPath(__dirname,'..',file)});
  await page.evaluate(()=>{
@@ -15,11 +15,13 @@ async function harness(t){
    {id:'other',course:'207',date:'2026-11-04',start:'13:00',end:'14:00',topic:'Another course',type:'SRL',instructor:'Faculty Gamma'}],calls:[],fail:false};
   window.currentUser={uid:'synthetic-user'};window.$=id=>document.getElementById(id);
   window.pageDataSubscribers=new Set();
+  window.displayFacultyList=value=>window.PAWS_FACULTY_NAME.formatList(value);
+  window.filteredSessions=rows=>rows.filter(row=>row.course==='206');
   window.selectedSemester='fall';window.selectedYear='all';window.selectedCourses=new Set();window.WEEK_COUNT=22;
   window.clearRecaptcha=()=>{};window.toast=(text)=>{document.getElementById('toast').textContent=text;};
   window.ensureAllSessions=async options=>{window.fixture.calls.push(options);if(window.fixture.fail)throw Error('PRIVATE BACKEND');if(window.fixture.defer)return new Promise(resolve=>{window.fixture.resolve=resolve;});return window.fixture.rows;};
  });
- const names=['escapeHtml','input','select','pad','ymd','showModal','closeModal','downloadFile','publishPageData','openExportDialog'];
+ const names=['escapeHtml','input','select','pad','ymd','showModal','closeModal','downloadFile','publishPageData','openExportDialog','exportCsv','exportFilteredRows'];
  for(const optional of ['openSelectedScheduleExport']){try{sourceFunction('timetable.js',optional);names.push(optional);}catch(_){}}
  await page.addScriptTag({content:names.map(name=>sourceFunction('timetable.js',name)).join('\n')});
  await page.evaluate(()=>openExportDialog('csv'));
@@ -151,4 +153,19 @@ test('changing selection or signing out during download revalidation never downl
  await page.waitForFunction(()=>typeof window.fixture.resolve==='function');
  await page.evaluate(async()=>{window.currentUser=null;publishPageData();window.fixture.resolve(window.fixture.rows);await window.pendingDownload;});
  assert.match(await page.locator('#export-selection-body').innerText(),/account changed/i);assert.doesNotMatch(await page.locator('#modal').innerText(),/Faculty Alpha|Faculty Beta/);assert.equal(downloads,0);assert.deepEqual(errors,[]);
+});
+
+test('filtered CSV download encodes literal text while retaining the selected filter and columns',{skip:!modulePath},async t=>{
+ const {page}=await harness(t);
+ await page.evaluate(()=>{window.fixture.rows[0].topic='  -Lab A';});
+ await page.locator('input[value="all"][name="scope"]').check();
+ const downloadEvent=page.waitForEvent('download');
+ await page.locator('#export-form button[type="submit"]').click();
+ const download=await downloadEvent;
+ assert.equal(download.suggestedFilename(),'ucvm-filtered-timetable.csv');
+ const csv=fs.readFileSync(await download.path(),'utf8');
+ assert.match(csv,/^﻿"ID","Source","Date","Week"/u);
+ assert.ok(csv.includes('"\'  -Lab A"'));
+ assert.ok(csv.includes('Earlier'));
+ assert.ok(!csv.includes('Another course'));
 });

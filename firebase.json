@@ -8,6 +8,14 @@
     "predeploy": ["node tools/build-static.js"],
     "headers": [
       {
+        "source": "**",
+        "headers": [
+          { "key": "X-Content-Type-Options", "value": "nosniff" },
+          { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+          { "key": "Content-Security-Policy-Report-Only", "value": "script-src 'self' 'sha256-CHzWsn4Ct9iR+pG663nKKUlaSMOxrP6hr1gDi+NfmF8=' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; frame-src 'self' https://tester-teaching.firebaseapp.com https://accounts.google.com blob:; img-src 'self' data: blob:; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'self'" }
+        ]
+      },
+      {
         "source": "/",
         "headers": [{ "key": "Cache-Control", "value": "no-cache, max-age=0, must-revalidate" }]
       },

@@ -1,5 +1,10 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-02 Beta audit remediation under review
+
+[Draft PR #177](https://github.com/Alex1122341/Teaching-assignment-azure/pull/177) is based on the #176 merge. See the [remediation handoff](updates/2026-12-02-beta-audit-remediation.md) for the SQL reader prerequisite, coordinated runtime verifier change and outstanding University acceptance.
+
+
 ## 2026-12-02 PR #171 merge checkpoint
 
 - [PR #171](https://github.com/Alex1122341/Teaching-assignment-azure/pull/171) merged as `501293d57eae4538a44b4b708dde6d94d457642f`. Its final head `f78666b111915b8a61b9fdb54b1ea85518fef845` passed all 15 checks. The Owner approved product `2be4c619daa63c37e349502dd9fd470fbd55f070` as the shared freeze baseline. The merged tree matched the verified PR tree. [PR build](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/46941614087)

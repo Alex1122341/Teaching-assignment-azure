@@ -11,7 +11,7 @@
   const FIREBASE_CONFIG = { apiKey: "AIzaSyDS9VE2zTXv0656_Mh0uDXB67-mZ5Y_LkY", authDomain: 'tester-teaching.firebaseapp.com', projectId: 'tester-teaching', storageBucket: 'tester-teaching.firebasestorage.app', messagingSenderId: '566638053186', appId: '1:566638053186:web:90e04b52251c4b859baadb' };
   const $ = id => document.getElementById(id);
   const officeWorkspace = window.PAWS_OFFICE_WORKSPACE?.mount({document,window,page:'assignments'});
-  const displayFaculty = value => window.PAWS_FACULTY_NAME.format(value);
+  const displayFaculty = (value, fallback = '') => window.PAWS_FACULTY_NAME.format(value, fallback);
   const esc = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   const adminRoles = new Set(['developer','owner','administrator','adfa_general','adfa_regular','admin']);
@@ -20,6 +20,23 @@
   let profile = null, packages = [], selectedId = '', selectedPackage = null, capabilities = {}, facultyOptions = [], facultyEvidence = new Map();
   let auth = null, authGeneration = 0, activeView = 'queue', busy = false, focusedAssignmentEditor = null, controlsBound = false;
 
+  let appliedYear = '', viewRequest = null, packageRequest = 0, publication = null;
+
+  function currentView(request) {
+    return request === viewRequest && request?.identity === authGeneration;
+  }
+  function yearReady() {
+    if ($('academic-year').value.trim() === appliedYear) return true;
+    setStatus('Apply the academic year with Refresh or Enter before continuing.', true);
+    return false;
+  }
+  function clearPackage() {
+    packageRequest++;
+    selectedId = '';
+    selectedPackage = null;
+    focusedAssignmentEditor = null;
+    renderDetail();
+  }
   function academicYearNow() {
     const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit'}).formatToParts(new Date()),year=Number(parts.find(row=>row.type==='year').value),month=Number(parts.find(row=>row.type==='month').value);const start=month>=5?year:year-1;
     return `${start}-${String((start + 1) % 100).padStart(2,'0')}`;
@@ -52,8 +69,99 @@
       return { facultyId:facultyId.trim(), teachingRole:roleParts.join('|').trim() };
     });
   }
+  let facultyByChoice = new Map(), facultyDirectoryAvailable = false, searchTimer;
+  const facultySearches = new Map(), truncatedMatches = new Set();
+  function indexFacultyChoices(rows) {
+    const groups = new Map(), choices = new Map();
+    const qualifier = row => [row.rank,row.specialty,row.activationDate].filter(Boolean).join(' · ');
+    for (const row of rows) {
+      const name = displayFaculty(row, row.facultyId);
+      if (!groups.has(name)) groups.set(name, []);
+      groups.get(name).push(row);
+    }
+    for (const [name, people] of groups) {
+      for (const person of people) {
+        let label = name;
+        if (people.length > 1 || truncatedMatches.has(person.facultyId)) {
+          const detail = qualifier(person);
+          if (detail) label += ' · ' + detail;
+          if (!detail || truncatedMatches.has(person.facultyId) || people.filter(row => qualifier(row) === detail).length > 1) {
+            const suffix = person.facultyId.slice(-8);
+            label += ' · ' + (people.filter(row => row.facultyId.endsWith(suffix)).length === 1 ? suffix : person.facultyId);
+          }
+        }
+        choices.set(label, person);
+      }
+    }
+    return choices;
+  }
+  function optionMarkup() {
+    return [...facultyByChoice.keys()].map(label => `<option value="${esc(label)}"></option>`).join('');
+  }
+  const facultySearchLimit = 200;
+  function facultyMatches(search) {
+    const key = search.toLowerCase();
+    if (facultySearches.has(key)) return facultySearches.get(key);
+    const request = Promise.all(['active','pending'].map(status => UCVM_PAWS_DATA.dashboardFaculty({search,status,limit:facultySearchLimit})));
+    facultySearches.set(key,request);
+    request.catch(() => { if (facultySearches.get(key) === request) facultySearches.delete(key); });
+    return request;
+  }
+  async function confirmFacultyChoices(input) {
+    const value = input.value.trim(), seed = facultyByChoice.get(value);
+    const fullName = seed ? displayFaculty(seed) : value.split(' · ')[0];
+    const [last, ...given] = fullName.split(','), first = given.join(',').trim(), search = last.trim() || fullName;
+    if (!search) return null;
+    const generation = authGeneration;
+    const current = () => generation === authGeneration && input.isConnected && input.value.trim() === value;
+    const surnameGroups = await facultyMatches(search);
+    if (!current()) return null;
+    let groups = surnameGroups;
+    if (first && surnameGroups.some(group => group.length === facultySearchLimit)) {
+      const [structured,recorded] = await Promise.all([facultyMatches(first + ' ' + search),facultyMatches(fullName)]);
+      if (!current()) return null;
+      groups = [...surnameGroups,...structured,...recorded];
+    }
+    const records = new Map(facultyOptions.map(row => [row.facultyId,row]));
+    const matches = new Set();
+    for (const group of groups) {
+      for (const row of group) {
+        if (row.administrativeActive === false) continue;
+        if (group.length === facultySearchLimit) truncatedMatches.add(row.facultyId);
+        matches.add(row.facultyId);
+        records.set(row.facultyId,row);
+      }
+    }
+    facultyOptions = [...records.values()];
+    facultyByChoice = indexFacultyChoices(facultyOptions);
+    $('final-faculty-choices').innerHTML = optionMarkup();
+    const chosen = facultyByChoice.get(value);
+    return chosen && matches.has(chosen.facultyId) ? chosen : null;
+  }
+  function searchFaculty(input) {
+    if (searchTimer) window.clearTimeout(searchTimer);
+    const value = input.value.trim(), generation = authGeneration;
+    if (value.length < 2) return;
+    searchTimer = window.setTimeout(async () => {
+      if (generation !== authGeneration || !input.isConnected || input.value.trim() !== value) return;
+      try { await confirmFacultyChoices(input); }
+      catch (_) {
+        if (generation === authGeneration && input.isConnected && input.value.trim() === value)
+          setStatus('Faculty search is unavailable. Retry your search.',true);
+      }
+    }, 250);
+  }
+  function selectedInstructors(rows) {
+    return rows.map(row => {
+      const person = facultyOptions.find(member => member.facultyId === row.facultyId);
+      const name = displayFaculty(person || row.facultyName, 'Unknown faculty');
+      return `<li><span>${esc(name)} · ${esc(row.teachingRole)}</span> <button type="button" class="link-button" data-remove-instructor="${esc(row.facultyId)}" aria-label="${esc('Remove '+name)}">Remove</button></li>`;
+    }).join('');
+  }
   function assignmentTextControl(session, purpose) {
     const contents = assignmentsAsText(session.assignments);
+    const picker = purpose === 'final' && facultyDirectoryAvailable ? `<div class="assignment-picker" data-session-date="${esc(session.sessionDate || '')}"><label>Faculty<input type="text" list="final-faculty-choices" data-pick-name placeholder="Search by name" autocomplete="off"></label><label>Teaching role<input data-pick-role value="Lecturer" maxlength="256"></label><button type="button" class="button" data-add-assignee>Add instructor</button></div>` : '';
+    if (picker) return `${picker}<ul data-selected-instructors>${selectedInstructors(session.assignments || [])}</ul><textarea hidden data-assignment-for="${esc(session.sessionId)}" data-purpose="final">${esc(contents)}</textarea><div class="decision-evidence" data-evidence-for="${esc(session.sessionId)}"></div>`;
     return `<label class="assignment-editor">Canonical Faculty ID | teaching role<textarea data-assignment-for="${esc(session.sessionId)}" data-purpose="${purpose}" rows="2" placeholder="${isAdmin() ? 'Choose a canonical faculty below or enter UUID | Role' : 'Exact Faculty UUID | Role'}">${esc(contents)}</textarea><span>One assignment per line. Suggestions shown below remain suggestions until a final assignment is saved.</span></label>${purpose === 'final' ? `<div class="decision-evidence" data-evidence-for="${esc(session.sessionId)}"><span class="muted">Faculty capacity and DOE evidence loads after you enter a canonical Faculty ID.</span></div>` : ''}`;
   }
   function renderSessionRows(sessions, { editable = false, purpose = 'draft' } = {}) {
@@ -91,42 +199,49 @@
     const finalization = pkg.finalization?.[0];
     const finalRows = (pkg.finalization || []).filter(row => row.sessionId).map(row => ({ sessionId:row.sessionId, courseCode:'Final assignment', topic:'', sessionDate:'', assignments:[{facultyId:row.facultyId,facultyName:row.facultyName,teachingRole:row.teachingRole}] }));
     const sourceSessions = (working.sessions || []).map(session => ({...session}));
-    const finalEditable = sourceSessions.map(session => ({...session, assignments:(finalRows.find(row => row.sessionId === session.sessionId)?.assignments || session.assignments || [])}));
+    const finalEditable = sourceSessions.map(session => {
+      const final = finalRows.filter(row => row.sessionId === session.sessionId);
+      return {...session, assignments:final.length ? final.flatMap(row => row.assignments) : session.assignments || []};
+    });
     $('detail-panel').innerHTML = `<div class="detail-header"><div><p class="eyebrow">${esc(pkg.academicYear)} · ${esc(pkg.groupName || pkg.groupId)}</p><h2>${esc(pkg.hiccLabel || 'HICC package')}</h2><p>${esc(pkg.packageIdentity || pkg.responsibleHiccResponsibilityId || '')}</p></div><span class="status-pill status-${esc(status)}">${esc(statusLabel(status))}</span></div>
       <div class="detail-meta"><div><span>Revision</span><strong>${esc(pkg.workingRevision || 0)}${pkg.approvedRevision ? ` · VISC approved ${esc(pkg.approvedRevision)}` : ''}</strong></div><div><span>Due</span><strong>${dateText(pkg.dueAtUtc)}</strong></div><div><span>Last activity</span><strong>${dateText(pkg.updatedAtUtc)}</strong></div></div>
       ${canEdit ? '<div class="notice">Edit the working proposal below. Changes create a new numbered revision; previous VISC approval never carries forward.</div>' : ''}
       <section class="detail-section"><div class="section-heading"><div><h3>Working proposal</h3><p>Revision ${esc(working.revisionNumber)} · changes here are not published.</p></div></div>${renderSessionRows(working.sessions || [],{editable:canEdit,purpose:'draft'})}${canEdit ? `<label class="note-field">Revision note<input id="revision-note" maxlength="1000" placeholder="What changed in this revision?"></label><div class="action-row">${actionButton('save-draft','Save working revision')}${canSubmit ? actionButton('submit','Submit to VISC') : ''}</div>` : ''}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>VISC review history</h3><p>Decisions stay attached to the revision reviewed.</p></div></div><ul class="history-list">${reviewList}</ul>${canReview ? `<label class="note-field">Review comment<textarea id="review-comment" rows="3" maxlength="2000" placeholder="Required when requesting changes"></textarea></label><div class="action-row">${actionButton('push-back','Request changes')}${actionButton('approve','Approve revision')}</div>` : ''}${canFinalSubmit ? `<div class="notice success">Revision ${esc(pkg.approvedRevision)} is approved. HICC must explicitly final-submit it to ADFAD.</div><div class="action-row">${actionButton('final-submit','Final submit to ADFAD')}</div>` : ''}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>Contribution suggestions</h3><p>Suggestions are informational and never become assignments automatically.</p></div></div><ul class="history-list">${contributionList}</ul>${isHicc && capabilities.taDraft && working.sessions?.length ? `<form class="inline-contribution" data-hicc-contribution="${esc(pkg.packageId)}" data-revision="${esc(pkg.workingRevision)}"><label>Session<select name="sessionId" required>${working.sessions.map(session=>`<option value="${esc(session.sessionId)}">${esc(session.courseCode)} · ${esc(session.topic || session.courseName || 'Session')}</option>`).join('')}</select></label><div class="contribution-form-row"><label>Opaque candidate key<input name="candidateKey" maxlength="128" required></label><label>Suggested display name<input name="suggestedDisplayName" maxlength="260" required></label></div><label>Note<textarea name="note" rows="2" maxlength="1000"></textarea></label><button class="button" type="submit">Add suggestion</button></form>` : ''}</section>
-      <section class="detail-section"><div class="section-heading"><div><h3>ADFAD final assignment</h3><p>Authoritative assignment is separate from the HICC proposal and VISC decision.</p></div></div>${canFinalize ? `<p class="notice">Use exact canonical Faculty IDs. This action creates a new immutable finalization version.</p>${renderSessionRows(finalEditable,{editable:true,purpose:'final'})}<label class="note-field">Final note<textarea id="final-note" rows="3" maxlength="2000" placeholder="Decision context (optional)"></textarea></label><div class="action-row">${actionButton('save-final','Save final assignment')}</div>` : finalization ? `<p class="version-label">Finalization version ${esc(finalization.versionNumber)} · ${esc(displayFaculty(finalization.actorName || ''))}</p>${finalization.finalNote ? `<p class="session-topic"><strong>Final note</strong> · ${esc(finalization.finalNote)}</p>` : ''}${finalRows.length ? renderSessionRows(finalRows,{purpose:'final'}) : '<p class="muted">No instructors were assigned.</p>'}` : '<p class="muted">No ADFAD final assignment has been saved.</p>'}</section>
+      <section class="detail-section"><div class="section-heading"><div><h3>ADFAD final assignment</h3><p>Authoritative assignment is separate from the HICC proposal and VISC decision.</p></div></div>${canFinalize ? `<datalist id="final-faculty-choices">${optionMarkup()}</datalist><p class="notice">${facultyDirectoryAvailable ? 'Choose an instructor and teaching role for each session.' : 'The faculty picker is unavailable. Enter canonical IDs or refresh the page to retry.'} Saving creates a new finalization version.</p>${renderSessionRows(finalEditable,{editable:true,purpose:'final'})}<label class="note-field">Final note<textarea id="final-note" rows="3" maxlength="2000" placeholder="Decision context (optional)"></textarea></label><div class="action-row">${actionButton('save-final','Save final assignment')}</div>` : finalization ? `<p class="version-label">Finalization version ${esc(finalization.versionNumber)} · ${esc(displayFaculty(finalization.actorName || ''))}</p>${finalization.finalNote ? `<p class="session-topic"><strong>Final note</strong> · ${esc(finalization.finalNote)}</p>` : ''}${finalRows.length ? renderSessionRows(finalRows,{purpose:'final'}) : '<p class="muted">No instructors were assigned.</p>'}` : '<p class="muted">No ADFAD final assignment has been saved.</p>'}</section>
       <section class="detail-section"><div class="section-heading"><div><h3>Published state</h3><p>A later working or final change does not alter an existing release.</p></div></div><p class="muted">${status === 'adfad_finalized' ? (capabilities.taPublish ? 'This package is finalized and can be included when the academic year is published.' : 'Finalized; publication is currently disabled.') : 'This package has not reached final assignment.'}</p></section>
       <section class="detail-section"><div class="section-heading"><div><h3>Activity history</h3><p>Server audit events for this package.</p></div></div><div id="package-activity" class="activity-list"><span class="muted">Loading audit history…</span></div></section>
-      ${isAdmin() && facultyOptions.length ? `<details class="faculty-reference"><summary>Canonical Faculty picker reference</summary><p>Use a canonical Faculty ID. Pending-start Faculty may only be assigned to sessions on or after their official start date; the University SQL API enforces this.</p><ul>${facultyOptions.slice(0,200).map(f=>`<li><button type="button" class="link-button" data-copy-faculty="${esc(f.facultyId)}">${esc(displayFaculty(f.displayName || f.name || f.facultyId))} · ${esc(f.facultyId)}</button></li>`).join('')}</ul></details>` : ''}`;
+      ${isAdmin() && !canFinalize && facultyOptions.length ? `<details class="faculty-reference"><summary>Canonical Faculty picker reference</summary><p>Use a canonical Faculty ID. Pending-start Faculty may only be assigned to sessions on or after their official start date; the University SQL API enforces this.</p><ul>${facultyOptions.slice(0,200).map(f=>`<li><button type="button" class="link-button" data-copy-faculty="${esc(f.facultyId)}">${esc(displayFaculty(f, f.facultyId))} · ${esc(f.facultyId)}</button></li>`).join('')}</ul></details>` : ''}`;
     if (canReview) document.querySelectorAll('[data-workflow-action="approve"],[data-workflow-action="push-back"]').forEach(button => { button.dataset.revision = String(pkg.submittedRevision); });
     if (canFinalize) document.querySelectorAll('textarea[data-purpose="final"]').forEach(input => input.dataset.purpose = 'final');
     loadPackageHistory(pkg.packageId);
+    if (canFinalize) loadDecisionEvidence();
   }
   async function loadPackageHistory(packageId) {
-    const g=authGeneration;
+    const request = packageRequest, view = viewRequest, node = $('package-activity');
+    const current = () => currentView(view) && request === packageRequest &&
+      selectedId === packageId && node && node === $('package-activity');
     try {
-      const history = await UCVM_PAWS_DATA.teachingAssignmentHistory(packageId), node = $('package-activity');
-      if (g!==authGeneration || !node) return;
+      const history = await UCVM_PAWS_DATA.teachingAssignmentHistory(packageId);
+      if (!current()) return;
       const activities = Array.isArray(history.activities) ? history.activities : [];
       node.innerHTML = activities.length ? activities.slice(0,40).map(item => `<div class="activity-row"><strong>${esc(item.eventType)}</strong><span>${esc(displayFaculty(item.actorName || 'PAWS user'))} · ${dateText(item.occurredAtUtc)}</span>${item.metadataJson ? `<details><summary>Details</summary><pre>${esc(item.metadataJson)}</pre></details>` : ''}</div>`).join('') : '<span class="muted">No recorded activity.</span>';
-    } catch (error) { if(g!==authGeneration)return; const node = $('package-activity'); if (node) node.textContent = apiError(error); }
+    } catch (error) { if (current()) node.textContent = apiError(error); }
   }
   async function loadQueue() {
-    const g=authGeneration;
+    const request = viewRequest;
     $('queue-list').innerHTML = '<p class="empty">Loading work queue…</p>';
-    const year = $('academic-year').value.trim();
+    const year = request.year;
     try {
       const rows = await UCVM_PAWS_DATA.teachingAssignmentWorkQueue({academicYear:year});
-      if(g!==authGeneration)return;
+      if (!currentView(request)) return;
       packages=rows;
       $('queue-caption').textContent = `${packages.length} package${packages.length === 1 ? '' : 's'} in your server-authorized scope`;
       renderQueue();
-      if (selectedId) await openPackage(selectedId);
-    } catch (error) { if(g!==authGeneration)return; packages = []; $('queue-list').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
+      if (selectedId && packages.some(row => row.packageId === selectedId)) await openPackage(selectedId);
+      else clearPackage();
+    } catch (error) { if (!currentView(request)) return; clearPackage(); packages = []; $('queue-caption').textContent = ''; $('queue-list').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
   }
   function renderQueue() {
     const filter = $('queue-filter').value;
@@ -135,36 +250,65 @@
     $('queue-list').innerHTML = rows.map(row => `<button class="queue-card ${selectedId === row.packageId ? 'selected' : ''}" data-open-package="${esc(row.packageId)}"><span class="queue-card-top"><span class="status-pill status-${esc(row.status)}">${esc(statusLabel(row.status))}</span><span>${esc(row.academicYear)}</span></span><strong>${esc(row.groupName || row.groupId)}</strong><span>${esc(row.hiccLabel || row.responsibleHiccResponsibilityId || 'HICC scope unavailable')}</span><span>Revision ${esc(row.workingRevision || 0)} · Due ${esc(row.dueAtUtc ? new Date(row.dueAtUtc).toLocaleDateString() : 'not set')}</span><span class="next-action">${esc(nextAction(row))}</span><small>Updated ${dateText(row.lastActivityAtUtc)}</small></button>`).join('');
   }
   async function openPackage(packageId) {
-    const g=authGeneration;
+    const view = viewRequest, request = ++packageRequest;
+    const current = () => currentView(view) && request === packageRequest && selectedId === packageId;
+    selectedPackage = null;
+    focusedAssignmentEditor = null;
     selectedId = packageId; $('detail-panel').innerHTML = '<p class="empty">Loading authorized package…</p>'; renderQueue();
-    try { const pkg = await UCVM_PAWS_DATA.teachingAssignmentPackage(packageId); if(g!==authGeneration || selectedId!==packageId)return; selectedPackage=pkg; renderDetail(); }
-    catch (error) { if(g!==authGeneration || selectedId!==packageId)return; selectedPackage = null; $('detail-panel').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
+    try { const pkg = await UCVM_PAWS_DATA.teachingAssignmentPackage(packageId); if (!current()) return; selectedPackage=pkg; renderDetail(); }
+    catch (error) { if (!current()) return; selectedPackage = null; $('detail-panel').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
   }
   async function loadPublished() {
-    const g=authGeneration;
+    const request = viewRequest;
     const node = $('published-content'); node.innerHTML = '<p class="empty">Loading published release…</p>';
     try {
-      const release = await UCVM_PAWS_DATA.teachingAssignmentPublished({academicYear:$('academic-year').value.trim()});
-      if(g!==authGeneration)return;
+      const release = await UCVM_PAWS_DATA.teachingAssignmentPublished({academicYear:request.year});
+      if (!currentView(request)) return;
       if (!release?.releaseId) { node.innerHTML = '<p class="empty">No publication exists for this academic year yet.</p>'; return; }
       node.innerHTML = `<div class="release-summary"><span class="release-mark">v${esc(release.versionNumber)}</span><div><strong>Release ${esc(release.releaseId)}</strong><p>Published ${dateText(release.publishedAtUtc)} by ${esc(release.publishedBy || 'PAWS administrator')}</p>${release.publicationNote ? `<p>${esc(release.publicationNote)}</p>` : ''}</div></div><div class="published-sessions">${renderSessionRows(release.sessions || [],{purpose:'published'})}</div>`;
-    } catch (error) { if(g!==authGeneration)return; node.innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
+    } catch (error) { if (!currentView(request)) return; node.innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
   }
   async function loadReleaseHistory() {
-    const g=authGeneration;
+    const request = viewRequest;
+    $('release-history').textContent = 'Loading release history…';
     try {
-      const releases = await UCVM_PAWS_DATA.teachingAssignmentPublicationHistory({academicYear:$('academic-year').value.trim()});
-      if(g!==authGeneration)return;
+      const releases = await UCVM_PAWS_DATA.teachingAssignmentPublicationHistory({academicYear:request.year});
+      if (!currentView(request)) return;
       $('release-history').innerHTML = releases.length ? `<div class="release-table">${releases.map(item => `<article class="release-row"><strong>Release ${esc(item.versionNumber)} ${item.isCurrent ? '<span class="status-pill status-current">Current</span>' : ''}</strong><span>${dateText(item.publishedAtUtc)} · ${esc(item.publishedBy || 'PAWS administrator')}</span><span>${esc(item.publishedSessionCount)} published sessions</span>${item.publicationNote ? `<p>${esc(item.publicationNote)}</p>` : ''}</article>`).join('')}</div>` : '<p class="empty">No releases have been published for this academic year.</p>';
-    } catch (error) { if(g!==authGeneration)return; $('release-history').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
+    } catch (error) { if (!currentView(request)) return; $('release-history').innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
   }
   function apiError(error) { return error?.message || 'The University API could not complete this request. Refresh and try again.'; }
-  async function selectView(view) {
+  async function selectView(view, applyYear = false) {
+    const year = applyYear || !appliedYear ? $('academic-year').value.trim() : appliedYear;
+    if (!/^\d{4}-\d{2}$/.test(year) || Number(year.slice(-2)) !== (Number(year.slice(0,4)) + 1) % 100) {
+      setStatus('Enter a consecutive academic year such as 2026-27.', true);
+      return;
+    }
+    const changedYear = year !== appliedYear;
+    appliedYear = year;
+    $('applied-year').textContent = 'Showing ' + year;
+    if (changedYear) {
+      packages = [];
+      clearPackage();
+      facultyEvidence.clear();
+      $('publication-note').value = '';
+      $('toast').textContent = '';
+      $('publish-status').textContent = '';
+      for (const id of ['queue-list','queue-caption','release-history','published-content','contribution-targets']) $(id).textContent = '';
+    }
     if (view === 'queue' && !queueAccess()) view = 'published';
     if (isContributionOffice()) view = 'contributions';
     else if (view === 'contributions') view = 'published';
     if (['publish','releases'].includes(view) && !isAdmin()) view = 'published';
+    if (view === 'publish') $('publish-status').textContent = publication?.year === year ? publication.message : '';
+    viewRequest = {identity:authGeneration, year};
     activeView = view;
+    if (view === 'queue' && selectedId) {
+      selectedPackage = null;
+      packageRequest++;
+      focusedAssignmentEditor = null;
+      $('detail-panel').textContent = 'Refreshing package…';
+    }
     document.querySelectorAll('.view-tab').forEach(button => button.classList.toggle('active',button.dataset.view === view));
     $('queue-view').classList.toggle('hidden',view !== 'queue');
     for (const name of ['contributions','published','releases','publish']) $(name+'-view').classList.toggle('hidden',view !== name);
@@ -174,15 +318,17 @@
     if (view === 'releases') await loadReleaseHistory();
   }
   async function loadContributionTargets() {
+    const request = viewRequest;
     const node = $('contribution-targets'); node.innerHTML = '<p class="empty">Loading eligible open packages…</p>';
     try {
-      const targets = await UCVM_PAWS_DATA.teachingAssignmentContributionTargets({academicYear:$('academic-year').value.trim()}), groups = new Map();
+      const targets = await UCVM_PAWS_DATA.teachingAssignmentContributionTargets({academicYear:request.year}), groups = new Map();
+      if (!currentView(request)) return;
       for (const item of targets) { const rows=groups.get(item.packageId)||[]; rows.push(item); groups.set(item.packageId,rows); }
       node.innerHTML = groups.size ? [...groups.values()].map(rows => {
         const first=rows[0];
         return `<article class="contribution-package"><div><p class="eyebrow">${esc(first.academicYear)} · ${esc(first.groupName)}</p><h3>${esc(first.hiccLabel)} <span class="status-pill status-${esc(first.status)}">${esc(statusLabel(first.status))}</span></h3></div><form data-contribution-package="${esc(first.packageId)}" data-revision="${esc(first.revisionNumber)}"><label>Session<select name="sessionId" required>${rows.map(row=>`<option value="${esc(row.sessionId)}">${esc(row.courseCode)} · ${esc(row.topic || row.courseName || 'Session')} · ${esc(row.sessionDate || 'Date not set')}</option>`).join('')}</select></label><div class="contribution-form-row"><label>Opaque candidate key<input name="candidateKey" maxlength="128" required placeholder="Approved internal candidate key"></label><label>Suggested display name<input name="suggestedDisplayName" maxlength="260" required placeholder="Name for HICC review"></label></div><label>Note<textarea name="note" rows="2" maxlength="1000" placeholder="Optional context"></textarea></label><div class="action-row"><button class="button button-primary" type="submit">Save suggestion</button></div></form></article>`;
       }).join('') : '<p class="empty">There are no open draft packages for contribution in this academic year.</p>';
-    } catch (error) { node.innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
+    } catch (error) { if (!currentView(request)) return; node.innerHTML = `<p class="empty error-copy">${esc(apiError(error))}</p>`; }
   }
   async function loadCapabilities() {
     const g=authGeneration;
@@ -195,32 +341,48 @@
   async function loadFacultyReference() {
     if (!isAdmin()) return;
     const g=authGeneration;
-    try { const value = await UCVM_PAWS_DATA.dashboardFaculty({limit:200,status:'all'}); if(g!==authGeneration)return; facultyOptions=(value||[]).filter(f=>f.administrativeActive!==false); }
+    try { const value = await UCVM_PAWS_DATA.dashboardFaculty({limit:200,status:'all'}); if(g!==authGeneration)return; facultyOptions=(value||[]).filter(f=>f.administrativeActive!==false); facultyDirectoryAvailable=true; }
     catch (_) { if(g!==authGeneration)return; facultyOptions = []; }
+    facultyByChoice = indexFacultyChoices(facultyOptions);
   }
   function formatEvidenceValue(value, suffix = '') { return value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? 'Unavailable' : `${Number(value).toFixed(2)}${suffix}`; }
   async function loadDecisionEvidence() {
+    const view = viewRequest, request = packageRequest;
     const editors=[...document.querySelectorAll('textarea[data-purpose="final"]')];
     for(const input of editors){
-      const sessionId=input.dataset.assignmentFor, node=document.querySelector(`[data-evidence-for="${CSS.escape(sessionId)}"]`), ids=[...new Set(parseAssignments(input.value).map(row=>row.facultyId).filter(id=>uuid.test(id)))];
-      if(!node)continue;if(!ids.length){node.innerHTML='<span class="muted">Enter an exact canonical Faculty ID to view available decision evidence.</span>';continue;}
+      const contents = input.value;
+      const current = () => currentView(view) && request === packageRequest && input.isConnected && contents === input.value;
+      if (!current()) continue;
+      const node = input.closest('.session-card')?.querySelector('[data-evidence-for]'), ids=[...new Set(parseAssignments(input.value).map(row=>row.facultyId).filter(id=>uuid.test(id)))];
+      if(!node)continue;if(!ids.length){node.innerHTML='<span class="muted">Choose an instructor to view available decision evidence.</span>';continue;}
       node.innerHTML='<span class="muted">Loading stored Faculty and DOE evidence…</span>';
       try{
-        const records=await Promise.all(ids.map(async id=>{const key=`${$('academic-year').value.trim()}::${id}`;if(!facultyEvidence.has(key))facultyEvidence.set(key,UCVM_PAWS_DATA.dashboardFacultyById(id,{academicYear:$('academic-year').value.trim()}));return [id,await facultyEvidence.get(key)];}));
-        if(!node.isConnected||input.dataset.assignmentFor!==sessionId)continue;
+        const records=await Promise.all(ids.map(async id=>{const key = `${view.year}::${id}`;
+          if (!facultyEvidence.has(key)) {
+            const read = UCVM_PAWS_DATA.dashboardFacultyById(id,{academicYear:view.year});
+            facultyEvidence.set(key,read);
+            read.catch(() => { if (facultyEvidence.get(key) === read) facultyEvidence.delete(key); });
+          }
+          return [id,await facultyEvidence.get(key)];}));
+        if (!current() || !node.isConnected) continue;
         node.innerHTML=records.map(([id,data])=>{
           const faculty=data?.faculty||{}, target=data?.contractDoe?.teachingDoe, assignments=Array.isArray(data?.teachingAssignments)?data.teachingAssignments:[], roles=Array.isArray(data?.roles)?data.roles:[];
           const teaching=assignments.filter(item=>item.doeCredit!==null&&item.doeCredit!==undefined&&Number.isFinite(Number(item.doeCredit))).reduce((sum,item)=>sum+Number(item.doeCredit),0);
           const roleDoe=roles.filter(item=>item.effectiveDoe!==null&&item.effectiveDoe!==undefined&&Number.isFinite(Number(item.effectiveDoe))).reduce((sum,item)=>sum+Number(item.effectiveDoe),0);
           const teachingMissing=assignments.filter(item=>item.doeCredit===null||item.doeCredit===undefined).length,roleMissing=roles.filter(item=>item.effectiveDoe===null||item.effectiveDoe===undefined).length;
           const complete=teachingMissing===0&&roleMissing===0&&assignments.length+roles.length>0;
-          return `<article class="evidence-card"><strong>${esc(displayFaculty(faculty.displayName||id))}</strong><span>${esc(id)} · FTE ${formatEvidenceValue(faculty.fte)}</span><div>Contract teaching target: ${formatEvidenceValue(target)} DOE</div><div>Known assigned teaching DOE: ${teaching.toFixed(2)} · ${teachingMissing} unresolved line(s)</div><div>Known role/service DOE: ${roleDoe.toFixed(2)} · ${roleMissing} unresolved line(s)</div><div>Total known DOE: ${(teaching+roleDoe).toFixed(2)} · ${complete?'Recorded lines complete':'Needs review'}</div><small>Decision support only. No DOE is inferred or written by this workflow.</small></article>`;
+          return `<article class="evidence-card"><strong>${esc(displayFaculty(faculty,id))}</strong><span>${esc(id)} · FTE ${formatEvidenceValue(faculty.fte)}</span><div>Contract teaching target: ${formatEvidenceValue(target)} DOE</div><div>Known assigned teaching DOE: ${teaching.toFixed(2)} · ${teachingMissing} unresolved line(s)</div><div>Known role/service DOE: ${roleDoe.toFixed(2)} · ${roleMissing} unresolved line(s)</div><div>Total known DOE: ${(teaching+roleDoe).toFixed(2)} · ${complete?'Recorded lines complete':'Needs review'}</div><small>Decision support only. No DOE is inferred or written by this workflow.</small></article>`;
         }).join('');
-      }catch(error){node.textContent=`Faculty decision evidence is unavailable: ${apiError(error)}`;}
+      }catch(error){if (current() && node.isConnected) node.textContent=`Faculty decision evidence is unavailable: ${apiError(error)}`;}
     }
   }
   async function performAction(action, button) {
-    if (!selectedPackage || busy) return;
+    if (!selectedPackage || busy || !yearReady()) return;
+    if (action === 'save-final' && [...document.querySelectorAll('[data-pick-name]')].some(input => input.value.trim())) {
+      setStatus('Add or clear the entered instructor before saving the final assignment.',true);
+      return;
+    }
+    const view = viewRequest, request = packageRequest;
     setBusy(true);
     const pkg = selectedPackage, expected = Number(pkg.workingRevision || 0);
     try {
@@ -250,47 +412,123 @@
         const invalid = validateAssignments(parseEditors('final')); if (invalid) throw new Error(invalid);
         await UCVM_PAWS_DATA.saveTeachingAssignmentFinalization(pkg.packageId,{expectedWorkingRevision:expected,assignments,finalNote:$('final-note')?.value || null});
       } else return;
+      if (!currentView(view) || request !== packageRequest) return;
       setStatus('Workflow action recorded. Reloading the server-confirmed state.');
-      await loadCapabilities(); await loadQueue();
-    } catch (error) { setStatus(apiError(error),true); }
-    finally { setBusy(false); }
+      await loadCapabilities();
+      if (currentView(view) && request === packageRequest) await selectView('queue');
+    } catch (error) { if (currentView(view) && request === packageRequest) setStatus(apiError(error),true); }
+    finally { if (view.identity === authGeneration) setBusy(false); }
   }
   async function publish() {
-    if (busy || !isAdmin() || !capabilities.taPublish) return;
-    if (!window.confirm(`Publish the complete finalized release for ${$('academic-year').value}? Faculty will see this new immutable release.`)) return;
-    setBusy(true); $('publish-status').textContent = 'Publishing…';
-    try { await UCVM_PAWS_DATA.publishTeachingAssignmentRelease({academicYear:$('academic-year').value.trim(),publicationNote:$('publication-note').value || null}); $('publish-status').textContent = 'Release published.'; setStatus('Publication complete.'); await loadReleaseHistory(); await loadPublished(); }
-    catch (error) { $('publish-status').textContent = apiError(error); setStatus(apiError(error),true); }
-    finally { setBusy(false); }
+    if (busy || !isAdmin() || !capabilities.taPublish || activeView !== 'publish' || !yearReady()) return;
+    const view = viewRequest, year = view.year;
+    if (!window.confirm(`Publish the complete finalized release for ${year}? Faculty will see this new immutable release.`)) return;
+    const receipt = {year, message:'Publishing…'};
+    publication = receipt;
+    const payload = {academicYear:year, publicationNote:$('publication-note').value || null};
+    setBusy(true);
+    $('publish-status').textContent = receipt.message;
+    let failed = false;
+    try {
+      await UCVM_PAWS_DATA.publishTeachingAssignmentRelease(payload);
+      receipt.message = 'Release published.';
+    } catch (error) {
+      failed = true;
+      receipt.message = apiError(error);
+    }
+    if (publication === receipt && appliedYear === year && activeView === 'publish') {
+      $('publish-status').textContent = receipt.message;
+      setStatus(failed ? receipt.message : 'Publication complete.',failed);
+    }
+    if (view.identity === authGeneration) setBusy(false);
   }
   function bind() {
     if(controlsBound)return;controlsBound=true;
     document.querySelectorAll('.view-tab').forEach(button => button.addEventListener('click',() => selectView(button.dataset.view)));
-    $('reload-button').addEventListener('click',() => selectView(activeView)); $('queue-filter').addEventListener('change',renderQueue); $('publish-button').addEventListener('click',publish);
+    $('reload-button').addEventListener('click',() => selectView(activeView,true)); $('queue-filter').addEventListener('change',renderQueue); $('publish-button').addEventListener('click',publish);
     $('queue-list').addEventListener('click',event => { const button = event.target.closest('[data-open-package]'); if (button) openPackage(button.dataset.openPackage); });
     $('contribution-targets').addEventListener('submit',async event=>{
-      const form=event.target.closest('[data-contribution-package]');if(!form)return;event.preventDefault();if(busy)return;
+      const form=event.target.closest('[data-contribution-package]');if(!form)return;event.preventDefault();if (busy || !yearReady()) return;
+      const view = viewRequest, request = packageRequest;
       const data=new FormData(form),packageId=form.dataset.contributionPackage;
       const payload={revisionNumber:Number(form.dataset.revision),sessionId:String(data.get('sessionId')||''),candidateKey:String(data.get('candidateKey')||'').trim(),suggestedDisplayName:String(data.get('suggestedDisplayName')||'').trim(),note:String(data.get('note')||'').trim()||null};
       if(!uuid.test(payload.sessionId)||!payload.candidateKey||!payload.suggestedDisplayName){setStatus('Choose a session and enter a candidate key and display name.',true);return;}
-      setBusy(true);try{await UCVM_PAWS_DATA.addTeachingAssignmentContribution(packageId,payload);form.reset();setStatus('Suggestion recorded for HICC review.');}catch(error){setStatus(apiError(error),true);}finally{setBusy(false);}
+      setBusy(true);try{await UCVM_PAWS_DATA.addTeachingAssignmentContribution(packageId,payload);if (!currentView(view)) return; form.reset();setStatus('Suggestion recorded for HICC review.');}catch(error){if (currentView(view) && request === packageRequest) setStatus(apiError(error),true);}finally{if (view.identity === authGeneration) setBusy(false);}
     });
-    $('detail-panel').addEventListener('click',event => {
+    $('detail-panel').addEventListener('input',event => {
+      if (event.target.matches('[data-pick-name]')) searchFaculty(event.target);
+    });
+    $('detail-panel').addEventListener('click',async event => {
+      const remove = event.target.closest('[data-remove-instructor]');
+      if (remove) {
+        if (busy) return;
+        const card = remove.closest('.session-card'), editor = card.querySelector('textarea[data-purpose="final"]');
+        editor.value = assignmentsAsText(parseAssignments(editor.value).filter(row => row.facultyId !== remove.dataset.removeInstructor));
+        remove.closest('li').remove();
+        card.querySelector('[data-pick-name]').focus();
+        loadDecisionEvidence();
+        return;
+      }
       const action = event.target.closest('[data-workflow-action]'); if (action) { performAction(action.dataset.workflowAction,action); return; }
+      const add = event.target.closest('[data-add-assignee]');
+      if (add) {
+        const group = add.closest('.assignment-picker'), name = group.querySelector('[data-pick-name]');
+        if (busy || add.disabled) return;
+        const view = viewRequest, request = packageRequest;
+        const requested = name.value.trim();
+        if (!requested) { setStatus('Choose a listed faculty member.',true); return; }
+        let person;
+        add.disabled = true;
+        try { person = await confirmFacultyChoices(name); }
+        catch (_) { if (name.isConnected) setStatus('Faculty search is unavailable. Retry before adding the instructor.',true); return; }
+        finally { add.disabled = false; }
+        if (!currentView(view) || request !== packageRequest || !name.isConnected || name.value.trim() !== requested) return;
+        const teachingRole = group.querySelector('[data-pick-role]').value.trim();
+        const editor = group.closest('.session-card').querySelector('textarea[data-purpose="final"]');
+        if (!person || !teachingRole) { setStatus('Choose a matching name from the list and enter a teaching role. Use the additional details to distinguish instructors.',true); return; }
+        if (person.activationDate && (!group.dataset.sessionDate || group.dataset.sessionDate < person.activationDate)) {
+          setStatus('This session must be dated on or after the faculty start date '+person.activationDate+'.',true); return;
+        }
+        if (parseAssignments(editor.value).some(row => row.facultyId.toLowerCase() === person.facultyId.toLowerCase())) {
+          setStatus('This instructor already has an assignment for this session.',true); return;
+        }
+        editor.value += `${editor.value.trim() ? '\n' : ''}${person.facultyId} | ${teachingRole}`;
+        group.closest('.session-card').querySelector('[data-selected-instructors]').insertAdjacentHTML('beforeend',
+          selectedInstructors([{facultyId:person.facultyId,teachingRole}]));
+        name.value = '';
+        name.focus();
+        setStatus('Instructor added to the final assignment draft.');
+        loadDecisionEvidence();
+        return;
+      }
       const copy = event.target.closest('[data-copy-faculty]'); if (copy) { const target = focusedAssignmentEditor?.isConnected ? focusedAssignmentEditor : null; const id=copy.dataset.copyFaculty; if (target) { target.value += `${target.value.trim() ? '\n' : ''}${id} | Lecturer`; target.focus(); } else setStatus(`Canonical Faculty ID: ${id}`); }
     });
     $('detail-panel').addEventListener('focusin',event=>{if(event.target.matches('textarea[data-assignment-for]'))focusedAssignmentEditor=event.target;});
     $('detail-panel').addEventListener('focusout',event=>{if(event.target.matches('textarea[data-purpose="final"]'))loadDecisionEvidence();});
     $('detail-panel').addEventListener('submit',async event=>{
-      const form=event.target.closest('[data-hicc-contribution]');if(!form)return;event.preventDefault();if(busy)return;
+      const form=event.target.closest('[data-hicc-contribution]');if(!form)return;event.preventDefault();if (busy || !yearReady()) return;
+      const view = viewRequest, request = packageRequest;
       const data=new FormData(form),payload={revisionNumber:Number(form.dataset.revision),sessionId:String(data.get('sessionId')||''),candidateKey:String(data.get('candidateKey')||'').trim(),suggestedDisplayName:String(data.get('suggestedDisplayName')||'').trim(),note:String(data.get('note')||'').trim()||null};
       if(!uuid.test(payload.sessionId)||!payload.candidateKey||!payload.suggestedDisplayName){setStatus('Choose a session and enter a candidate key and display name.',true);return;}
-      setBusy(true);try{await UCVM_PAWS_DATA.addTeachingAssignmentContribution(form.dataset.hiccContribution,payload);setStatus('Suggestion recorded.');await openPackage(form.dataset.hiccContribution);}catch(error){setStatus(apiError(error),true);}finally{setBusy(false);}
+      setBusy(true);try{await UCVM_PAWS_DATA.addTeachingAssignmentContribution(form.dataset.hiccContribution,payload);if (!currentView(view) || request !== packageRequest) return; setStatus('Suggestion recorded.');await openPackage(form.dataset.hiccContribution);}catch(error){if (currentView(view) && request === packageRequest) setStatus(apiError(error),true);}finally{if (view.identity === authGeneration) setBusy(false);}
     });
-    $('academic-year').addEventListener('keydown',event => { if (event.key === 'Enter') selectView(activeView); });
+    $('academic-year').addEventListener('keydown',event => { if (event.key === 'Enter') selectView(activeView,true); });
   }
   async function start(user) {
     const generation=++authGeneration;
+    viewRequest = null;
+    appliedYear = '';
+    publication = null;
+    if (searchTimer) window.clearTimeout(searchTimer);
+    facultyDirectoryAvailable = false;
+    facultySearches.clear();
+    truncatedMatches.clear();
+    facultyByChoice = new Map();
+    setBusy(false);
+    for (const id of ['publication-note','publish-status','applied-year','toast']) {
+      if (id === 'publication-note') $(id).value = '';
+      else $(id).textContent = '';
+    }
     profile=null;ownAccess=null; packages=[]; selectedId=''; selectedPackage=null; capabilities={}; facultyOptions=[]; facultyEvidence.clear();
     focusedAssignmentEditor=null;
     for(const id of ['queue-list','detail-panel','published-content','release-history','contribution-targets'])if($(id))$(id).textContent='';

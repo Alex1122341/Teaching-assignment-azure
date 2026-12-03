@@ -91,7 +91,9 @@ test('rendered source values are escaped, UTC and Calgary time are labelled, and
 });
 test('all three Beta entry points use the shared SQL history and include self-mode Dashboard entry',()=>{
  const index=fs.readFileSync(repositoryPath(process.cwd(), 'index.html'),'utf8'),dashboard=fs.readFileSync(repositoryPath(process.cwd(), 'faculty-admin.html'),'utf8'),panel=fs.readFileSync(repositoryPath(process.cwd(), 'afc-timetable-panel.js'),'utf8');
- for(const html of [index,dashboard]){assert.match(html,/change-history\.js/);assert.match(html,/change-history\.css/);}
+ for(const html of [index,dashboard])assert.match(html,/change-history\.css/);
+ assert.match(dashboard,/src="change-history\.js"/);
+ assert.match(panel,/loadScriptOnce\('change-history\.js','PAWS_CHANGE_HISTORY'\)/);
  assert.match(index,/id="cal-changes-btn"/);assert.match(dashboard,/id="faculty-history-btn"/);
  assert.match(panel,/scope:.*mine/);assert.doesNotMatch(panel,/UCVM\.logs\(/);
  assert.ok(JSON.parse(fs.readFileSync('tools/static-assets.json','utf8')).includes('change-history.js'));

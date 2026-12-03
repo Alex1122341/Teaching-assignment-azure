@@ -15,6 +15,40 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  browser_regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the isolated browser test driver
+        run: npm install --prefix "$RUNNER_TEMP/paws-browser-tools" --no-save --package-lock=false playwright@1.56.1
+      - name: Exercise Calendar, Tasks, assignment scopes and history in Chrome
+        env:
+          PAWS_UI_PLAYWRIGHT_MODULE: ${{ runner.temp }}/paws-browser-tools/node_modules/playwright
+        run: >
+          node --test --test-concurrency=1
+          tests/calendar-activity-type-filter-ui.test.js
+          tests/selected-schedule-export-ui.test.js
+          tests/scheduling-task-ui.test.js
+          tests/teaching-assignment-scope-browser.test.js
+          tests/change-history-browser.test.js
+
+  hosting_preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node tools/build-static.js
+      - run: npx --no-install firebase emulators:exec --only hosting --project demo-paws-audit "node tools/test-hosting-response-headers.cjs"
+
   test_and_build:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -51,10 +85,27 @@ jobs:
       - name: Verify frozen API runtime baseline (built artifact)
         run: node tools/beta-api-freeze.js --artifact .azure-production/api
       - run: node --test tests/beta-baseline.test.js tests/azure-deployment.test.js
-      - uses: actions/upload-artifact@v7
+      - id: beta_bundle
+        uses: actions/upload-artifact@v7
         with:
           name: azure-beta-${{ github.sha }}
           path: .azure-production
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: true
+      - name: Retain the verified bundle inventory
+        env:
+          BUNDLE_ID: ${{ steps.beta_bundle.outputs.artifact-id }}
+          BUNDLE_DIGEST: ${{ steps.beta_bundle.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/beta-receipt"
+          (cd .azure-production && find app api -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/beta-receipt/files.sha256"
+          jq -n --arg sha "$GITHUB_SHA" --arg run "$GITHUB_RUN_ID" --arg artifact "$BUNDLE_ID" --arg digest "$BUNDLE_DIGEST" \
+            '{commit:$sha,runId:$run,artifactId:$artifact,artifactSha256:$digest}' > "$RUNNER_TEMP/beta-receipt/build.json"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: beta-build-receipt-${{ github.sha }}
+          path: ${{ runner.temp }}/beta-receipt
+          if-no-files-found: error
+          retention-days: 90

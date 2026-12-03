@@ -160,26 +160,13 @@ jobs:
 
           runtime_status="$(curl --silent --show-error --max-time 15 -o predeploy-runtime.json -w '%{http_code}' "$API_ORIGIN/api/health/runtime" || true)"
           test "$runtime_status" = "200"
-          jq -e '
-            .status == "ok" and
-            .service == "paws-university-api" and
-            .authority == "vetmed-ops-sql" and
-            (.writeGates | type == "object")
-          ' predeploy-runtime.json > /dev/null
-          if [ "$STATIC_ONLY" = "true" ]; then
-            jq -e --arg expected "$EXPECTED_LIVE_API_SHA" '.releaseSha == $expected' predeploy-runtime.json > /dev/null
-          else
-            # A full release requires the exact matching API. Live DOE gates
-            # are independently authorized and must never be switched off by
-            # the Firebase static publisher. Validate all booleans and attest
-            # the complete pre/post gate fingerprint below.
-            jq -e --arg commit "$COMMIT_SHA" '
-              .releaseSha == $commit and
-              (.writeGates | type == "object" and length > 0 and all(.[]; type == "boolean"))
-            ' predeploy-runtime.json > /dev/null
-          fi
-          echo "apiReleaseSha=$(jq -r '.releaseSha' predeploy-runtime.json)" >> "$GITHUB_OUTPUT"
-          echo "gateHash=$(jq -cS '.writeGates' predeploy-runtime.json | sha256sum | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          expected="$COMMIT_SHA"
+          if [ "$STATIC_ONLY" = "true" ]; then expected="$EXPECTED_LIVE_API_SHA"; fi
+          expected_anchor="$(node tools/recovery/verify-hosting-health.js --anchor "$expected")"
+          gate_hash="$(node tools/recovery/verify-hosting-health.js predeploy-runtime.json "$expected" "$expected_anchor")"
+          echo "apiTrustAnchor=$expected_anchor" >> "$GITHUB_OUTPUT"
+          echo "apiReleaseSha=$expected" >> "$GITHUB_OUTPUT"
+          echo "gateHash=$gate_hash" >> "$GITHUB_OUTPUT"
 
           auth_status="$(curl --silent --show-error --max-time 15 -o /dev/null -w '%{http_code}' "$API_ORIGIN/api/v1/me" || true)"
           test "$auth_status" = "401"
@@ -278,6 +265,7 @@ jobs:
           API_ORIGIN: ${{ steps.source_identity.outputs.apiOrigin }}
           COMMIT_SHA: ${{ inputs.commit_sha }}
           STATIC_ONLY: ${{ inputs.static_only }}
+          PREFLIGHT_TRUST_ANCHOR: ${{ steps.predeploy_api.outputs.apiTrustAnchor }}
           PREFLIGHT_GATE_HASH: ${{ steps.predeploy_api.outputs.gateHash }}
           PREFLIGHT_RELEASE_SHA: ${{ steps.predeploy_api.outputs.apiReleaseSha }}
         run: |
@@ -289,20 +277,8 @@ jobs:
 
           runtime_status="$(curl --silent --show-error --max-time 15 -o postdeploy-runtime.json -w '%{http_code}' "$API_ORIGIN/api/health/runtime" || true)"
           test "$runtime_status" = "200"
-          jq -e --arg expected "$PREFLIGHT_RELEASE_SHA" '
-            .status == "ok" and
-            .service == "paws-university-api" and
-            .authority == "vetmed-ops-sql" and
-            .releaseSha == $expected and
-            (.writeGates | type == "object")
-          ' postdeploy-runtime.json > /dev/null
-          if [ "$STATIC_ONLY" != "true" ]; then
-            jq -e --arg commit "$COMMIT_SHA" '
-              .releaseSha == $commit and
-              (.writeGates | type == "object" and length > 0 and all(.[]; type == "boolean"))
-            ' postdeploy-runtime.json > /dev/null
-          fi
-          test "$(jq -cS '.writeGates' postdeploy-runtime.json | sha256sum | cut -d ' ' -f 1)" = "$PREFLIGHT_GATE_HASH"
+          gate_hash="$(node tools/recovery/verify-hosting-health.js postdeploy-runtime.json "$PREFLIGHT_RELEASE_SHA" "$PREFLIGHT_TRUST_ANCHOR")"
+          test "$gate_hash" = "$PREFLIGHT_GATE_HASH"
 
           echo 'apiPassed=true' >> "$GITHUB_OUTPUT"
 
@@ -320,6 +296,7 @@ jobs:
           STATIC_ONLY: ${{ inputs.static_only }}
           EXPECTED_LIVE_API_SHA: ${{ inputs.expected_live_api_sha }}
           PREFLIGHT_API_SHA: ${{ steps.predeploy_api.outputs.apiReleaseSha }}
+          PREFLIGHT_TRUST_ANCHOR: ${{ steps.predeploy_api.outputs.apiTrustAnchor }}
           PREFLIGHT_GATE_HASH: ${{ steps.predeploy_api.outputs.gateHash }}
         run: |
           set -euo pipefail
@@ -334,13 +311,14 @@ jobs:
             --arg staticOnly "$STATIC_ONLY" \
             --arg expectedLiveApiSha "$EXPECTED_LIVE_API_SHA" \
             --arg preflightApiSha "$PREFLIGHT_API_SHA" \
+            --arg preflightTrustAnchor "$PREFLIGHT_TRUST_ANCHOR" \
             --arg preflightGateHash "$PREFLIGHT_GATE_HASH" \
             --arg deployedAtUtc "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
             --argjson apiPre "$PRE_API" \
             --argjson corsPre "$PRE_CORS" \
             --argjson staticHashesPassed "$STATIC_HASHES" \
             --argjson apiPost "$POST_API" \
-            '{repository:$repository,commitSha:$commitSha,sourceRunId:$sourceRunId,deployRunId:$deployRunId,deployRunNumber:$deployRunNumber,siteUrl:$siteUrl,apiOrigin:$apiOrigin,staticOnly:($staticOnly=="true"),expectedLiveApiSha:$expectedLiveApiSha,preflightApiSha:$preflightApiSha,preflightGateHash:$preflightGateHash,apiPre:$apiPre,corsPre:$corsPre,staticHashesPassed:$staticHashesPassed,apiPost:$apiPost,deployedAtUtc:$deployedAtUtc}' \
+            '{repository:$repository,commitSha:$commitSha,sourceRunId:$sourceRunId,deployRunId:$deployRunId,deployRunNumber:$deployRunNumber,siteUrl:$siteUrl,apiOrigin:$apiOrigin,staticOnly:($staticOnly=="true"),expectedLiveApiSha:$expectedLiveApiSha,preflightApiSha:$preflightApiSha,preflightTrustAnchor:$preflightTrustAnchor,preflightGateHash:$preflightGateHash,apiPre:$apiPre,corsPre:$corsPre,staticHashesPassed:$staticHashesPassed,apiPost:$apiPost,deployedAtUtc:$deployedAtUtc}' \
             > firebase-deploy-evidence.json
 
       - name: Upload Firebase deploy evidence

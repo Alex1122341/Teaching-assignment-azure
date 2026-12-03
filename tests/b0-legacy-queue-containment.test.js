@@ -237,7 +237,7 @@ function azureAfcPanelHarness() {
     window: null
   };
   context.window = context;
-  context.window.UCVM_PAGE_DATA = { profile: () => ({ uid: 'faculty-1', role: 'faculty' }) };
+  context.window.UCVM_PAGE_DATA = { profile: () => ({ uid: 'faculty-1', role: 'faculty', facultyId:'synthetic-linked-faculty' }) };
   context.window.firebase = new Proxy({}, { get() { throw new Error('Firestore must not be touched'); } });
   vm.runInNewContext(read('afc-workflow.js'), context);
   vm.runInNewContext(read('afc-timetable-panel.js'), context);
@@ -276,4 +276,16 @@ test('Azure SQL data client remains read-only and exposes the existing read surf
   assert.match(source, /sessionBackend:\(\)=> 'vetmed-ops'/);
   assert.match(source, /sessionWritesEnabled:\(\)=> false/);
   for (const route of ['/api/v1/sessions', '/api/v1/dashboard\/summary', '/api/v1/dashboard\/faculty']) assert.match(source, new RegExp(route));
+});
+
+test('unlinked Developer can close personal history and reopen the AFC panel',async()=>{
+  const h=azureAfcPanelHarness();
+  h.context.window.UCVM_PAGE_DATA.profile=()=>({uid:'staff-1',role:'developer'});
+  await h.history.onclick();
+  assert.match(h.elements.get('afc-panel-content').textContent,/linked faculty profile/);
+  assert.equal(h.context.historyOptions,undefined);
+  h.context.window.UCVM_AFC_TIMETABLE_PANEL.close();
+  assert.equal(h.panel.hidden,true);
+  h.request.onclick();
+  assert.equal(h.panel.hidden,false);
 });

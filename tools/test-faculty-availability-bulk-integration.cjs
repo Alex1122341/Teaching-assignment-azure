@@ -14,6 +14,75 @@ const inactiveId = '22222222-2222-4222-8222-222222222222';
 const active = { baseRole: 'faculty', facultyId, active: true };
 const range = { startDate: '2027-01-01', endDate: '2027-01-31', mode: 'range' };
 
+async function assertSessionalCoverage(repository, api) {
+  const actor = 'availability-admin';
+  const [clear, busy, away] = ['1', '2', '3'].map(suffix => '44444444-4444-4444-8444-44444444444' + suffix);
+  const facultyIds = [clear, busy, away];
+  const april5 = '2027-04-05', april6 = '2027-04-06';
+  const aprRange = { mode: 'range', startDate: april5, endDate: '2027-04-08', selection: 'selected', facultyIds };
+  const input = { actorFirebaseUid: actor, action: 'query', ...aprRange };
+  const coverage = await repository.bulk(input);
+  assert.deepEqual(coverage.unlinkedTeaching, [
+    { date: april6, startTime: '09:00:00', endTime: '10:00:00' },
+    { date: '2027-04-07', startTime: '10:00:00', endTime: '11:00:00' }
+  ], 'A confirmed Sessional covers only its linked assignment. Same-session unresolved and unbound ambiguous assignments remain gaps.');
+  const self = await repository.bulk({ ...input, actorFirebaseUid: 'availability-self', facultyIds: [facultyId] });
+  assert.deepEqual(self.unlinkedTeaching, ['2027-04-06', '2027-04-07'].map(date => ({
+    date, startTime: null, endTime: null
+  })), 'Self-service retains date-only coverage for the remaining gaps');
+
+  const hours = { startTime: '10:00', endTime: '11:00' };
+  const oneDay = await api.query(actor, { ...aprRange, ...hours, endDate: april5 });
+  assert.equal(oneDay.status, 200);
+  const { body } = oneDay;
+  assert.equal(body.complete, true);
+  assert.deepEqual(Object.fromEntries(body.summaries.map(row => [row.facultyId, row.status])),
+    { [clear]: 'clear', [busy]: 'busy', [away]: 'unavailable' });
+  assert.deepEqual(body.summaries.find(row => row.facultyId === clear).days, ['clear']);
+  assert.deepEqual(body.unresolvedTeaching, { undated: false, days: [] });
+  assert.deepEqual(body.items.map(row => row.kind).sort(), ['afc', 'teaching']);
+  assert.ok(body.items.some(row => row.courseCode === 'AVBUSY' && row.facultyId === busy));
+  assert.doesNotMatch(JSON.stringify(body), /Synthetic External|Synthetic Guest Pool|PRIVATE SYNTHETIC APRIL LEAVE/);
+
+  const common = await api.common(actor, { snapshot: body.snapshot, duration: 60, step: 30, minCount: 1, requiredIds: [clear] });
+  assert.equal(common.status, 200);
+  assert.deepEqual(common.body.matches.map(({ date, count }) => ({ date, count })), [{ date: april5, count: 1 }]);
+  const exported = await api.export(actor, { snapshot: body.snapshot, format: 'csv', filter: 'clear', sort: 'name' });
+  assert.equal(exported.status, 200);
+  assert.equal(exported.body.rowCount, 1);
+  assert.match(Buffer.from(exported.body.fileBase64, 'base64').toString('utf8'), /No PAWS Conflict Found/);
+
+  const mixedDay = { ...aprRange, startDate: april6, endDate: april6, startTime: '09:00', endTime: '11:00' };
+  const mixed = await api.query(actor, mixedDay);
+  assert.equal(mixed.status, 200);
+  assert.equal(mixed.body.summaries.find(row => row.facultyId === clear).status, 'unknown');
+  const mixedCommon = await api.common(actor, {
+    snapshot: mixed.body.snapshot, duration: 60, step: 30, minCount: 1, requiredIds: [clear]
+  });
+  assert.equal(mixedCommon.status, 200);
+  assert.deepEqual(mixedCommon.body.matches.map(({ date, start, end }) => ({ date, start, end })), [
+    { date: april6, start: 36000, end: 39600 }
+  ], 'The 09:00–10:00 mixed-assignment gap blocks overlapping common time and leaves 10:00–11:00 clear');
+
+  const scoped = await api.query('availability-self', { ...mixedDay, facultyIds: [facultyId] });
+  assert.equal(scoped.status, 200);
+  assert.deepEqual(scoped.body.unresolvedTeaching, {
+    undated: false, days: [{ date: april6, intervals: [{ start: 32400, end: 39600 }] }]
+  }, 'Self-service marks the entire requested window unknown on the affected date');
+  assert.doesNotMatch(JSON.stringify(scoped.body), /AVMIXED|Synthetic Mixed|Synthetic Unresolved/);
+
+  const multipleDays = await api.query(actor, { ...aprRange, ...hours });
+  assert.equal(multipleDays.status, 200);
+  assert.deepEqual(multipleDays.body.summaries.find(row => row.facultyId === clear).days,
+    ['clear', 'clear', 'unknown', 'unknown'], 'Adjacent time stays clear and unbound and missing-clock scenarios retain Unknown');
+  const restrictedCommon = await api.common(actor, {
+    snapshot: multipleDays.body.snapshot, duration: 60, step: 30, minCount: 1, requiredIds: [clear]
+  });
+  assert.equal(restrictedCommon.status, 200);
+  assert.deepEqual(restrictedCommon.body.matches.map(row => row.date).sort(), [april5, april6]);
+  console.log('AVAILABILITY_SESSIONAL_COVERAGE_SQL_OK');
+}
+
 async function run() {
   const pool = await new sql.ConnectionPool({
     server: '127.0.0.1', port: 14331, database: 'VetMed-Ops', user: 'sa',
@@ -29,6 +98,20 @@ async function run() {
       'EXECUTE AS USER=N\'paws-calendar-test-runtime\';BEGIN TRY ' + statement +
         ';REVERT;END TRY BEGIN CATCH REVERT;THROW;END CATCH', args);
     const repository = createSqlFacultyAvailabilityRepository({ query: runtime });
+    await assertSessionalCoverage(repository, createFacultyAvailabilityApi({
+      verifyToken: async uid => ({ uid }),
+      findUser: async uid => uid === 'availability-admin' ? { ...active, baseRole: 'owner' } : active,
+      repository
+    }));
+    const [installed] = await query(`
+      DECLARE @Definition nvarchar(max)=REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'paws_api.ListFacultyAvailabilityBulk',N'P')),NCHAR(13),N'');
+      DECLARE @Start int=CHARINDEX(N'@ActorFirebaseUid',@Definition COLLATE Latin1_General_100_BIN2);
+      SELECT CONVERT(varchar(64),HASHBYTES('SHA2_256',TRIM(NCHAR(9)+NCHAR(10)+N' ' FROM
+        SUBSTRING(@Definition,NULLIF(@Start,0),LEN(@Definition)))),2) AS DefinitionHash;
+    `);
+    assert.equal(installed.DefinitionHash, '1BE62D7F5D6A6A1B2F2ED7FB1A256493FA9B40338E4E3765CE781FE1027B2D57',
+      'The disposable database must have the reviewed 077 Bulk Availability definition');
+    console.log('AVAILABILITY_077_CANDIDATE_DEFINITION_SQL_OK');
     const request = { actorFirebaseUid: 'availability-admin', action: 'query', selection: 'allActive', ...range };
     const rosterInput = { actorFirebaseUid: request.actorFirebaseUid, action: 'roster', includeInactive: true };
     const firstPage = await repository.bulk(rosterInput);

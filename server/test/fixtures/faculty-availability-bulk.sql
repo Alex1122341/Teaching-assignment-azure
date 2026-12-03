@@ -66,3 +66,38 @@ EXEC paws_api.CreateAfcRecord @AfcRecordId=@Unavailable,@FacultyId=@Subject,@Sta
  @ReasonCode=N'special',@Notes=N'PRIVATE UNAVAILABLE NOTE',@ActorFirebaseUid=N'availability-admin',@ActorName=N'Example Admin',@RequestId=@Request;
 COMMIT TRANSACTION;
 PRINT 'FACULTY_AVAILABILITY_BULK_SEEDED_150_X_31';
+
+-- Independent April coverage cases with fictional people and source records.
+DECLARE @Clear uniqueidentifier='44444444-4444-4444-8444-444444444441',
+        @Busy uniqueidentifier='44444444-4444-4444-8444-444444444442',
+        @Away uniqueidentifier='44444444-4444-4444-8444-444444444443';
+INSERT paws.Faculty(FacultyId,RecordType,DisplayName,PreferredFirstName,PreferredLastName,Active,SourceImportBatchId)
+ VALUES(@Clear,N'faculty',N'Synthetic Clear',N'Synthetic',N'Clear',1,@Batch),
+       (@Busy,N'faculty',N'Synthetic Busy',N'Synthetic',N'Busy',1,@Batch),
+       (@Away,N'faculty',N'Synthetic Away',N'Synthetic',N'Away',1,@Batch);
+DECLARE @GuestOnly uniqueidentifier=NEWID(),@Mixed uniqueidentifier=NEWID(),@SessionOnly uniqueidentifier=NEWID(),
+        @Teaching uniqueidentifier=NEWID(),@MissingClock uniqueidentifier=NEWID(),
+        @ConfirmedGuest uniqueidentifier=NEWID(),@ConfirmedMixedGuest uniqueidentifier=NEWID();
+INSERT paws.Session(SessionId,AcademicYear,CourseCode,SessionType,SessionDate,StartTime,EndTime,Topic,SourceImportBatchId)
+ VALUES(@GuestOnly,N'2026-27',N'AVGUEST',N'LEC','2027-04-05','10:00','11:00',N'Synthetic guest only',@Batch),
+       (@Mixed,N'2026-27',N'AVMIXED',N'LEC','2027-04-06','09:00','10:00',N'Synthetic mixed assignments',@Batch),
+       (@SessionOnly,N'2026-27',N'AVUNBOUND',N'LEC','2027-04-07','10:00','11:00',N'Synthetic unbound guest',@Batch),
+       (@Teaching,N'2026-27',N'AVBUSY',N'LEC','2027-04-05','10:00','11:00',N'Synthetic assigned teaching',@Batch),
+       (@MissingClock,N'2026-27',N'AVNOCLOCK',N'LEC','2027-04-08',NULL,NULL,N'Synthetic missing clocks',@Batch);
+INSERT paws.SessionAssignment(SessionAssignmentId,SessionId,FacultyId,SourceFacultyName,FacultyResolutionStatus,SourceImportBatchId,SourceRow)
+ VALUES(@ConfirmedGuest,@GuestOnly,NULL,N'Synthetic Guest Pool',N'unresolved',@Batch,10001),
+       (@ConfirmedMixedGuest,@Mixed,NULL,N'Synthetic Mixed Guest',N'ambiguous',@Batch,10002),
+       (NEWID(),@Mixed,NULL,N'Synthetic Unresolved',N'unresolved',@Batch,10003),
+       (NEWID(),@SessionOnly,NULL,N'Synthetic Unbound Guest',N'ambiguous',@Batch,10004),
+       (NEWID(),@Teaching,@Busy,N'Synthetic Busy',N'resolved',@Batch,10005),
+       (NEWID(),@MissingClock,@Clear,N'Synthetic Clear',N'resolved',@Batch,10006);
+INSERT paws.SessionalAssignment(SessionId,SessionAssignmentId,ContributorName,ContributorLabel,SourceSha256,SourceSheet,SourceRow)
+ VALUES(@GuestOnly,@ConfirmedGuest,N'Synthetic External One',N'Sessional',REPLICATE('C',64),N'SyntheticBulk',10001),
+       (@GuestOnly,@ConfirmedGuest,N'Synthetic External Two',N'Librarian',REPLICATE('C',64),N'SyntheticBulk',10002),
+       (@Mixed,@ConfirmedMixedGuest,N'Synthetic Mixed Guest',N'Sessional',REPLICATE('C',64),N'SyntheticBulk',10003),
+       (@SessionOnly,NULL,N'Synthetic Unbound Guest',N'Sessional',REPLICATE('C',64),N'SyntheticBulk',10004);
+SET @Request=NEWID();
+SET @Unavailable=NEWID();
+EXEC paws_api.CreateAfcRecord @AfcRecordId=@Unavailable,@FacultyId=@Away,@StartDate='2027-04-05',@EndDate='2027-04-05',
+ @ReasonCode=N'special',@Notes=N'PRIVATE SYNTHETIC APRIL LEAVE',@ActorFirebaseUid=N'availability-admin',
+ @ActorName=N'Example Admin',@RequestId=@Request;

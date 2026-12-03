@@ -1,5 +1,9 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-03 Restricted Developer Support sessions
+
+The API delegates support-session creation and operation auditing to migration 076. The University deployment order and service-role verification are in the [runtime runbook](../docs/operations/PAWSApi-university-runtime-runbook.md#restricted-support-sessions). The SQL acceptance fixture exercises a granted Owner, a Faculty target, denied actors, a rolled-back audit failure and Undo under a restricted runtime user.
+
 ## 2026-12-02 Beta audit remediation under review
 
 [Draft PR #177](https://github.com/Alex1122341/Teaching-assignment-azure/pull/177) is based on the #176 merge. See the [remediation handoff](updates/2026-12-02-beta-audit-remediation.md) for the SQL reader prerequisite, coordinated runtime verifier change and outstanding University acceptance.

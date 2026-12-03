@@ -89,3 +89,25 @@ test('the named Developer still has Support access without an Owner grant', asyn
   assert.equal(reply.status, 200);
   assert.equal(reply.jsonBody.actor.role, 'developer');
 });
+
+test('support sessions use the verified actor and a bounded SQL command', async () => {
+  const statements = [];
+  const service = createSupportService({
+    verifyToken: async () => ({ uid: entitledOwner.firebaseUid }),
+    findUser: async uid => uid === entitledOwner.firebaseUid ? entitledOwner : {
+      firebaseUid: faculty.uid, baseRole: faculty.role, active: true, mustChangePassword: false
+    },
+    db: { async query(sql, params) { statements.push({ sql, params }); return []; } }
+  });
+  const response = await service.handle(new Request('https://paws.example/api/v1/support/start', {
+    method: 'POST',
+    headers: { authorization: 'Bearer fixture' },
+    body: JSON.stringify({ targetUid: faculty.uid, actor: 'ignored', reason: ' Support fixture ' })
+  }));
+  assert.equal(response.status, 201);
+  assert.equal(statements.length, 1);
+  assert.match(statements[0].sql, /^EXEC paws_api\.StartDeveloperSupportContext\b/);
+  assert.deepEqual(statements[0].params, {
+    id: response.jsonBody.contextId, actor: entitledOwner.firebaseUid, target: faculty.uid, reason: 'Support fixture'
+  });
+});

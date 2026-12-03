@@ -60,6 +60,7 @@ jobs:
           GO
           ALTER TABLE paws.Faculty ADD ActivationDate date NULL;
           CREATE TABLE paws.Fixture076Note (Id int PRIMARY KEY, Note nvarchar(32) NOT NULL);
+          CREATE TABLE paws.Fixture076Drift (Id int PRIMARY KEY, ExistingValue int);
           GO
           :r 033_developer_support.sql
           GO
@@ -68,6 +69,9 @@ jobs:
           :r 060_account_access.sql
           GO
           :r 074_owner_developer_support.sql
+          GO
+          CREATE TABLE paws.Fixture076Late (Id int PRIMARY KEY, Value int);
+          ALTER TABLE paws.Fixture076Drift ADD LaterValue int;
           GO
           :r 076_developer_support_session.sql
           GO

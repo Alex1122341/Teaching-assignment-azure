@@ -20,9 +20,27 @@ ALTER ROLE paws_runtime_read ADD MEMBER Support076Runtime;
 GRANT SELECT ON OBJECT::paws.Fixture076Note TO Support076Runtime;
 GRANT UPDATE ON OBJECT::paws.Fixture076Note (Note) TO Support076Runtime;
 INSERT paws.Fixture076Note(Id,Note) VALUES(1,N'original');
+-- An old API can still insert and audit operations during SQL-first deployment.
+INSERT paws.SupportContext(ContextId,ActorUid,TargetUid,Reason,ExpiresAtUtc)
+VALUES('aeb50e15-cd52-4773-90ba-a56f54fd3000',N'Owner076',N'Faculty076',N'Legacy fixture',DATEADD(minute,30,SYSUTCDATETIME()));
+INSERT paws.SupportOperation(OperationId,ContextId,ActorUid,TargetUid,Route)
+VALUES('aeb50e15-cd52-4773-90ba-a56f54fd3001','aeb50e15-cd52-4773-90ba-a56f54fd3000',N'Owner076',N'Faculty076',N'PATCH /fixture');
+INSERT paws.AuditEvent(AuditEventId,EventType,EntityType,EntityId,ActorFirebaseUid,OccurredAtUtc)
+VALUES(NEWID(),N'developer_support_operation',N'support_operation',N'aeb50e15-cd52-4773-90ba-a56f54fd3001',N'Owner076',SYSUTCDATETIME());
 GO
 DECLARE @id uniqueidentifier=NEWID(),@op uniqueidentifier=NEWID(),@deniedId uniqueidentifier=NEWID();
 EXECUTE AS USER=N'Support076Runtime';
+DECLARE @legacy uniqueidentifier=N'aeb50e15-cd52-4773-90ba-a56f54fd3001';
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=@legacy;
+    EXEC paws_api.CompleteDeveloperSupportOperation @legacy,N'Owner076';
+    THROW 53361,'A legacy audit could be recorded again.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>53303 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
 IF HAS_PERMS_BY_NAME(N'paws.AuditEvent',N'OBJECT',N'INSERT')<>0
  OR HAS_PERMS_BY_NAME(N'paws.SupportContext',N'OBJECT',N'INSERT')<>0
  OR HAS_PERMS_BY_NAME(N'paws.SupportContext',N'OBJECT',N'UPDATE',N'EndedAtUtc',N'COLUMN')<>0
@@ -140,4 +158,47 @@ IF EXISTS(SELECT 1 FROM paws.SupportOperation WHERE OperationId=@op)
  OR EXISTS(SELECT 1 FROM paws.AuditEvent WHERE EntityId=CONVERT(nvarchar(36),@op))
  OR NOT EXISTS(SELECT 1 FROM paws.Fixture076Note WHERE Id=1 AND Note=N'original')
     THROW 53364,'The unsupported delegated write left data or audit records.',1;
+GO
+CREATE PROCEDURE paws_api.Fixture076MixedWrite
+AS
+BEGIN
+    UPDATE paws.Fixture076Note SET Note=N'mixed write' WHERE Id=1;
+    INSERT paws.Fixture076Late(Id,Value) VALUES(2,2);
+END;
+GO
+GRANT EXECUTE ON OBJECT::paws_api.Fixture076MixedWrite TO Support076Runtime;
+INSERT paws.Fixture076Late(Id,Value) VALUES(1,1);
+INSERT paws.Fixture076Drift(Id,ExistingValue,LaterValue) VALUES(1,1,1);
+GRANT UPDATE ON OBJECT::paws.Fixture076Drift (LaterValue) TO Support076Runtime;
+GRANT SELECT ON OBJECT::paws.Fixture076Drift (Id) TO Support076Runtime;
+DECLARE @id uniqueidentifier=NEWID(),@op uniqueidentifier=NEWID();
+EXECUTE AS USER=N'Support076Runtime';
+EXEC paws_api.StartDeveloperSupportContext @id,N'Owner076',N'Faculty076',N'Mixed footprint';
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC paws_api.BeginDeveloperSupportOperation @op,@id,N'Owner076',N'PATCH /fixture';
+    EXEC paws_api.Fixture076MixedWrite;
+    THROW 53366,'Mixed changes touched a table outside the journal.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>53302 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    EXEC paws_api.BeginDeveloperSupportOperation @op,@id,N'Owner076',N'PATCH /fixture';
+    UPDATE paws.Fixture076Drift SET LaterValue=2 WHERE Id=1;
+    THROW 53366,'A later-added column escaped the journal.',1;
+END TRY BEGIN CATCH
+    IF XACT_STATE()<>0 ROLLBACK;
+    IF ERROR_NUMBER()<>53302 THROW;
+END CATCH;
+EXEC sys.sp_set_session_context @key=N'paws_support_operation',@value=NULL;
+REVERT;
+IF (SELECT COUNT(*) FROM paws.Fixture076Late)<>1
+ OR NOT EXISTS(SELECT 1 FROM paws.Fixture076Note WHERE Id=1 AND Note=N'original')
+ OR NOT EXISTS(SELECT 1 FROM paws.Fixture076Drift WHERE Id=1 AND LaterValue=1)
+ OR EXISTS(SELECT 1 FROM paws.SupportOperation WHERE OperationId=@op)
+ OR EXISTS(SELECT 1 FROM paws.SupportChange WHERE OperationId=@op)
+    THROW 53366,'A partial mixed operation persisted.',1;
 PRINT 'DEVELOPER_SUPPORT_076_OK';

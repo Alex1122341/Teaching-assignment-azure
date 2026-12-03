@@ -35,6 +35,8 @@ Revoke the grant through the same procedure with `@Enabled=0` and a reason. A ch
 
 Apply `076_developer_support_session.sql` after 074 and before installing an API that calls `StartDeveloperSupportContext`. The DBA can add the approved service database user to `paws_runtime_developer_support`. Its named procedures create the 30-minute session and append the two fixed support events. The role includes access to the session and operation fields used by the API. Preserve the existing denial of direct audit inserts, context inserts and access to raw change snapshots.
 
+Migration 076 installs support-only guards on business tables with a missing or outdated capture projection. Normal writes continue without a support operation marker. A delegated write touching an untracked table or column rolls back together with its other changes. Reconcile 076 after later changes to the `paws` schema if the support preflight reports stale coverage. DBAs can inspect `paws_api.DeveloperSupportCaptureCoverage()` for affected tables.
+
 Verify session start, end, audit atomicity and Undo in disposable SQL with a restricted user. Undo 074 performs guarded restoration under that user's existing business permissions. If an ordinary business procedure can write but its recorded change cannot be restored, the API rolls back the delegated mutation with `SUPPORT_WRITE_UNSUPPORTED`. During cutover verify the real service login and authenticated read-only views before allowing traffic. For rollback, restore the previous API and its reviewed identity configuration. Membership can be withdrawn separately without deleting support sessions or audit records.
 
 ## Runtime attestation contract

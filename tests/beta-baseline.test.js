@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='a33496ce650a4bbeb32ecbc3109cb176e58394ca';
+const BASELINE_COMMIT='6cd5d5e60bb8e690ffe874773cec9b848b16a199';
 const PROTECTED_STATIC_COUNT=97;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -53,6 +53,29 @@ function baselineJson(ref){
 }
 const historicalStaticPaths=commit=>freeze.protectedPaths({root,baselineCommit:commit,readManifest:()=>baselineJson(commit)});
 const historicalApiPaths=commit=>require('../tools/beta-api-freeze.js').baselineRuntimeFiles({root,baselineCommit:commit});
+
+test('Availability professional search changes one protected static asset and preserves all protected API bytes',()=>{
+ const previous='a33496ce650a4bbeb32ecbc3109cb176e58394ca', receipt='31747b1124ffe28cc540bd858f45a31951929a43', product='6cd5d5e60bb8e690ffe874773cec9b848b16a199';
+ for(const [older,newer] of [[previous,receipt],[receipt,product],[product,'HEAD']]){
+  execFileSync('git',['merge-base','--is-ancestor',older,newer],{cwd:root});
+ }
+ const historicalReport=JSON.parse(execFileSync('git',['show',receipt+':tools/beta-baseline.json'],{cwd:root,encoding:'utf8'}));
+ assert.equal(historicalReport.sourceCommit,previous);
+ const before=historicalStaticPaths(previous), after=historicalStaticPaths(product);
+ assert.deepEqual(after,before);
+ assert.equal(after.length,97);
+ const changed=after.filter(file=>!freeze.readBaselineFile({root,baselineCommit:previous,file})
+  .equals(freeze.readBaselineFile({root,baselineCommit:product,file})));
+ assert.deepEqual(changed,['faculty-availability.js']);
+ const api=require('../tools/beta-api-freeze');
+ const runtime=historicalApiPaths(product);
+ assert.deepEqual(runtime,historicalApiPaths(previous));
+ assert.equal(runtime.length,137);
+ for(const file of [...runtime,...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES]){
+  assert.ok(api.readBaselineFile({root,baselineCommit:previous,file})
+   .equals(api.readBaselineFile({root,baselineCommit:product,file})),file);
+ }
+});
 
 test('Calendar workspace promotion adds only two views and preserves Phase1 and all API protection',()=>{
  const previous='16027769c774367c65d5dd68fc1a8002a052589e',product='64477000a17ae885776f664a93480af0aaaf110f';

@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "a33496ce650a4bbeb32ecbc3109cb176e58394ca",
+  "sourceCommit": "6cd5d5e60bb8e690ffe874773cec9b848b16a199",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "faculty-reports.js": "ad4f070c3aa319ec20dd9139cec4d6fcfcf23f4350b73a84d0c8b8648aa238c9",
@@ -89,7 +89,7 @@
     "change-history.js": "018209ad8b33c83d5d156bd99a3ca43edd4864be501a970e6db9fa224cc86323",
     "calendar-activities.css": "6d94af7bffd6cf781f465a56140338674a8780fcd39287cd1eb2c56ee3b58365",
     "faculty-admin-activity-import.js": "1dbbc3a9ce1de00d954440417bf4adc73c1366b1c7c7f59e5061a7bf386b7df0",
-    "faculty-availability.js": "88dc837e7079835329a299b4ceab1ab16a09ac5f40f371dad1fd810cdc0fefb1",
+    "faculty-availability.js": "e6457453388349da77212af3493ad7c146fd2d3b8cdbcc8bfb2f89f9dbe174b3",
     "faculty-availability.css": "6c746ae7a4fc4cfd7e6417dac4e7ee08c86769412347f083751fc857e72bb1cb",
     "ccc-schedule.js": "5f7ece2ca5ba80281803daa0b4a6ad4dc705b328f6390d40f2ae8676193b3f00",
     "ccc-schedule.css": "364bde1bb8efb0ec641b08b1ad2fd15d29b7be674bb632ee86c4f992182db84c",

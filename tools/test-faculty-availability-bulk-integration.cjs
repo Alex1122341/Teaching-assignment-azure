@@ -83,6 +83,47 @@ async function assertSessionalCoverage(repository, api) {
   console.log('AVAILABILITY_SESSIONAL_COVERAGE_SQL_OK');
 }
 
+async function assertProfessionalSearch(repository, api) {
+  const actor = 'availability-admin';
+  const small = 'ffffffff-ffff-4fff-8fff-fffffffffff1';
+  const large = 'ffffffff-ffff-4fff-8fff-fffffffffff2';
+  const former = 'ffffffff-ffff-4fff-8fff-fffffffffff3';
+  const lookup = (query, includeInactive = '0', cursor = '0') => api.roster(actor, { query, includeInactive, cursor });
+  const ids = rows => rows.faculty.map(row => row.facultyId.toLowerCase());
+  const smallMatches = await lookup('sMaLl aNiMaL');
+  assert.equal(smallMatches.status, 200);
+  assert.deepEqual(ids(smallMatches.body), [small], 'Teaching Area must match without a name match');
+  const raw = await repository.bulk({ actorFirebaseUid: actor, action: 'roster', rosterSearch: 'small animal' });
+  assert.deepEqual(Object.keys(raw.faculty[0]).sort(), ['active', 'displayName', 'facultyId', 'preferredFirstName', 'preferredLastName']);
+  assert.deepEqual(Object.keys(smallMatches.body.faculty[0]).sort(), ['active', 'facultyId', 'name', 'reference']);
+  assert.deepEqual(ids((await lookup('large animal')).body), [large], 'Professional Category must match without a name match');
+  assert.deepEqual(ids((await lookup('small animal', '1')).body), [small, former]);
+  assert.deepEqual(ids((await lookup('missing specialty')).body), []);
+  const byName = (await lookup('Synthetic, Specialist')).body;
+  assert.deepEqual(ids(byName), [small, large]);
+  assert.equal(byName.faculty[0].name, byName.faculty[1].name);
+  assert.notEqual(byName.faculty[0].reference, byName.faculty[1].reference);
+
+  const first = (await lookup('page marker', '1')).body;
+  const last = (await lookup('page marker', '1', '500')).body;
+  assert.equal(first.total, 510);
+  assert.equal(first.faculty.length, 500);
+  assert.equal(first.nextCursor, '500');
+  assert.equal(last.faculty.length, 10);
+  assert.equal(last.nextCursor, null);
+  assert.equal(new Set([...ids(first), ...ids(last)]).size, 510);
+  assert.equal(first.activeTotal, smallMatches.body.activeTotal);
+
+  for (const scoped of ['availability-self', 'availability-hicc', 'availability-visc']) {
+    const scopeQuery = await repository.bulk({ actorFirebaseUid: scoped, action: 'roster', rosterSearch: 'Internal Medicine' });
+    assert.deepEqual(ids(scopeQuery), [], 'The subject’s own professional data cannot be probed through roster search');
+    assert.deepEqual(ids(await repository.bulk({ actorFirebaseUid: scoped, action: 'roster' })), [facultyId]);
+    assert.equal((await api.roster(scoped, { includeInactive: '1', query: 'Small Animal' })).status, 403);
+  }
+  assert.equal((await api.roster('availability-unsupported', { query: 'Small Animal' })).status, 403);
+  console.log('AVAILABILITY_PROFESSIONAL_ROSTER_SQL_OK');
+}
+
 async function run() {
   const pool = await new sql.ConnectionPool({
     server: '127.0.0.1', port: 14331, database: 'VetMed-Ops', user: 'sa',
@@ -98,20 +139,25 @@ async function run() {
       'EXECUTE AS USER=N\'paws-calendar-test-runtime\';BEGIN TRY ' + statement +
         ';REVERT;END TRY BEGIN CATCH REVERT;THROW;END CATCH', args);
     const repository = createSqlFacultyAvailabilityRepository({ query: runtime });
-    await assertSessionalCoverage(repository, createFacultyAvailabilityApi({
+    const testApi = createFacultyAvailabilityApi({
       verifyToken: async uid => ({ uid }),
-      findUser: async uid => uid === 'availability-admin' ? { ...active, baseRole: 'owner' } : active,
+      findUser: async uid => {
+        const [profile] = await query('SELECT FacultyId AS facultyId, BaseRole AS baseRole, Active AS active, MustChangePassword AS mustChangePassword FROM paws.UserProfile WHERE FirebaseUid=@uid', { uid });
+        return profile;
+      },
       repository
-    }));
+    });
+    await assertProfessionalSearch(repository, testApi);
+    await assertSessionalCoverage(repository, testApi);
     const [installed] = await query(`
       DECLARE @Definition nvarchar(max)=REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'paws_api.ListFacultyAvailabilityBulk',N'P')),NCHAR(13),N'');
       DECLARE @Start int=CHARINDEX(N'@ActorFirebaseUid',@Definition COLLATE Latin1_General_100_BIN2);
       SELECT CONVERT(varchar(64),HASHBYTES('SHA2_256',TRIM(NCHAR(9)+NCHAR(10)+N' ' FROM
         SUBSTRING(@Definition,NULLIF(@Start,0),LEN(@Definition)))),2) AS DefinitionHash;
     `);
-    assert.equal(installed.DefinitionHash, '1BE62D7F5D6A6A1B2F2ED7FB1A256493FA9B40338E4E3765CE781FE1027B2D57',
-      'The disposable database must have the reviewed 077 Bulk Availability definition');
-    console.log('AVAILABILITY_077_CANDIDATE_DEFINITION_SQL_OK');
+    assert.equal(installed.DefinitionHash, '048A61349933EF7C15485317F5F01F23A2411C588BEFAE2AD3D639A3D61530E4',
+      'The disposable database must have the reviewed 078 Bulk Availability definition');
+    console.log('AVAILABILITY_078_CANDIDATE_DEFINITION_SQL_OK');
     const request = { actorFirebaseUid: 'availability-admin', action: 'query', selection: 'allActive', ...range };
     const rosterInput = { actorFirebaseUid: request.actorFirebaseUid, action: 'roster', includeInactive: true };
     const firstPage = await repository.bulk(rosterInput);

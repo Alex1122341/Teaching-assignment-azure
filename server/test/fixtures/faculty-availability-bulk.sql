@@ -101,3 +101,26 @@ SET @Unavailable=NEWID();
 EXEC paws_api.CreateAfcRecord @AfcRecordId=@Unavailable,@FacultyId=@Away,@StartDate='2027-04-05',@EndDate='2027-04-05',
  @ReasonCode=N'special',@Notes=N'PRIVATE SYNTHETIC APRIL LEAVE',@ActorFirebaseUid=N'availability-admin',
  @ActorName=N'Example Admin',@RequestId=@Request;
+
+-- Professional search uses the canonical Lookup fields and synthetic identities.
+DECLARE @Small uniqueidentifier='ffffffff-ffff-4fff-8fff-fffffffffff1',
+        @Large uniqueidentifier='ffffffff-ffff-4fff-8fff-fffffffffff2',
+        @Former uniqueidentifier='ffffffff-ffff-4fff-8fff-fffffffffff3',
+        @Control uniqueidentifier='ffffffff-ffff-4fff-8fff-fffffffffff4';
+INSERT paws.Faculty(FacultyId,RecordType,DisplayName,PreferredFirstName,PreferredLastName,Active,SourceImportBatchId)
+ VALUES(@Small,N'faculty',N'Synthetic Specialist',N'Synthetic',N'Specialist',1,@Batch),
+       (@Large,N'faculty',N'Synthetic Specialist',N'Synthetic',N'Specialist',1,@Batch),
+       (@Former,N'faculty',N'Synthetic Former',N'Synthetic',N'Former',0,@Batch),
+       (@Control,N'faculty',N'Synthetic Phrase Control',N'Synthetic',N'Phrase Control',1,@Batch);
+INSERT paws.FacultyProfessionalProfile(FacultyId,TeachingArea,ProfessionalCategory,BoardCertification,SourceImportBatchId)
+ VALUES(@Small,N'Small Animal Surgery',NULL,N'PRIVATE CERTIFICATION',@Batch),
+       (@Large,NULL,N'Large Animal Practice',NULL,@Batch),
+       (@Former,N'Small Animal Care',NULL,NULL,@Batch),
+       (@Control,N'Small Ruminant and Wild Animal',NULL,NULL,@Batch),
+       (@Subject,N'Internal Medicine',NULL,NULL,@Batch);
+INSERT paws.FacultyProfessionalProfile(FacultyId,ProfessionalCategory,SourceImportBatchId)
+ SELECT f.FacultyId,N'Synthetic Page Marker',@Batch
+ FROM paws.Faculty f WHERE f.SourceImportBatchId=@Batch
+  AND (f.DisplayName LIKE N'Synthetic Coordinator %' OR f.DisplayName LIKE N'Synthetic Inactive %');
+INSERT paws.UserProfile(FirebaseUid,Email,DisplayName,BaseRole,FacultyId,Active,MustChangePassword)
+ VALUES(N'availability-visc',N'visc@example.test',N'Example VISC',N'visc',@Subject,1,0);

@@ -14,7 +14,7 @@ node (Join-Path $PSScriptRoot 'test-faculty-availability-integration.cjs')
 if($LASTEXITCODE -ne 0){throw 'Actual Node / SQL availability integration failed.'}
 # Node rehearses edited-definition refusal and actual hash-bound rollback.
 Invoke-TestSql "IF OBJECT_ID(N'paws_api.ListFacultyAvailability') IS NOT NULL OR (SELECT COUNT(*) FROM paws.Session WHERE CourseCode=N'AVAIL')<>64 THROW 55690,'Availability rollback changed business data.',1; PRINT 'FACULTY_AVAILABILITY_ROLLBACK_OK';" 'VetMed-Ops'
-foreach($file in @('056_faculty_availability_read.sql','064_afc_date_edit.sql','066_sessional_and_doe_summary_source.sql','068_afc_special_leave.sql','072_faculty_availability_bulk_read.sql','077_faculty_availability_sessional_coverage.sql')){
+foreach($file in @('056_faculty_availability_read.sql','064_afc_date_edit.sql','066_sessional_and_doe_summary_source.sql','068_afc_special_leave.sql','072_faculty_availability_bulk_read.sql','077_faculty_availability_sessional_coverage.sql','078_faculty_availability_professional_search.sql')){
  Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath ('database/azure-sql/'+$file)) -Raw) 'VetMed-Ops'
 }
 Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'server/test/fixtures/faculty-availability-bulk.sql') -Raw) 'VetMed-Ops'

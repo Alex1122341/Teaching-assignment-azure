@@ -24,7 +24,7 @@ Bulk endpoints live under `/api/v1/faculty/availability/`.
 
 | Endpoint | Method | Result |
 | --- | --- | --- |
-| `roster` | GET | Searchable and paginated permitted IDs, canonical names and active state |
+| `roster` | GET | Paginated permitted IDs, canonical names and active state. Administrators can search by name, Teaching Area or Professional Category. |
 | `query` | POST | Date and daily time selection, summary, coverage, and first event page |
 | `page` | GET | Next 800 events from the same result |
 | `common-time` | POST | Ranked common intervals from the query result |
@@ -32,6 +32,8 @@ Bulk endpoints live under `/api/v1/faculty/availability/`.
 | `export` | GET | CSV or Excel for every Faculty in the filtered Summary |
 
 Migration 072 installs `paws_api.ListFacultyAvailabilityBulk`. Migration 077 updates the installed procedure after 066 and 072. A verified Sessional link on the same session and assignment resolves that assignment for coverage purposes. A separate unresolved or ambiguous assignment on the session still contributes a coverage gap. It collects sources for the selected Faculty in one database call using set operations, then returns a bounded projection. The original procedure remains intact. The grant is EXECUTE to the existing runtime read role. The migration makes no business data writes or persistent tables. The API keeps a short-lived result in memory so pagination and exports use the exact result that was queried. Each subsequent request verifies the account and selection again, including at the end of export generation. CSV/Excel reuse the report exporter and its formula escaping. Exports omit Faculty IDs and protected AFC details.
+
+Migration 078 adds professional search to the 077 roster branch using the same Teaching Area and Professional Category fields as Faculty Lookup. The specialty phrase is matched within either field, regardless of case. The output keeps the existing Faculty fields. The picker retains manual selections when the phrase changes. The roster shows up to 500 matches and prompts users to narrow broader searches. Apply 078 to the reviewed 077 definition. The guarded `rollback_078_faculty_availability_professional_search.sql` restores the 077 definition in place.
 
 ## Permissions and limits
 

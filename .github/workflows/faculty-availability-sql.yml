@@ -4,7 +4,7 @@ on:
     paths: ['database/azure-sql/**','server/src/availability/**','server/src/data/sql-faculty-availability-repository.js','server/test/fixtures/faculty-availability*.sql','tools/test-faculty-availability*','.github/workflows/faculty-availability-sql.yml']
   push:
     branches: [main]
-    paths: ['database/azure-sql/066_*','database/azure-sql/072_*','database/azure-sql/077_*','database/azure-sql/rollback_072_*','database/azure-sql/rollback_077_*','server/src/availability/**','server/src/data/sql-faculty-availability-repository.js','server/test/fixtures/faculty-availability*.sql','tools/test-faculty-availability*','.github/workflows/faculty-availability-sql.yml']
+    paths: ['database/azure-sql/066_*','database/azure-sql/072_*','database/azure-sql/077_*','database/azure-sql/078_*','database/azure-sql/rollback_072_*','database/azure-sql/rollback_077_*','database/azure-sql/rollback_078_*','server/src/availability/**','server/src/data/sql-faculty-availability-repository.js','server/test/fixtures/faculty-availability*.sql','tools/test-faculty-availability*','.github/workflows/faculty-availability-sql.yml']
   workflow_dispatch:
 permissions:
   contents: read

@@ -38,7 +38,11 @@ function fixture(overrides = {}, { self = false } = {}) {
     if (!nodes.has(selector)) nodes.set(selector, makeNode());
     return nodes.get(selector);
   } };
-  const context = { setTimeout, clearTimeout };
+  let rosterTimer;
+  const context = {
+    setTimeout(callback) { rosterTimer = callback; return 1; },
+    clearTimeout() { rosterTimer = undefined; }
+  };
   vm.runInNewContext(source, context);
   const $ = id => host.querySelector('#availability-' + id);
   const filters = { mode: 'upcoming', 'time-mode': 'all', filter: 'all', sort: 'name', kind: 'all', group: 'date' };
@@ -55,7 +59,13 @@ function fixture(overrides = {}, { self = false } = {}) {
   const choose = (index, checked = true) => $('faculty-options').fire('change', { dataset: { avPick: String(index) }, checked });
   const click = data => host.fire('click', { closest: () => ({ dataset: data, focus() {} }) });
   const submit = () => $('search-form').fire('submit');
-  return { controller, $, choose, click, submit, calls, pending, downloads };
+  const runRosterTimer = async () => {
+    const callback = rosterTimer;
+    rosterTimer = undefined;
+    callback?.();
+    await tick();
+  };
+  return { controller, $, choose, click, submit, calls, pending, downloads, runRosterTimer };
 }
 
 test('faculty searches and removable chips use IDs, preserve duplicate names, and query all active in one call', async () => {
@@ -63,6 +73,7 @@ test('faculty searches and removable chips use IDs, preserve duplicate names, an
   await h.controller.open();
   h.$('faculty').value = 'Mary Cruz';
   await h.$('faculty').fire('input');
+  await h.runRosterTimer();
   assert.match(h.$('faculty-options').innerHTML, /de la Cruz, Mary Jane · Faculty 1/);
   assert.match(h.$('faculty-options').innerHTML, /de la Cruz, Mary Jane · Faculty 2/);
   assert.doesNotMatch(h.$('faculty-options').innerHTML, /sdk-id/);
@@ -81,6 +92,71 @@ test('faculty searches and removable chips use IDs, preserve duplicate names, an
   await h.$('clear').fire('click');
   assert.equal(h.$('selected-count').textContent, '0 selected');
   assert.equal(h.$('result').hidden, true);
+});
+
+test('professional matches remain visible across server search, paging, and manual selection', async () => {
+  const large = { ...second, name: first.name, reference: 'BBBBBBBBBB' };
+  const small = { ...first, reference: 'AAAAAAAAAA' };
+  const firstPage = Array.from({ length: 500 }, (_, index) => ({
+    facultyId: 'faculty-id-' + index, name: 'Synthetic Faculty ' + index, active: true
+  }));
+  const h = fixture({
+    async facultyAvailabilityRoster(includeInactive, query) {
+      const faculty = !query ? firstPage : query === 'Small Animal' ? [small] : query === 'Large Animal' ? [large] : [];
+      return { faculty, canSelectAll: true, activeTotal: 501, nextCursor: query ? null : '500' };
+    }
+  });
+  await h.controller.open();
+  h.$('faculty').value = 'Small Animal';
+  await h.$('faculty').fire('input');
+  await h.runRosterTimer();
+  assert.match(h.$('faculty-options').innerHTML, /de la Cruz, Mary Jane/);
+  assert.equal(h.$('selected-count').textContent, '0 selected');
+  await h.choose(0);
+  h.$('faculty').value = 'Large Animal';
+  await h.$('faculty').fire('input');
+  await h.runRosterTimer();
+  assert.match(h.$('faculty-options').innerHTML, /Ref BBBBBBBBBB/);
+  assert.doesNotMatch(h.$('faculty-options').innerHTML, /Ref AAAAAAAAAA/);
+  assert.match(h.$('chips').innerHTML, /Ref AAAAAAAAAA/);
+  assert.equal(h.$('selected-count').textContent, '1 selected');
+  await h.choose(1);
+  h.$('faculty').value = 'No matches';
+  await h.$('faculty').fire('input');
+  await h.runRosterTimer();
+  assert.match(h.$('roster-status').textContent, /No authorized Faculty/);
+  assert.match(h.$('faculty-options').innerHTML, /No matching Faculty/);
+  assert.equal(h.$('selected-count').textContent, '2 selected');
+  const submission = h.submit();
+  assert.equal(h.pending[0].input.selection, 'selected');
+  assert.deepEqual([...h.pending[0].input.facultyIds], [small.facultyId, large.facultyId]);
+  h.pending[0].resolve(mockResult());
+  await submission;
+});
+
+test('an older professional roster response cannot replace the newer search', async () => {
+  const responses = new Map();
+  const h = fixture({
+    facultyAvailabilityRoster(includeInactive, query) {
+      if (!query) return { faculty: [first, second], canSelectAll: true };
+      return new Promise(resolve => responses.set(query, resolve));
+    }
+  });
+  await h.controller.open();
+  h.$('faculty').value = 'Small Animal';
+  await h.$('faculty').fire('input');
+  await h.runRosterTimer();
+  h.$('faculty').value = 'Large Animal';
+  await h.$('faculty').fire('input');
+  await h.runRosterTimer();
+  assert.equal(typeof responses.get('Large Animal'), 'function');
+  responses.get('Large Animal')({ faculty: [second], canSelectAll: true });
+  await tick();
+  responses.get('Small Animal')({ faculty: [first], canSelectAll: true });
+  await tick();
+  assert.match(h.$('faculty-options').innerHTML, /Second, Avery/);
+  assert.doesNotMatch(h.$('faculty-options').innerHTML, /Mary Jane/);
+  assert.equal(h.$('selected-count').textContent, '0 selected');
 });
 
 test('the same result powers all views, group filters and downloads without repeat queries', async () => {

@@ -9,7 +9,6 @@
     clear: 'No PAWS Conflict Found', ongoing: 'Ongoing Responsibility', informational: 'Informational' };
   const statusOrder = ['unavailable', 'busy', 'tentative', 'unknown', 'clear'];
   const sortNames = new Intl.Collator('en-CA', { sensitivity: 'base', numeric: true }).compare;
-  const searchText = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
   const dateName = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' });
   const dayLabel = date => dateName.format(new Date(date + 'T12:00:00Z'));
   const badge = status => '<span class="availability-state" data-state="' + esc(status) + '">' + esc(statuses[status] || 'Unknown') + '</span>';
@@ -44,7 +43,7 @@
     '<label id="availability-inactive-label" class="availability-check" hidden><input id="availability-inactive" type="checkbox"> Include inactive Faculty</label></div>',
     '<div id="availability-chips" class="availability-chips" aria-label="Selected Faculty"></div>',
     '<details class="availability-picker" id="availability-picker"><summary>Find and select Faculty</summary>',
-    '<label for="availability-faculty">Search Faculty</label><input id="availability-faculty" class="input" type="search" autocomplete="off" placeholder="Search by name">',
+    '<label for="availability-faculty">Search Faculty</label><input id="availability-faculty" class="input" type="search" autocomplete="off" maxlength="128" placeholder="Search by name">',
     '<div id="availability-faculty-options" class="availability-options" role="group" aria-label="Faculty search results"></div></details>',
     '<div id="availability-roster-status" class="aux-note" role="status"></div>',
     button('id="availability-retry-roster" hidden', 'Retry Faculty list', 'btn btn-small'), '</div>',
@@ -139,7 +138,7 @@
     const listen = (id, event, handler) => $(id).addEventListener(event, handler);
     const set = (id, value) => { $(id).textContent = value; };
     let roster = [], selected = new Set(), canSelectAll = false, allActive = false, rosterLoaded = false;
-    let activeTotal = 0, rosterPaged = false, rosterTimer = null, pendingRead = null;
+    let activeTotal = 0, rosterMatches = null, rosterTimer = null, pendingRead = null;
     let generation = 0, rosterGeneration = 0, commonGeneration = 0, detailGeneration = 0;
     let result = null, lookup = null, view = 'summary', agendaPage = 0, timelineDay = '', candidates = [];
     let lastDetailTrigger = null, loading = false, exporting = false;
@@ -175,9 +174,12 @@
       set('status', message || (selected.size ? 'Filters changed. Search availability.' : 'Select Faculty and search.'));
     }
     function renderPicker() {
-      const words = searchText($('faculty').value).split(/[\s,]+/).filter(Boolean);
+      if (!rosterMatches) {
+        $('faculty-options').innerHTML = '';
+        return;
+      }
       $('faculty-options').innerHTML = roster.map((person, index) => ({ person, index }))
-        .filter(({ person }) => words.every(word => searchText(person.name).includes(word)))
+        .filter(({ person }) => rosterMatches.has(person.facultyId))
         .map(({ person, index }) => check('data-av-pick="' + index + '"', esc(person.choice) + (person.active ? '' : ' <small>Inactive</small>'),
           selected.has(person.facultyId))).join('') || '<p class="aux-note">No matching Faculty.</p>';
     }
@@ -187,8 +189,9 @@
           esc(person.choice) + ' <span aria-hidden="true">×</span>', 'btn btn-small availability-chip') : '').join('');
       set('selected-count', selected.size + ' selected');
       $('all').hidden = $('inactive-label').hidden = !canSelectAll;
+      $('faculty').placeholder = canSelectAll ? 'Name or specialty' : 'Search by name';
       $('all').disabled = activeTotal < 1 || activeTotal > 500;
-      $('all').title = activeTotal > 500 ? 'More than 500 active Faculty. Use name search to narrow the selection.' : '';
+      $('all').title = activeTotal > 500 ? 'More than 500 active Faculty. Search by name or specialty to narrow the list.' : '';
       $('clear').disabled = !selected.size;
       $('search').disabled = loading || !selected.size;
       renderPicker();
@@ -212,26 +215,35 @@
       rosterGeneration++;
       if (rosterTimer !== null) { root.clearTimeout(rosterTimer); rosterTimer = null; }
     }
-    async function loadRoster(force = false, query = '') {
+    function showRosterLoading() {
+      rosterMatches = null;
+      renderPicker();
+      set('roster-status', 'Loading authorized Faculty…');
+      $('retry-roster').hidden = true;
+    }
+    async function loadRoster(force = false) {
       if (rosterLoaded && !force) return;
       cancelRoster();
       const marker = rosterGeneration;
       const includeInactive = !getSelfMode() && $('inactive').checked;
-      set('roster-status', 'Loading authorized Faculty…');
-      $('retry-roster').hidden = true;
+      const query = $('faculty').value.trim().slice(0, 128);
+      showRosterLoading();
       try {
         const data = await api.facultyAvailabilityRoster(includeInactive, query);
         if (marker !== rosterGeneration) return;
+        const wasAdmin = canSelectAll;
         canSelectAll = data.canSelectAll === true && !getSelfMode();
+        if (!canSelectAll) allActive = false;
         activeTotal = data.activeTotal ?? data.faculty.filter(person => person.active).length;
-        if (!query) rosterPaged = Boolean(data.nextCursor);
-        const kept = roster.filter(person => selected.has(person.facultyId) && (includeInactive || person.active));
-        if (!query && !rosterPaged) kept.length = 0;
+        const keepSelections = (query || data.nextCursor) && (!wasAdmin || canSelectAll);
+        const kept = keepSelections
+          ? roster.filter(person => selected.has(person.facultyId) && (includeInactive || person.active)) : [];
+        rosterMatches = new Set(data.faculty.map(person => person.facultyId));
         roster = withLabels([...new Map([...kept, ...data.faculty].map(person => [person.facultyId, person])).values()]);
         selected = new Set(roster.filter(person => (allActive && person.active) || selected.has(person.facultyId)).map(person => person.facultyId));
-        if (!canSelectAll && roster.length === 1) selected.add(roster[0].facultyId);
+        if (!canSelectAll && !rosterLoaded && !query && roster.length === 1) selected.add(roster[0].facultyId);
         rosterLoaded = true;
-        set('roster-status', data.nextCursor ? 'Showing the first 500 matches. Search by name to find other Faculty.' :
+        set('roster-status', data.nextCursor ? 'Showing the first 500 matches. Narrow your search to find other Faculty.' :
           data.faculty.length ? '' : 'No authorized Faculty match this search.');
         renderSelection();
       } catch (error) {
@@ -568,12 +580,11 @@
     }
     listen('search-form', 'submit', search);
     listen('faculty', 'input', () => {
-      renderPicker();
-      if (!rosterPaged) return;
       cancelRoster();
+      showRosterLoading();
       rosterTimer = root.setTimeout(() => {
         rosterTimer = null;
-        loadRoster(true, $('faculty').value.trim().slice(0, 128));
+        loadRoster(true);
       }, 250);
     });
     listen('faculty-options', 'change', event => {
@@ -596,7 +607,7 @@
         try {
           const data = await api.facultyAvailabilityRoster(false);
           if (identity !== rosterGeneration || selectionVersion !== generation) return;
-          if (data.nextCursor) { set('roster-status', 'More than 500 active Faculty. Search by name to narrow the selection.'); return; }
+          if (data.nextCursor) { set('roster-status', 'More than 500 active Faculty. Search by name or specialty to narrow the list.'); return; }
           activeTotal = data.activeTotal;
           roster = withLabels([...roster.filter(person => !person.active), ...data.faculty]);
         } catch (error) {
@@ -663,7 +674,7 @@
       cancelRoster();
       roster = [];
       rosterLoaded = false;
-      rosterPaged = false;
+      rosterMatches = null;
       activeTotal = 0;
       selected.clear();
       allActive = false;

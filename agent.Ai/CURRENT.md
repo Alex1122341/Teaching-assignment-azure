@@ -1,5 +1,11 @@
 # PAWS Beta — Verified Source Checkpoint
 
+## 2026-12-03 Availability professional search freeze review
+
+The Owner requested release of [PR #180](https://github.com/Alex1122341/Teaching-assignment-azure/pull/180) on 2026-12-03. The governance commit binds the independently checked product head `6cd5d5e60bb8e690ffe874773cec9b848b16a199` and changes only one protected static asset, `faculty-availability.js`. The prior approved anchor `a33496ce650a4bbeb32ecbc3109cb176e58394ca` and its receipt remain in history. The product preserves all protected API and package bytes relative to its base.
+
+Independent review of the exact governance commit, required PR and exact-main CI, and applicable release controls remain necessary. The reported Live API release `f10f7eb2bec22447359627bf814b2b551512e108` differs in 17 API runtime paths and two server package inputs. The official static-only mode requires byte identity across all protected API inputs. SQL 078 stays pending coordinated Hosting readiness, with SQL 077 retained on Live. The request covers PR #180.
+
 ## 2026-12-03 Restricted Developer Support sessions
 
 The [restricted support release](https://github.com/Alex1122341/Teaching-assignment-azure/pull/178) pins product `a33496ce650a4bbeb32ecbc3109cb176e58394ca`. Its sole protected runtime change is `server/src/support/support-service.js`. The API delegates session and operation auditing to migration 076. The [University runbook](../docs/operations/PAWSApi-university-runtime-runbook.md#restricted-support-sessions) covers the service role. The SQL fixture covers actor binding, rollback, concurrent revocation, reversible writes and rejection of delegated writes outside the runtime's Undo permissions.

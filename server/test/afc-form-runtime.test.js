@@ -20,3 +20,85 @@ test('real University HTTP permits only exact upload route to expand JSON cap an
  for(const path of ['/api/v1/afc-forms/','/api/v1/afc-forms/capabilities','/api/v1/me'])assert.equal((await fetch(root+path,{method:'POST',headers,body})).status,413);
  const pdf=await fetch(root+'/api/v1/afc-forms/'+ID+'/document');assert.equal(pdf.status,200);assert.match(pdf.headers.get('content-disposition'),/afc-form-/);assert.equal(pdf.headers.get('content-security-policy'),"sandbox; default-src 'none'");
 });
+
+test('AFC upload and download use the same hyperlink-free PDF and retry hash', async t => {
+ const {createHash}=require('node:crypto');
+ const {PDFDict,PDFDocument,PDFName,PDFString}=require('pdf-lib');
+ const {createAfcFormApi}=require('../src/afc/afc-form-api');
+ const {createAfcFormFunctions}=require('../src/runtime/swa-afc-form-functions');
+ const {createUniversityHttpServer}=require('../src/runtime/university-http-server');
+ const doc=await PDFDocument.create();
+ const page=doc.addPage([440,550]);
+ const nextPage=doc.addPage([480,600]);
+ page.drawText('Synthetic AFC form');
+ const {context}=doc;
+ const link={Type:'Annot',Subtype:'Link',Rect:[0,0,150,20]};
+ const uri=context.register(context.obj({S:'URI',URI:PDFString.of('https://example.invalid/afc')}));
+ const note=context.register(context.obj({Type:'Annot',Subtype:'Text',Rect:[20,20,40,40],Contents:PDFString.of('Keep this note')}));
+ const destination=[nextPage.ref,PDFName.of('Fit')];
+ page.node.set(PDFName.of('Annots'),context.obj([
+  context.register(context.obj({...link,A:uri})),
+  context.obj({...link,Dest:destination}),
+  note
+ ]));
+ nextPage.node.set(PDFName.of('Annots'),context.obj([
+  context.obj({...link,A:uri}),
+  context.obj({...link,A:{S:'GoTo',D:[page.ref,PDFName.of('Fit')]}})
+ ]));
+ const before=Buffer.from(await doc.save());
+ let stored;
+ const api=createAfcFormApi({
+  verifyToken:async token=>token==='ok'?{uid:'actor'}:null,
+  findUser:async()=>({baseRole:'administrator',active:true,facultyId:ID}),
+  writeGates:{afcFormUpload:true},
+  repository:{
+   async upload(input){
+    if(stored){
+     assert.deepEqual(input.pdfBytes,stored.pdfBytes);
+     assert.equal(input.sha256,stored.sha256);
+     return {...stored,idempotentReplay:true};
+    }
+    stored={...input,documentId:ID};
+    return stored;
+   },
+   async get(){return stored;}
+  }
+ });
+ const server=createUniversityHttpServer({
+  env:{PAWS_RELEASE_SHA:'a'.repeat(40),PAWS_RUNTIME_TRUST_ANCHOR:'b'.repeat(40)},
+  runtime:createAfcFormFunctions({api})
+ });
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(()=>server.close());
+ const url='http://127.0.0.1:'+server.address().port+'/api/v1/afc-forms';
+ const headers={authorization:'Bearer ok','content-type':'application/json'};
+ const body=JSON.stringify({requestId:ID,facultyId:ID,fileName:'afc.pdf',contentType:'application/pdf',fileBase64:before.toString('base64')});
+ const upload=()=>fetch(url,{method:'POST',headers,body});
+ const response=await upload();
+ assert.equal(response.status,201);
+ const {document}=await response.json();
+ assert.equal(document.pageCount,2);
+ assert.equal(document.linksRemoved,true);
+ assert.equal(document.pdfBytes,undefined);
+ assert.notDeepEqual(stored.pdfBytes,before);
+ assert.equal(document.byteLength,stored.pdfBytes.length);
+ assert.equal(document.sha256,createHash('sha256').update(stored.pdfBytes).digest('hex'));
+ assert.equal((await upload()).status,200);
+ const download=await fetch(url+'/'+ID+'/document',{headers});
+ assert.equal(download.status,200);
+ const downloaded=Buffer.from(await download.arrayBuffer());
+ assert.deepEqual(downloaded,stored.pdfBytes);
+ const {validateAfcFormPdf}=require('../src/afc/afc-form-pdf');
+ assert.equal((await validateAfcFormPdf(downloaded)).pdfBytes,undefined);
+
+ const original=await PDFDocument.load(before);
+ const cleaned=await PDFDocument.load(downloaded);
+ assert.ok(!cleaned.context.enumerateIndirectObjects().some(([,object])=>object instanceof PDFDict&&object.has(PDFName.of('URI'))));
+ assert.deepEqual(cleaned.getPages().map(p=>p.getSize()),original.getPages().map(p=>p.getSize()));
+ assert.deepEqual(cleaned.getPage(0).node.Contents().lookup(0).getContents(),original.getPage(0).node.Contents().lookup(0).getContents());
+ const annotations=cleaned.getPage(0).node.Annots();
+ assert.equal(annotations.size(),1);
+ assert.equal(annotations.lookup(0).get(PDFName.of('Subtype')).decodeText(),'Text');
+ assert.equal(annotations.lookup(0).get(PDFName.of('Contents')).decodeText(),'Keep this note');
+ assert.equal(cleaned.getPage(1).node.Annots().size(),0);
+});

@@ -11,6 +11,7 @@ function failure(e){
  const known={54801:[403,'ROLE_DENIED'],54802:[400,'INVALID_REQUEST'],54803:[404,'NOT_FOUND'],54804:[409,'UPLOAD_KEY_CONFLICT'],54805:[500,'DOCUMENT_INTEGRITY_FAILURE']};
  const entry=known[Number(e?.number??e?.originalError?.info?.number)];if(entry)return fail(...entry,'The AFC document operation could not be completed.');
  if(e?.code==='PDF_BUSY')return fail(429,'PDF_BUSY','PDF validation is busy. Retry shortly.');
+ if(e?.code==='SIGNED_PDF_LINKS')return fail(422,e.code,'This PDF has a digital signature and hyperlinks. Use a copy with links removed before signing.');
  if(['INVALID_PDF','PDF_LIMIT'].includes(e?.code))return fail(422,e.code,'Choose a supported PDF, up to2MiB and100 pages.');
  return fail(503,'SERVICE_UNAVAILABLE','The AFC document service is temporarily unavailable.');
 }
@@ -42,9 +43,11 @@ function createAfcFormApi({verifyToken,findUser,repository,writeGates={},validat
    if(!p.fileBase64||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(p.fileBase64))return invalid();
    const pdfBytes=Buffer.from(p.fileBase64,'base64');if(!pdfBytes.length||pdfBytes.toString('base64')!==p.fileBase64)return invalid();
    if(pdfBytes.length>MAX_FORM_BYTES)return fail(413,'DOCUMENT_TOO_LARGE','PDF must be at most2MiB.');
-   const checked=await validatePdf(pdfBytes);
-   const r=await repository.upload({actorFirebaseUid,requestId:p.requestId,facultyId:p.facultyId,fileName:p.fileName,pdfBytes,...checked});
-   return {status:r.idempotentReplay?200:201,body:{document:metadata(r)}};
+   const {pdfBytes:cleanedBytes,...checked}=await validatePdf(pdfBytes);
+   const r=await repository.upload({actorFirebaseUid,requestId:p.requestId,facultyId:p.facultyId,fileName:p.fileName,pdfBytes:cleanedBytes??pdfBytes,...checked});
+   const document=metadata(r);
+   if(cleanedBytes)document.linksRemoved=true;
+   return {status:r.idempotentReplay?200:201,body:{document}};
   }),
   get:(token,documentId)=>run(token,false,async(actorFirebaseUid,scope)=>{
    if(!id(documentId))return invalid();const r=await repository.get({actorFirebaseUid,documentId});

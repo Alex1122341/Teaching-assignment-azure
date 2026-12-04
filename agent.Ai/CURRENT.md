@@ -1,5 +1,12 @@
 # PAWS Beta — Verified Source Checkpoint
 
+
+## 2026-12-04 AFC PDF hyperlink removal
+
+The Owner requested release of this AFC change on 2026-12-04. The proposed freeze binds product `f8f1100e2ebe3ddbfdf9228479f43e1556f95e0f` and retains the prior exact Availability anchor and historical receipts. The protected delta is one upload UI script and three AFC PDF API modules. No SQL migration accompanies the change.
+
+Synthetic Chromium verified upload, archive confirmation and download. The removed link annotation left identical extracted text and page rendering. Digital signatures are protected from rewriting. Separate review of this freeze promotion, exact PR/main CI, and University runtime acceptance precede coordinated API and Hosting publication. Existing upload clients compare the selected and archived sizes, so coordinate the write gate during the release to avoid ambiguous confirmations.
+
 ## 2026-12-03 Availability professional search freeze review
 
 The Owner requested release of [PR #180](https://github.com/Alex1122341/Teaching-assignment-azure/pull/180) on 2026-12-03. The governance commit binds the independently checked product head `6cd5d5e60bb8e690ffe874773cec9b848b16a199` and changes only one protected static asset, `faculty-availability.js`. The prior approved anchor `a33496ce650a4bbeb32ecbc3109cb176e58394ca` and its receipt remain in history. The product preserves all protected API and package bytes relative to its base.

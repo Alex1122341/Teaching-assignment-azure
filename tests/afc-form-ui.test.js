@@ -6,8 +6,8 @@ test('AFC Records mounts one authorized upload controller and clears it on sign-
  const fs=require('node:fs'),read=f=>fs.readFileSync(repositoryPath(__dirname,'..',f),'utf8');
  assert.match(read('faculty-admin.html'),/id="afc-form-documents"/);assert.match(read('faculty-admin.html'),/src="faculty-admin-afc-forms.js"/);assert.match(read('faculty-admin.js'),/PAWS_AFC_FORMS/);assert.match(read('faculty-admin.js'),/afcForms\?\.clear\(\)/);assert.match(read('tools/static-assets.json'),/faculty-admin-afc-forms.js/);
 });
-function harness({gate=true,uploadFailure=null,defer=null}={}){let uid='actor',keys=0;const nodes=new Map(),host={innerHTML:'',querySelector:s=>{if(!nodes.has(s))nodes.set(s,{});return nodes.get(s);},querySelectorAll:()=>[]};const calls=[];
- const api={afcFormCapabilities:async()=>({upload:gate,read:true}),listAfcForms:async p=>{calls.push(['list',p]);return {documents:[],nextCursor:null};},uploadAfcForm:async p=>{calls.push(['upload',p]);if(defer)return defer;if(uploadFailure)throw uploadFailure;return {document:{documentId:ID,fileName:file.name,byteLength:9,pageCount:1,createdAtUtc:'2026-10-17',sha256:'a'.repeat(64)}};},getAfcFormDocument:async()=>({bytes:Uint8Array.from([1]),contentType:'application/pdf'})};
+function harness({gate=true,uploadFailure=null,defer=null,receipt={}}={}){let uid='actor',keys=0;const nodes=new Map(),host={innerHTML:'',querySelector:s=>{if(!nodes.has(s))nodes.set(s,{});return nodes.get(s);},querySelectorAll:()=>[]};const calls=[];
+ const api={afcFormCapabilities:async()=>({upload:gate,read:true}),listAfcForms:async p=>{calls.push(['list',p]);return {documents:[],nextCursor:null};},uploadAfcForm:async p=>{calls.push(['upload',p]);if(defer)return defer;if(uploadFailure)throw uploadFailure;return {document:{documentId:ID,fileName:file.name,byteLength:9,pageCount:1,createdAtUtc:'2026-10-17',sha256:'a'.repeat(64),...receipt}};},getAfcFormDocument:async()=>({bytes:Uint8Array.from([1]),contentType:'application/pdf'})};
  const c=createController({api,host,getUser:()=>({uid}),getFaculty:()=>[{facultyId:ID,displayName:'<script>Faculty</script>',active:true}],facultyName:r=>r.displayName,randomUUID:()=> 'request-'+(++keys),download:()=>calls.push(['download'])});return {c,host,calls,setUid:v=>{uid=v;}};
 }
 test('AFC file preview is metadata only, escaped and never extracts absence or approval',async()=>{
@@ -26,4 +26,15 @@ test('account changes discard pending upload success and clear private state',as
 });
 test('reopening AFC tab during upload preserves pending success and clearing faculty removes selected document',async()=>{
  let finish;const promise=new Promise(r=>{finish=r;});const h=harness({defer:promise});await h.c.open();await h.c.chooseFaculty(ID);await h.c.selectFile(file);const pending=h.c.upload();await h.c.open();finish({document:{documentId:ID,fileName:file.name,byteLength:9,pageCount:1}});await pending;assert.match(h.host.innerHTML,/Uploaded and confirmed/);await h.c.chooseFaculty('');assert.doesNotMatch(h.host.innerHTML,/Synthetic.pdf/);
+});
+
+test('upload confirms a changed PDF size only when the server removed hyperlinks',async()=>{
+ for(const [receipt,confirmed] of [[{byteLength:5,linksRemoved:true},true],[{byteLength:5},false],[{byteLength:0,linksRemoved:true},false]]){
+  const h=harness({receipt});
+  await h.c.open();
+  await h.c.chooseFaculty(ID);
+  await h.c.selectFile(file);
+  await h.c.upload();
+  assert.equal(h.host.innerHTML.includes('Uploaded and confirmed'),confirmed);
+ }
 });

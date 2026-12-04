@@ -45,6 +45,11 @@ function fixture(overrides={}) {
 
 test('a preselected file can be uploaded from the confirmed receipt without reselecting it',async()=>{
   const f = fixture();
+  const upload = f.api.uploadAfcForm;
+  f.api.uploadAfcForm = async input => {
+    const receipt = await upload(input);
+    return {document:{...receipt.document,byteLength:6,linksRemoved:true}};
+  };
   await f.show({[recordB]:makeFile('preselected.pdf')});
   assert.equal(f.uploads.length,0);
   assert.match(f.rows[1][3].innerHTML,/preselected\.pdf/);

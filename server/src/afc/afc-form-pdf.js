@@ -13,7 +13,11 @@ function validateAfcFormPdf(bytes){
   try{
    worker=new Worker(require.resolve('./afc-form-pdf-worker'),{workerData:bytes,resourceLimits:{maxOldGenerationSizeMb:128,maxYoungGenerationSizeMb:16}});
    timer=setTimeout(()=>finish(failure('INVALID_PDF')),5000);
-   worker.once('message',m=>m?.ok?finish(null,m.metadata):finish(failure('INVALID_PDF')));
+   worker.once('message',m=>{
+    if(!m?.ok)return finish(failure(m?.code==='SIGNED_PDF_LINKS'?'SIGNED_PDF_LINKS':'INVALID_PDF'));
+    const {pdfBytes,...metadata}=m.metadata;
+    finish(null,pdfBytes?{...metadata,pdfBytes:Buffer.from(pdfBytes)}:metadata);
+   });
    worker.once('error',()=>finish(failure('INVALID_PDF')));worker.once('exit',()=>finish(failure('INVALID_PDF')));
   }catch(_){finish(failure('INVALID_PDF'));}
  });

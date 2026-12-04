@@ -13,7 +13,7 @@ test('Create AFC waits for optional archive and confirms the exact PDF link befo
 test('record attachment reuses confirmed upload, blocks invalid files and discards upload when faculty changes',async()=>{
  assert.equal(typeof forms.createRecordAttachment,'function');
  let faculty=F,uid='admin',uploads=0,fail=false;const nodes=new Map(),host={innerHTML:'',querySelector:s=>{if(!nodes.has(s))nodes.set(s,{});return nodes.get(s);}};
- const c=forms.createRecordAttachment({api:{afcFormCapabilities:async()=>({read:true,upload:true}),uploadAfcForm:async p=>{uploads++;if(fail)faculty='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';return {document:{documentId:D,facultyId:p.facultyId,fileName:p.fileName,byteLength:9}};}},host,getUser:()=>({uid}),getFacultyId:()=>faculty,randomUUID:()=>F});
+ const c=forms.createRecordAttachment({api:{afcFormCapabilities:async()=>({read:true,upload:true}),uploadAfcForm:async p=>{uploads++;if(fail)faculty='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';return {document:{documentId:D,facultyId:p.facultyId,fileName:p.fileName,byteLength:7,linksRemoved:true}};}},host,getUser:()=>({uid}),getFacultyId:()=>faculty,randomUUID:()=>F});
  await c.open();await c.selectFile(file);assert.equal(await c.prepare(F),D);assert.equal(await c.prepare(F),D);assert.equal(uploads,1);assert.doesNotMatch(host.innerHTML,/data-form-upload/);
  await c.selectFile({...file,name:'bad.html'});await assert.rejects(c.prepare(F));assert.equal(uploads,1);
  c.clear();await c.open();fail=true;await c.selectFile(file);await assert.rejects(c.prepare(F));

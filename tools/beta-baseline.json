@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "6cd5d5e60bb8e690ffe874773cec9b848b16a199",
+  "sourceCommit": "f8f1100e2ebe3ddbfdf9228479f43e1556f95e0f",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "faculty-reports.js": "ad4f070c3aa319ec20dd9139cec4d6fcfcf23f4350b73a84d0c8b8648aa238c9",
@@ -79,7 +79,7 @@
     "workspace.css": "00ede35273c902b193ddfd34de176c04dc7e3f9c30363f0505fcf3a95f2fc174",
     "faculty-role-periods.js": "ec3bfdff22bcf4101514504d6666556c55fcb18cb39425b73f21b7f75033fbac",
     "faculty-admin-afc-records.js": "8a467af2c318915871f4469753127e4d9983046618916a3435a27410bdba75c2",
-    "faculty-admin-afc-forms.js": "5d43c88de1af455f26a1bbb27c37995892f36f9fac44c5b1869c92041e7c99d9",
+    "faculty-admin-afc-forms.js": "c5184ec004fc1430d28ca02b4e99ca89ac25200e0fda25781bc45a4973329792",
     "faculty-admin-ccc-replacement.js": "2cd2bb1159f7ab68dfe63c40231756d18ce454562a4316215a2150c34f6ac415",
     "lab-session-detail.js": "2028b93e94f214b79886b5ac4d508455aa1c9b915898827226dd7475b738a0c6",
     "calendar-activity-placement.js": "c44c3453bac3def22ba41800c6b7415c2d4087738ca34c9f87653f68dfa98bc8",

@@ -630,6 +630,7 @@
       afcFormCapabilities(){return request('/api/v1/afc-forms/capabilities');},
       listAfcForms(input={}){const q=new URLSearchParams();for(const k of ['facultyId','cursor','limit'])if(input[k]!=null)q.set(k,String(input[k]));return request('/api/v1/afc-forms?'+q);},
       uploadAfcForm(input={}){return request('/api/v1/afc-forms',{method:'POST',body:pickFields(input,['facultyId','requestId','fileName','contentType','fileBase64'])});},
+      uploadAfcFormWithHyperlinkRemoval(input={}){return request('/api/v1/afc-forms',{method:'POST',body:{...pickFields(input,['facultyId','requestId','fileName','contentType','fileBase64']),stripHyperlinks:true}});},
       getAfcFormDocument(id){return requestBinary('/api/v1/afc-forms/'+encodeURIComponent(String(id))+'/document');},
       cccReplacementCapabilities(){return request('/api/v1/ccc-replacements/capabilities');},
       cccReplacementTemplate(){return request('/api/v1/ccc-replacements/template');},

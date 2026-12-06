@@ -1,6 +1,12 @@
 # PAWS Beta — Verified Source Checkpoint
 
 
+## AFC PDF upload hyperlink sanitization
+
+The Owner authorized merging and releasing open Beta PRs after their normal gates pass. This proposed freeze for [PR #182](https://github.com/Alex1122341/Teaching-assignment-azure/pull/182) binds exact product `0deb8639ff76e33f8786dd499e9dc88806cd15ab`. The delta from the Availability anchor is two protected frontend assets and three existing AFC API modules. The protected inventories and prior review records are preserved.
+
+Require independent review of this exact product and governance, green PR and exact-main CI, and the approved University runtime release and rollback checks. Release the compatible API before the new Hosting client. Existing clients that omit `stripHyperlinks` retain their previous validation and upload bytes. Mixed browser assets prevent uploading until reload. Reverting to an API that lacks support for the flag requires closing AFC writes until a compatible API is restored and any pending upload idempotency keys can be reconciled. No AFC schema changes are required.
+
 ## 2026-12-05 Availability search disclosure
 
 The Owner requested Beta publication on 2026-12-05. The proposed freeze binds product `fd2b67ce342f37450cd4cc7abd839b85c9633114` and changes one protected frontend asset, `faculty-availability.js`. The prior Availability anchor and its review history remain intact. Desktop and mobile Chromium confirmed visible search, automatic expansion, retained manual picks and self-service scope with synthetic data.

@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='fd2b67ce342f37450cd4cc7abd839b85c9633114';
+const BASELINE_COMMIT='0deb8639ff76e33f8786dd499e9dc88806cd15ab';
 const PROTECTED_STATIC_COUNT=97;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1119,4 +1119,30 @@ test('Availability search disclosure promotion binds only the reviewed frontend 
  for(const file of apiInputs)assert.ok(api.readBaselineFile({root,baselineCommit:previous,file}).equals(
   api.readBaselineFile({root,baselineCommit:product,file})
  ),file);
+});
+
+test('AFC PDF upload promotion binds only the two clients and three API modules',()=>{
+ const previous='fd2b67ce342f37450cd4cc7abd839b85c9633114',product='0deb8639ff76e33f8786dd499e9dc88806cd15ab';
+ const api=require('../tools/beta-api-freeze');
+ execFileSync('git',['merge-base','--is-ancestor',previous,product],{cwd:root});
+ execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+ const staticFiles=historicalStaticPaths(previous);
+ assert.equal(staticFiles.length,97);
+ assert.deepEqual(historicalStaticPaths(product),staticFiles);
+ const changedStatic=staticFiles.filter(file=>!freeze.readBaselineFile({root,baselineCommit:previous,file}).equals(
+  freeze.readBaselineFile({root,baselineCommit:product,file})
+  ));
+ assert.deepEqual(changedStatic.sort(),['faculty-admin-afc-forms.js','paws-data-client.js']);
+ const runtime=historicalApiPaths(previous);
+ assert.deepEqual(historicalApiPaths(product),runtime);
+ const protectedApi=[...new Set([...runtime,...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES])];
+ assert.equal(protectedApi.length,140);
+ const changedApi=protectedApi.filter(file=>!api.readBaselineFile({root,baselineCommit:previous,file}).equals(
+  api.readBaselineFile({root,baselineCommit:product,file})
+  ));
+ assert.deepEqual(changedApi.sort(),[
+  'server/src/afc/afc-form-api.js',
+  'server/src/afc/afc-form-pdf-worker.js',
+  'server/src/afc/afc-form-pdf.js',
+ ]);
 });

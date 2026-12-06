@@ -42,8 +42,9 @@
     button('id="availability-clear"', 'Clear All', 'btn btn-small'),
     '<label id="availability-inactive-label" class="availability-check" hidden><input id="availability-inactive" type="checkbox"> Include inactive Faculty</label></div>',
     '<div id="availability-chips" class="availability-chips" aria-label="Selected Faculty"></div>',
+    '<div class="availability-picker"><label for="availability-faculty">Search Faculty</label>' +
+      '<input id="availability-faculty" class="input" type="search" autocomplete="off" maxlength="128" placeholder="Search by name" aria-controls="availability-faculty-options"></div>',
     '<details class="availability-picker" id="availability-picker"><summary>Find and select Faculty</summary>',
-    '<label for="availability-faculty">Search Faculty</label><input id="availability-faculty" class="input" type="search" autocomplete="off" maxlength="128" placeholder="Search by name">',
     '<div id="availability-faculty-options" class="availability-options" role="group" aria-label="Faculty search results"></div></details>',
     '<div id="availability-roster-status" class="aux-note" role="status"></div>',
     button('id="availability-retry-roster" hidden', 'Retry Faculty list', 'btn btn-small'), '</div>',
@@ -582,6 +583,7 @@
     listen('faculty', 'input', () => {
       cancelRoster();
       showRosterLoading();
+      if ($('faculty').value.trim()) $('picker').open = true;
       rosterTimer = root.setTimeout(() => {
         rosterTimer = null;
         loadRoster(true);
@@ -682,6 +684,7 @@
       view = 'summary';
       $('inactive').checked = false;
       $('faculty').value = '';
+      $('picker').open = false;
       set('roster-status', '');
       $('retry-roster').hidden = true;
       clearResult();

@@ -1,5 +1,12 @@
 # PAWS Beta — Verified Source Checkpoint
 
+
+## 2026-12-05 Availability search disclosure
+
+The Owner requested Beta publication on 2026-12-05. The proposed freeze binds product `fd2b67ce342f37450cd4cc7abd839b85c9633114` and changes one protected frontend asset, `faculty-availability.js`. The prior Availability anchor and its review history remain intact. Desktop and mobile Chromium confirmed visible search, automatic expansion, retained manual picks and self-service scope with synthetic data.
+
+Live API release `281b421ade710e0824308aa986e6b2e7a0b31d93` matched its runtime fingerprint and returned HTTP 200 on both health checks. All 140 protected API inputs match the product. Separate review and exact PR/main CI precede the official static-only Hosting workflow. Preserve the existing API, SQL and gate fingerprint.
+
 ## 2026-12-03 Availability professional search freeze review
 
 The Owner requested release of [PR #180](https://github.com/Alex1122341/Teaching-assignment-azure/pull/180) on 2026-12-03. The governance commit binds the independently checked product head `6cd5d5e60bb8e690ffe874773cec9b848b16a199` and changes only one protected static asset, `faculty-availability.js`. The prior approved anchor `a33496ce650a4bbeb32ecbc3109cb176e58394ca` and its receipt remain in history. The product preserves all protected API and package bytes relative to its base.

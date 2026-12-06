@@ -25,6 +25,12 @@ For mutable facts such as PR heads, CI, live SQL counts, Azure configuration and
 - Build the static bundle with `node tools/build-static.js`. `node tools/build-beta-release.js` still creates the combined `.azure-production/app` + `.azure-production/api` CI artifact consumed by Firebase Hosting and the University Windows API release tooling. Its historical Azure naming and frozen Dockerfile remain for artifact compatibility; ACA/ACR publishing workflows are retired. The Azure Static Web App routing config is no longer staged.
 - A normal push never releases Firebase Hosting; P1 release is the authorized `firebase deploy --only hosting --project tester-teaching` after exact-main CI is green. Do not deploy Firestore rules, indexes, or Functions as part of Hosting release.
 
+## Release authorization and completion
+
+- When the Owner says `上线` or `直接上线` for the current change, treat that as release authorization for that change. The default destination in this repository is PAWS Beta Live at `https://tester-teaching.web.app`. Use a different destination only when the Owner names it.
+- Continue the authorized release through review, merge, exact-main CI, deployment and live verification. Confirm the deployed version and the affected user workflow before reporting completion. Resolve recoverable failures within the current authorization.
+- Release authorization leaves independent review, CI, access and change-control requirements in force. If a required approval or authorized access blocks further progress, report the exact blocker and the release steps already completed.
+
 ## Frozen runtime contract
 
 - The immutable static/API freeze is promoted only through an explicit reviewed governance commit anchored to the accepted product commit. P1's protected static and API runtime changes require their own separately reviewed freeze promotion in the same coherent PR; never add drift exceptions or silently move the anchor.

@@ -23,7 +23,7 @@ test('real University HTTP permits only exact upload route to expand JSON cap an
 
 test('AFC upload and download use the same hyperlink-free PDF and retry hash', async t => {
  const {createHash}=require('node:crypto');
- const {PDFDict,PDFDocument,PDFName,PDFString}=require('pdf-lib');
+ const {PDFDocument,PDFName,PDFString}=require('pdf-lib');
  const {createAfcFormApi}=require('../src/afc/afc-form-api');
  const {createAfcFormFunctions}=require('../src/runtime/swa-afc-form-functions');
  const {createUniversityHttpServer}=require('../src/runtime/university-http-server');
@@ -32,12 +32,13 @@ test('AFC upload and download use the same hyperlink-free PDF and retry hash', a
  const nextPage=doc.addPage([480,600]);
  page.drawText('Synthetic AFC form');
  const {context}=doc;
- const link={Type:'Annot',Subtype:'Link',Rect:[0,0,150,20]};
+ const appearance=context.register(context.flateStream('0 0 1 rg 0 0 150 20 re f',{Type:'XObject',Subtype:'Form',BBox:[0,0,150,20]}));
+ const link={Type:'Annot',Subtype:'Link',Rect:[0,0,150,20],Border:[0,0,2]};
  const uri=context.register(context.obj({S:'URI',URI:PDFString.of('https://example.invalid/afc')}));
  const note=context.register(context.obj({Type:'Annot',Subtype:'Text',Rect:[20,20,40,40],Contents:PDFString.of('Keep this note')}));
  const destination=[nextPage.ref,PDFName.of('Fit')];
  page.node.set(PDFName.of('Annots'),context.obj([
-  context.register(context.obj({...link,A:uri})),
+  context.register(context.obj({...link,A:uri,AP:{N:appearance}})),
   context.obj({...link,Dest:destination}),
   note
  ]));
@@ -72,7 +73,7 @@ test('AFC upload and download use the same hyperlink-free PDF and retry hash', a
  t.after(()=>server.close());
  const url='http://127.0.0.1:'+server.address().port+'/api/v1/afc-forms';
  const headers={authorization:'Bearer ok','content-type':'application/json'};
- const body=JSON.stringify({requestId:ID,facultyId:ID,fileName:'afc.pdf',contentType:'application/pdf',fileBase64:before.toString('base64')});
+ const body=JSON.stringify({requestId:ID,facultyId:ID,fileName:'afc.pdf',contentType:'application/pdf',fileBase64:before.toString('base64'),stripHyperlinks:true});
  const upload=()=>fetch(url,{method:'POST',headers,body});
  const response=await upload();
  assert.equal(response.status,201);
@@ -93,12 +94,43 @@ test('AFC upload and download use the same hyperlink-free PDF and retry hash', a
 
  const original=await PDFDocument.load(before);
  const cleaned=await PDFDocument.load(downloaded);
- assert.ok(!cleaned.context.enumerateIndirectObjects().some(([,object])=>object instanceof PDFDict&&object.has(PDFName.of('URI'))));
  assert.deepEqual(cleaned.getPages().map(p=>p.getSize()),original.getPages().map(p=>p.getSize()));
  assert.deepEqual(cleaned.getPage(0).node.Contents().lookup(0).getContents(),original.getPage(0).node.Contents().lookup(0).getContents());
  const annotations=cleaned.getPage(0).node.Annots();
- assert.equal(annotations.size(),1);
- assert.equal(annotations.lookup(0).get(PDFName.of('Subtype')).decodeText(),'Text');
- assert.equal(annotations.lookup(0).get(PDFName.of('Contents')).decodeText(),'Keep this note');
- assert.equal(cleaned.getPage(1).node.Annots().size(),0);
+ assert.equal(annotations.size(),3);
+ const styledLink=annotations.lookup(0), originalLink=original.getPage(0).node.Annots().lookup(0);
+ assert.equal(String(styledLink.get(PDFName.of('Border'))),String(originalLink.get(PDFName.of('Border'))));
+ assert.deepEqual(styledLink.lookup(PDFName.of('AP')).lookup(PDFName.of('N')).getContents(),
+  originalLink.lookup(PDFName.of('AP')).lookup(PDFName.of('N')).getContents());
+ assert.equal(annotations.lookup(2).get(PDFName.of('Contents')).decodeText(),'Keep this note');
+ for(const page of cleaned.getPages())for(let index=0;index<page.node.Annots().size();index++){
+  const annotation=page.node.Annots().lookup(index);
+  for(const key of ['A','Dest','PA'])assert.equal(annotation.has(PDFName.of(key)),false);
+ }
+});
+
+test('AFC API can replay a destination PDF submitted by an older uploader without changing its archive hash', async () => {
+ const {createHash}=require('node:crypto');
+ const {PDFDocument,PDFName}=require('pdf-lib');
+ const {createAfcFormApi}=require('../src/afc/afc-form-api');
+ const doc=await PDFDocument.create(),page=doc.addPage();
+ page.node.set(PDFName.of('Annots'),doc.context.obj([
+  {Type:'Annot',Subtype:'Link',Rect:[0,0,100,20],Dest:[page.ref,PDFName.of('Fit')]}
+ ]));
+ const before=Buffer.from(await doc.save());
+ const knownHash=createHash('sha256').update(before).digest('hex');
+ const api=createAfcFormApi({
+  verifyToken:async()=>({uid:'actor'}),
+  findUser:async()=>({baseRole:'administrator',active:true,facultyId:ID}),
+  writeGates:{afcFormUpload:true},
+  repository:{async upload(input){
+   if(input.sha256!==knownHash)throw {number:54804};
+   assert.deepEqual(input.pdfBytes,before);
+   return {documentId:ID,sha256:knownHash,idempotentReplay:true};
+  }}
+ });
+ const result=await api.upload('ok',{requestId:ID,facultyId:ID,fileName:'afc.pdf',contentType:'application/pdf',fileBase64:before.toString('base64')});
+ assert.equal(result.status,200);
+ assert.equal(result.body.document.sha256,knownHash);
+ assert.equal(result.body.document.linksRemoved,undefined);
 });

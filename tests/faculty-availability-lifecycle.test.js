@@ -65,7 +65,7 @@ function fixture(overrides = {}, { self = false } = {}) {
     callback?.();
     await tick();
   };
-  return { controller, $, choose, click, submit, calls, pending, downloads, runRosterTimer };
+  return { controller, host, $, choose, click, submit, calls, pending, downloads, runRosterTimer };
 }
 
 test('faculty searches and removable chips use IDs, preserve duplicate names, and query all active in one call', async () => {
@@ -92,6 +92,39 @@ test('faculty searches and removable chips use IDs, preserve duplicate names, an
   await h.$('clear').fire('click');
   assert.equal(h.$('selected-count').textContent, '0 selected');
   assert.equal(h.$('result').hidden, true);
+});
+
+test('Faculty search stays outside the collapsed picker and opens results as the user types', async () => {
+  const h = fixture({
+    async facultyAvailabilityRoster(includeInactive, query) {
+      return { faculty: query === 'Small Animal' ? [first] : [first, second], canSelectAll: true };
+    }
+  });
+  await h.controller.open();
+  const search = h.host.innerHTML.indexOf('id="availability-faculty"');
+  const picker = h.host.innerHTML.indexOf('id="availability-picker"');
+  assert.ok(search >= 0 && picker > search, 'the search box is outside the results disclosure');
+  assert.equal(h.$('picker').open, false);
+
+  h.$('faculty').value = '  ';
+  await h.$('faculty').fire('input');
+  assert.equal(h.$('picker').open, false);
+
+  h.$('faculty').value = 'Small Animal';
+  await h.$('faculty').fire('input');
+  assert.equal(h.$('picker').open, true, 'results open without waiting for the roster');
+  await h.runRosterTimer();
+  assert.match(h.$('faculty-options').innerHTML, /Mary Jane/);
+  assert.doesNotMatch(h.$('faculty-options').innerHTML, /Second, Avery/);
+  assert.equal(h.$('selected-count').textContent, '0 selected');
+
+  h.$('picker').open = false;
+  h.$('faculty').value = 'Avery';
+  await h.$('faculty').fire('input');
+  assert.equal(h.$('picker').open, true, 'typing also opens manually collapsed results');
+  h.controller.clear();
+  assert.equal(h.$('picker').open, false);
+  assert.equal(h.$('faculty').value, '');
 });
 
 test('professional matches remain visible across server search, paging, and manual selection', async () => {

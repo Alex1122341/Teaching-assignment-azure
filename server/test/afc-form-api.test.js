@@ -17,7 +17,7 @@ test('AFC forms authorize every metadata/download call and strip private reposit
  const h=harness();const r=await h.api.list('ok',{facultyId:ID});assert.equal(r.status,200);assert.doesNotMatch(JSON.stringify(r.body),/secret|createdByUid|privateKey/);assert.equal(h.calls[0].args.actorFirebaseUid,'actor');
 });
 test('AFC forms require strict upload fields, canonical base64, PDF extension and bounded size',async()=>{
- const h=harness();for(const patch of [{actorFirebaseUid:'spoof'},{reason:'private'},{fileName:'../x.pdf'},{fileName:'x.html'},{contentType:'text/html'},{facultyId:'wrong'},{fileBase64:'AB=='},{fileBase64:Buffer.alloc(2097153).toString('base64')}])assert.ok([400,413].includes((await h.api.upload('ok',{...upload,...patch})).status));assert.equal(h.parsed(),0);
+ const h=harness();for(const patch of [{actorFirebaseUid:'spoof'},{reason:'private'},{fileName:'../x.pdf'},{fileName:'x.html'},{contentType:'text/html'},{facultyId:'wrong'},{fileBase64:'AB=='},{stripHyperlinks:false},{fileBase64:Buffer.alloc(2097153).toString('base64')}])assert.ok([400,413].includes((await h.api.upload('ok',{...upload,...patch})).status));assert.equal(h.parsed(),0);
  const r=await h.api.upload('ok',upload);assert.equal(r.status,201);assert.equal(h.parsed(),1);assert.equal(h.calls[0].args.requestId,ID);assert.deepEqual(h.calls[0].args.pdfBytes,bytes);assert.doesNotMatch(JSON.stringify(r.body),/secret/);
 });
 test('download detects mismatched bytes and returns safe fixed errors',async()=>{

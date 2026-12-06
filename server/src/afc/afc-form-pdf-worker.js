@@ -4,7 +4,8 @@ const {PDFArray,PDFBool,PDFDict,PDFDocument,PDFHexString,PDFName,PDFRawStream,PD
 const {createHash}=require('node:crypto');
 
 const MAX_BYTES=2097152;
-const ACTION=PDFName.of('A'), DESTINATION=PDFName.of('Dest'), SUBTYPE=PDFName.of('Subtype');
+const ACTION=PDFName.of('A'), DESTINATION=PDFName.of('Dest'), PREVIOUS_ACTION=PDFName.of('PA');
+const SUBTYPE=PDFName.of('Subtype');
 const ACTION_KIND=PDFName.of('S'), URI=PDFName.of('URI'), TARGET=PDFName.of('D');
 const BYTE_RANGE=PDFName.of('ByteRange'), TYPE=PDFName.of('Type'), IS_MAP=PDFName.of('IsMap');
 const LINK_ACTION_KEYS={
@@ -12,11 +13,10 @@ const LINK_ACTION_KEYS={
  GoTo:new Set(['Type','S','D'])
 };
 
-function linkAction(annotation){
- if(!annotation.has(ACTION))return null;
- const action=annotation.lookup(ACTION,PDFDict);
+function validateLinkAction(annotation,key){
+ const action=annotation.lookup(key,PDFDict);
  const kind=action.lookup(ACTION_KIND,PDFName).decodeText();
- if(kind!=='URI'&&kind!=='GoTo')throw Error();
+ if(kind!=='URI'&&(key!==ACTION||kind!=='GoTo'))throw Error();
  if(action.keys().some(key=>!LINK_ACTION_KEYS[kind].has(key.decodeText())))throw Error();
  const type=action.lookupMaybe(TYPE,PDFName);
  if(type&&type.decodeText()!=='Action')throw Error();
@@ -26,29 +26,28 @@ function linkAction(annotation){
  }else{
   action.lookup(TARGET,PDFArray,PDFName,PDFString,PDFHexString);
  }
- return action;
 }
 
-async function inspect(bytes){
+async function inspect(bytes,stripHyperlinks){
  require('./afc-form-pdf-guards').installPdfGuards();
  if(bytes.length>MAX_BYTES||!/^%PDF-1\.[0-7]/.test(bytes.subarray(0,10).toString('ascii'))||!bytes.subarray(-2048).includes(Buffer.from('%%EOF')))throw Error();
  const pdf=await PDFDocument.load(bytes,{updateMetadata:false,throwOnInvalidObject:true});
  const pages=pdf.getPages(),pageCount=pages.length;
  if(pdf.isEncrypted||pageCount<1||pageCount>100)throw Error();
 
- const links=[],linkActions=new Map(),annotationArrays=new Set();
- for(const page of pages){
-  const annotations=page.node.Annots();
-  if(!annotations||annotationArrays.has(annotations))continue;
-  annotationArrays.add(annotations);
-  for(let index=annotations.size()-1;index>=0;index--){
-   const annotation=annotations.lookup(index);
-   if(!(annotation instanceof PDFDict))continue;
-   const subtype=annotation.lookup(SUBTYPE);
-   if(!(subtype instanceof PDFName)||subtype.decodeText()!=='Link')continue;
-   links.push({annotations,index,annotation});
-   const action=linkAction(annotation);
-   if(action)linkActions.set(annotation,action);
+ const links=new Set();
+ if(stripHyperlinks){
+  for(const page of pages){
+   const annotations=page.node.Annots();
+   if(!annotations)continue;
+   for(let index=0;index<annotations.size();index++){
+    const annotation=annotations.lookup(index);
+    if(!(annotation instanceof PDFDict)||annotation.lookup(SUBTYPE)!==PDFName.of('Link')||links.has(annotation))continue;
+    if(![ACTION,DESTINATION,PREVIOUS_ACTION].some(key=>annotation.has(key)))continue;
+    if(annotation.has(ACTION))validateLinkAction(annotation,ACTION);
+    if(annotation.has(PREVIOUS_ACTION))validateLinkAction(annotation,PREVIOUS_ACTION);
+    links.add(annotation);
+   }
   }
  }
 
@@ -65,29 +64,25 @@ async function inspect(bytes){
    if(dict.has(BYTE_RANGE))signed=true;
    for(const [key,item]of dict.entries()){
     const name=key.decodeText();
-    if(forbidden.has(name)&&!(name==='A'&&linkActions.has(dict)))throw Error();
+    if(forbidden.has(name)&&!(name==='A'&&links.has(dict)))throw Error();
     visit(item);
    }
   }else if(typeof value.asArray==='function'){
    for(const item of value.asArray())visit(item);
   }
  }
- // Inspect the whole input before detaching anything so forbidden content in a link
- // annotation or an indirect action is still checked.
+ // Check the whole original object graph, including actions that will be detached.
  for(const [,object]of pdf.context.enumerateIndirectObjects())visit(object);
 
  let rewritten;
- if(links.length){
-  // Rewriting signed bytes would invalidate the signature.
+ if(links.size){
+  // Keep signatures intact. Removing a signed target requires a new signature.
   if(signed)throw Object.assign(Error(),{code:'SIGNED_PDF_LINKS'});
-  for(const {annotations,index,annotation}of links){
-   annotations.remove(index);
+  for(const annotation of links){
+   // Preserve borders and appearance streams. Only remove navigation.
    annotation.delete(ACTION);
    annotation.delete(DESTINATION);
-  }
-  // pdf-lib serializes even unreferenced indirect objects. Clear detached actions too.
-  for(const action of linkActions.values()){
-   for(const key of action.keys())action.delete(key);
+   annotation.delete(PREVIOUS_ACTION);
   }
   rewritten=await pdf.save({addDefaultPage:false,updateFieldAppearances:false});
   if(rewritten.length>MAX_BYTES)throw Error();
@@ -101,7 +96,7 @@ async function inspect(bytes){
  };
 }
 
-inspect(Buffer.from(workerData)).then(
+inspect(Buffer.from(workerData.bytes),workerData.stripHyperlinks).then(
  metadata=>parentPort.postMessage({ok:true,metadata}),
  error=>parentPort.postMessage({ok:false,code:error?.code==='SIGNED_PDF_LINKS'?error.code:'INVALID_PDF'})
 );

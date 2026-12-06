@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='f8f1100e2ebe3ddbfdf9228479f43e1556f95e0f';
+const BASELINE_COMMIT='fd2b67ce342f37450cd4cc7abd839b85c9633114';
 const PROTECTED_STATIC_COUNT=97;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1105,18 +1105,18 @@ test('Dashboard archive restoration promotes only one reviewed protected fronten
  assert.match(ui,/historyArchiveStartUtc/);
 });
 
-test('AFC hyperlink removal changes only the authorized uploader and three API modules',()=>{
- const previous='6cd5d5e60bb8e690ffe874773cec9b848b16a199',product='f8f1100e2ebe3ddbfdf9228479f43e1556f95e0f';
+test('Availability search disclosure promotion binds only the reviewed frontend file',()=>{
+ const previous='6cd5d5e60bb8e690ffe874773cec9b848b16a199',product='fd2b67ce342f37450cd4cc7abd839b85c9633114';
  const api=require('../tools/beta-api-freeze.js');
  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
  const staticFiles=historicalStaticPaths(previous);
  assert.deepEqual(historicalStaticPaths(product),staticFiles);
- assert.deepEqual(staticFiles.filter(file=>!freeze.readBaselineFile({root,baselineCommit:previous,file}).equals(freeze.readBaselineFile({root,baselineCommit:product,file}))),[
-  'faculty-admin-afc-forms.js'
- ]);
+ assert.deepEqual(staticFiles.filter(file=>!freeze.readBaselineFile({root,baselineCommit:previous,file}).equals(
+  freeze.readBaselineFile({root,baselineCommit:product,file})
+ )),['faculty-availability.js']);
  const apiInputs=historicalApiPaths(previous);
  assert.deepEqual(historicalApiPaths(product),apiInputs);
- assert.deepEqual(apiInputs.filter(file=>!api.readBaselineFile({root,baselineCommit:previous,file}).equals(api.readBaselineFile({root,baselineCommit:product,file}))).sort(),[
-  'server/src/afc/afc-form-api.js','server/src/afc/afc-form-pdf-worker.js','server/src/afc/afc-form-pdf.js'
- ]);
+ for(const file of apiInputs)assert.ok(api.readBaselineFile({root,baselineCommit:previous,file}).equals(
+  api.readBaselineFile({root,baselineCommit:product,file})
+ ),file);
 });

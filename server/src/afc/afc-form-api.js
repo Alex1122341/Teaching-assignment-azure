@@ -38,12 +38,13 @@ function createAfcFormApi({verifyToken,findUser,repository,writeGates={},validat
    if(!Array.isArray(r.documents)||r.documents.some(d=>typeof d.facultyId!=='string'||d.facultyId.toLowerCase()!==q.facultyId.toLowerCase()))throw Error();return {status:200,body:{documents:r.documents.map(metadata),nextCursor:r.nextCursor??null}};
   }),
   upload:(token,p)=>run(token,true,async actorFirebaseUid=>{
-   if(!onlyKeys(p,['requestId','facultyId','fileName','contentType','fileBase64'])||!id(p.requestId)||!id(p.facultyId)||typeof p.fileName!=='string'||!p.fileName||p.fileName.length>180||! /^(?!\s)[^\\/:*?"<>|\x00-\x1f]+\.pdf$/i.test(p.fileName)||p.contentType!=='application/pdf'||typeof p.fileBase64!=='string')return invalid();
+   if(!onlyKeys(p,['requestId','facultyId','fileName','contentType','fileBase64','stripHyperlinks'])||!id(p.requestId)||!id(p.facultyId)||typeof p.fileName!=='string'||!p.fileName||p.fileName.length>180||! /^(?!\s)[^\\/:*?"<>|\x00-\x1f]+\.pdf$/i.test(p.fileName)||p.contentType!=='application/pdf'||typeof p.fileBase64!=='string')return invalid();
+   if(p.stripHyperlinks!==undefined&&p.stripHyperlinks!==true)return invalid();
    if(p.fileBase64.length>2796204)return fail(413,'DOCUMENT_TOO_LARGE','PDF must be at most2MiB.');
    if(!p.fileBase64||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(p.fileBase64))return invalid();
    const pdfBytes=Buffer.from(p.fileBase64,'base64');if(!pdfBytes.length||pdfBytes.toString('base64')!==p.fileBase64)return invalid();
    if(pdfBytes.length>MAX_FORM_BYTES)return fail(413,'DOCUMENT_TOO_LARGE','PDF must be at most2MiB.');
-   const {pdfBytes:cleanedBytes,...checked}=await validatePdf(pdfBytes);
+   const {pdfBytes:cleanedBytes,...checked}=await validatePdf(pdfBytes,{stripHyperlinks:p.stripHyperlinks===true});
    const r=await repository.upload({actorFirebaseUid,requestId:p.requestId,facultyId:p.facultyId,fileName:p.fileName,pdfBytes:cleanedBytes??pdfBytes,...checked});
    const document=metadata(r);
    if(cleanedBytes)document.linksRemoved=true;

@@ -1,11 +1,11 @@
 # PAWS Beta — Verified Source Checkpoint
 
 
-## 2026-12-04 AFC PDF hyperlink removal
+## 2026-12-05 Availability search disclosure
 
-The Owner requested release of this AFC change on 2026-12-04. The proposed freeze binds product `f8f1100e2ebe3ddbfdf9228479f43e1556f95e0f` and retains the prior exact Availability anchor and historical receipts. The protected delta is one upload UI script and three AFC PDF API modules. No SQL migration accompanies the change.
+The Owner requested Beta publication on 2026-12-05. The proposed freeze binds product `fd2b67ce342f37450cd4cc7abd839b85c9633114` and changes one protected frontend asset, `faculty-availability.js`. The prior Availability anchor and its review history remain intact. Desktop and mobile Chromium confirmed visible search, automatic expansion, retained manual picks and self-service scope with synthetic data.
 
-Synthetic Chromium verified upload, archive confirmation and download. The removed link annotation left identical extracted text and page rendering. Digital signatures are protected from rewriting. Separate review of this freeze promotion, exact PR/main CI, and University runtime acceptance precede coordinated API and Hosting publication. Existing upload clients compare the selected and archived sizes, so coordinate the write gate during the release to avoid ambiguous confirmations.
+Live API release `281b421ade710e0824308aa986e6b2e7a0b31d93` matched its runtime fingerprint and returned HTTP 200 on both health checks. All 140 protected API inputs match the product. Separate review and exact PR/main CI precede the official static-only Hosting workflow. Preserve the existing API, SQL and gate fingerprint.
 
 ## 2026-12-03 Availability professional search freeze review
 

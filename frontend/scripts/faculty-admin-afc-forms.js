@@ -28,7 +28,7 @@
    const g=generation,u=uid(),file=selected,boundFaculty=facultyId,boundKey=key;busy=true;message='Validating and uploading PDF…';render();
    try{
     const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size||bytes.byteLength>2097152)throw Error('The selected file changed. Select it again.');if(!current(g,u))return;
-    const r=await api.uploadAfcForm({requestId:boundKey,facultyId:boundFaculty,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes)});if(!current(g,u))return;
+    const r=await api.uploadAfcForm({requestId:boundKey,facultyId:boundFaculty,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes),stripHyperlinks:true});if(!current(g,u))return;
     if(!r.document?.documentId||r.document.fileName!==file.name||!archiveSizeConfirmed(r.document,file))throw Error('Upload response was incomplete.');
     success=r.document;selected=null;key='';cursor=null;message=success.linksRemoved?'Uploaded and confirmed. Hyperlinks removed.':'Uploaded and confirmed. Existing absence and approval records are unchanged.';
     try{const listed=await api.listAfcForms({facultyId:boundFaculty,limit:25});if(current(g,u)){documents=listed.documents;cursor=listed.nextCursor;}}catch(_){if(current(g,u))message+=' Document list refresh unavailable; use the confirmed download link.';}
@@ -52,7 +52,7 @@
   catch (_) { throw Object.assign(Error('Could not read this file. Select the PDF again.'),{status:400}); }
   checkContext();
   if(bytes.byteLength!==file.size||bytes.byteLength>2097152)throw Object.assign(Error('The PDF changed. Select it again.'),{status:400});
-  const {document}=await api.uploadAfcForm({requestId,facultyId,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes)});
+  const {document}=await api.uploadAfcForm({requestId,facultyId,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes),stripHyperlinks:true});
   checkContext();
   if(!validId(document?.documentId)||document.facultyId?.toLowerCase()!==facultyId.toLowerCase()||
      document.fileName!==file.name||!archiveSizeConfirmed(document,file))throw Error('Archive confirmation is incomplete. Retry the same original.');

@@ -52,7 +52,7 @@ test('the hyperlink exception stays limited to page links and rejects chained or
   const page=doc.addPage();
   const note=doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[0,0,100,20],A:uri,...override});
   page.node.set(PDFName.of('Annots'),doc.context.obj([note]));
-  await assert.rejects(validateAfcFormPdf(Buffer.from(await doc.save())),{code:'INVALID_PDF'});
+  await assert.rejects(validateAfcFormPdf(Buffer.from(await doc.save()),{stripHyperlinks:true}),{code:'INVALID_PDF'});
  }
 });
 
@@ -69,5 +69,23 @@ test('signed PDFs retain exact bytes and get a specific error if links would req
  assert.equal(intact.sha256,createHash('sha256').update(original).digest('hex'));
  const link=doc.context.obj({Type:'Annot',Subtype:'Link',Rect:[0,0,100,20],Dest:[page.ref,PDFName.of('Fit')]});
  page.node.set(PDFName.of('Annots'),doc.context.obj([link]));
- await assert.rejects(validateAfcFormPdf(Buffer.from(await doc.save())),{code:'SIGNED_PDF_LINKS'});
+ await assert.rejects(validateAfcFormPdf(Buffer.from(await doc.save()),{stripHyperlinks:true}),{code:'SIGNED_PDF_LINKS'});
+});
+
+
+test('legacy clients preserve the exact hash of accepted destination links across a cutover',async()=>{
+ const {validateAfcFormPdf}=require(file);
+ const {createHash}=require('node:crypto');
+ const doc=await PDFDocument.create();
+ const page=doc.addPage();
+ page.node.set(PDFName.of('Annots'),doc.context.obj([
+  {Type:'Annot',Subtype:'Link',Rect:[0,0,100,20],Dest:[page.ref,PDFName.of('Fit')]}
+ ]));
+ const original=Buffer.from(await doc.save());
+ const unchanged=await validateAfcFormPdf(original);
+ assert.equal(unchanged.pdfBytes,undefined);
+ assert.equal(unchanged.sha256,createHash('sha256').update(original).digest('hex'));
+ const cleaned=await validateAfcFormPdf(original,{stripHyperlinks:true});
+ assert.ok(Buffer.isBuffer(cleaned.pdfBytes));
+ assert.notEqual(cleaned.sha256,unchanged.sha256);
 });

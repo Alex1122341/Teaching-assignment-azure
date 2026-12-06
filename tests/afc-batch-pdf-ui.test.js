@@ -31,7 +31,7 @@ function fixture(overrides={}) {
   }};
   const api = {
     afcFormCapabilities: async()=>({upload:true}),
-    uploadAfcForm: async input=>{
+    uploadAfcFormWithHyperlinkRemoval: async input=>{
       uploads.push(input);
       return {document:{documentId:docId, facultyId, fileName:input.fileName, byteLength:4}};
     },
@@ -45,8 +45,8 @@ function fixture(overrides={}) {
 
 test('a preselected file can be uploaded from the confirmed receipt without reselecting it',async()=>{
   const f = fixture();
-  const upload = f.api.uploadAfcForm;
-  f.api.uploadAfcForm = async input => {
+  const upload = f.api.uploadAfcFormWithHyperlinkRemoval;
+  f.api.uploadAfcFormWithHyperlinkRemoval = async input => {
     const receipt = await upload(input);
     return {document:{...receipt.document,byteLength:6,linksRemoved:true}};
   };
@@ -77,9 +77,9 @@ test('the selected saved row gets its own PDF, even when another row has the sam
 
 test('an uncertain upload retries with the same key and a failed link retries without uploading again',async()=>{
   const f = fixture();
-  const upload = f.api.uploadAfcForm, link = f.api.linkAfcBatchPdf;
+  const upload = f.api.uploadAfcFormWithHyperlinkRemoval, link = f.api.linkAfcBatchPdf;
   const keys = [];
-  f.api.uploadAfcForm = async input=>{
+  f.api.uploadAfcFormWithHyperlinkRemoval = async input=>{
     keys.push(input.requestId);
     if(keys.length===1)throw Error('Network interrupted');
     return upload(input);
@@ -104,8 +104,8 @@ test('read-only access, a changed identity, and a mismatched link receipt cannot
   await denied.show();denied.controller.select(recordA,makeFile());await denied.controller.attach(recordA);
   assert.equal(denied.uploads.length,0);
   const f = fixture();
-  const upload = f.api.uploadAfcForm;
-  f.api.uploadAfcForm = async input=>{const result=await upload(input);f.switchAccount();return result;};
+  const upload = f.api.uploadAfcFormWithHyperlinkRemoval;
+  f.api.uploadAfcFormWithHyperlinkRemoval = async input=>{const result=await upload(input);f.switchAccount();return result;};
   await f.show();f.controller.select(recordA,makeFile());await f.controller.attach(recordA);
   assert.equal(f.links.length,0);
   const mismatch = fixture({linkAfcBatchPdf:async input=>({...input,afcRecordId:recordB})});

@@ -2,6 +2,8 @@
  'use strict';
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const base64=bytes=>{if(typeof Buffer!=='undefined')return Buffer.from(bytes).toString('base64');let s='';const b=new Uint8Array(bytes);for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode(...b.subarray(i,i+32768));return btoa(s);};
+ const supportsHyperlinkRemoval=api=>typeof api.uploadAfcFormWithHyperlinkRemoval==='function';
+ const reloadForUpload='Reload this page to enable AFC PDF uploads.';
  function archiveSizeConfirmed(document,file){
   const length=document.byteLength;
   return length===file.size||(document.linksRemoved===true&&Number.isInteger(length)&&length>0&&length<=2097152);
@@ -19,16 +21,16 @@
    bind('[data-form-faculty]','onchange',e=>chooseFaculty(e.target.value));bind('[data-form-file]','onchange',e=>selectFile(e.target.files?.[0]));bind('[data-form-upload]','onclick',upload);bind('[data-form-more]','onclick',()=>list(true));bind('[data-form-success]','onclick',()=>getDocument(success?.documentId));
    for(const n of host.querySelectorAll('[data-form-download]'))n.onclick=()=>getDocument(n.getAttribute('data-form-download'));
   }
-  async function open(){const u=uid();if(openedUid!==u)clear();else if(busy){render();return;}openedUid=u;const g=++generation;enabled=false;read=false;success=null;documents=[];render();try{const caps=await api.afcFormCapabilities();if(current(g,u)){read=caps.read===true;enabled=caps.upload===true;render();if(facultyId&&read)await list();}}catch(_){if(current(g,u)){selected=null;key='';message='Document access is unavailable.';render();}}}
+  async function open(){const u=uid();if(openedUid!==u)clear();else if(busy){render();return;}openedUid=u;const g=++generation;enabled=false;read=false;success=null;documents=[];render();try{const caps=await api.afcFormCapabilities();if(current(g,u)){read=caps.read===true;enabled=caps.upload===true&&supportsHyperlinkRemoval(api);if(caps.upload&&!enabled)message=reloadForUpload;render();if(facultyId&&read)await list();}}catch(_){if(current(g,u)){selected=null;key='';message='Document access is unavailable.';render();}}}
   async function chooseFaculty(id){if(busy)return;generation++;facultyId=getFaculty().some(r=>r.facultyId===id&&r.active!==false)?id:'';selected=null;key='';success=null;documents=[];cursor=null;message='';render();if(facultyId)await list();}
   async function list(more=false){if(!read||!facultyId||busy)return;const g=generation,u=uid();busy=true;render();try{const r=await api.listAfcForms({facultyId,limit:25,...(more&&cursor?{cursor}:{})});if(current(g,u)){documents=more?[...documents,...r.documents]:r.documents;cursor=r.nextCursor;}}catch(_){if(current(g,u))message='Documents could not be loaded.';}finally{if(current(g,u)){busy=false;render();}}}
-  async function selectFile(file){if(busy)return;selected=null;key='';success=null;message='';if(file){if(!enabled||!facultyId)message='Select a faculty member and verify upload permission first.';else if(!/^(?!\s)[^\\/:*?"<>|\x00-\x1f]+\.pdf$/i.test(file.name)||file.name.length>180||(file.type&&file.type!=='application/pdf')||file.size<1||file.size>2097152)message='Choose a PDF up to2MiB.';else{selected=file;key=randomUUID();}}render();}
+  async function selectFile(file){if(busy)return;selected=null;key='';success=null;message='';if(file){if(!enabled||!facultyId)message=!supportsHyperlinkRemoval(api)?reloadForUpload:'Select a faculty member and verify upload permission first.';else if(!/^(?!\s)[^\\/:*?"<>|\x00-\x1f]+\.pdf$/i.test(file.name)||file.name.length>180||(file.type&&file.type!=='application/pdf')||file.size<1||file.size>2097152)message='Choose a PDF up to2MiB.';else{selected=file;key=randomUUID();}}render();}
   async function upload(){
    if(busy||!enabled||!read||!selected||!facultyId)return;
    const g=generation,u=uid(),file=selected,boundFaculty=facultyId,boundKey=key;busy=true;message='Validating and uploading PDF…';render();
    try{
     const bytes=await file.arrayBuffer();if(bytes.byteLength!==file.size||bytes.byteLength>2097152)throw Error('The selected file changed. Select it again.');if(!current(g,u))return;
-    const r=await api.uploadAfcForm({requestId:boundKey,facultyId:boundFaculty,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes),stripHyperlinks:true});if(!current(g,u))return;
+    const r=await api.uploadAfcFormWithHyperlinkRemoval({requestId:boundKey,facultyId:boundFaculty,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes)});if(!current(g,u))return;
     if(!r.document?.documentId||r.document.fileName!==file.name||!archiveSizeConfirmed(r.document,file))throw Error('Upload response was incomplete.');
     success=r.document;selected=null;key='';cursor=null;message=success.linksRemoved?'Uploaded and confirmed. Hyperlinks removed.':'Uploaded and confirmed. Existing absence and approval records are unchanged.';
     try{const listed=await api.listAfcForms({facultyId:boundFaculty,limit:25});if(current(g,u)){documents=listed.documents;cursor=listed.nextCursor;}}catch(_){if(current(g,u))message+=' Document list refresh unavailable; use the confirmed download link.';}
@@ -52,7 +54,7 @@
   catch (_) { throw Object.assign(Error('Could not read this file. Select the PDF again.'),{status:400}); }
   checkContext();
   if(bytes.byteLength!==file.size||bytes.byteLength>2097152)throw Object.assign(Error('The PDF changed. Select it again.'),{status:400});
-  const {document}=await api.uploadAfcForm({requestId,facultyId,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes),stripHyperlinks:true});
+  const {document}=await api.uploadAfcFormWithHyperlinkRemoval({requestId,facultyId,fileName:file.name,contentType:'application/pdf',fileBase64:base64(bytes)});
   checkContext();
   if(!validId(document?.documentId)||document.facultyId?.toLowerCase()!==facultyId.toLowerCase()||
      document.fileName!==file.name||!archiveSizeConfirmed(document,file))throw Error('Archive confirmation is incomplete. Retry the same original.');
@@ -63,9 +65,9 @@
   const uid=()=>String(getUser()?.uid||''),current=(g,u,f)=>generation===g&&uid()===u&&String(getFacultyId()||'')===f;
   const cancelled=()=>Object.assign(Error('The faculty or account changed. Review the AFC form again; any confirmed original remains in its faculty archive.'),{status:409,code:'AFC_CONTEXT_CHANGED'});
   function render(){host.innerHTML=`<section class="afc-record-pdf"><label class="field"><span class="field-label">Archive AFC PDF (optional)</span><input class="input" type="file" accept="application/pdf,.pdf" data-afc-record-pdf ${busy||!enabled||!getFacultyId()?'disabled':''}><span class="aux-note">PDF · up to 2 MiB / 100 pages. Hyperlinks are removed on upload. Records without a PDF show N/A.</span></label>${selected?`<p>${esc(selected.name)} · ${Number(selected.size).toLocaleString()} bytes</p>`:''}${confirmed?`<p>PDF archived: ${esc(confirmed.fileName)}. ${documentAction(confirmed)}<br><small>The AFC record is confirmed only after Create AFC Record succeeds.</small></p>`:''}<p role="status" aria-live="polite">${esc(message||(!enabled?'PDF upload access is unavailable. You may create an AFC record without a PDF.':''))}</p></section>`;const input=host.querySelector('[data-afc-record-pdf]');if(input)input.onchange=e=>selectFile(e.target.files?.[0]);}
-  async function open(){const u=uid();if(openedUid!==u)clear();if(busy)return;openedUid=u;const g=++generation;try{const caps=await api.afcFormCapabilities();if(g===generation&&uid()===u){enabled=caps.upload===true;render();}}catch(_){if(g===generation&&uid()===u){enabled=false;render();}}}
+  async function open(){const u=uid();if(openedUid!==u)clear();if(busy)return;openedUid=u;const g=++generation;try{const caps=await api.afcFormCapabilities();if(g===generation&&uid()===u){enabled=caps.upload===true&&supportsHyperlinkRemoval(api);if(caps.upload&&!enabled)message=reloadForUpload;render();}}catch(_){if(g===generation&&uid()===u){enabled=false;render();}}}
   function facultyChanged(){generation++;busy=false;selected=null;key='';boundFaculty='';confirmed=null;message='';invalid=false;render();}
-  function selectFile(file){if(busy)return;generation++;selected=null;confirmed=null;key='';message='';invalid=false;boundFaculty=String(getFacultyId()||'');if(file){if(!enabled||!validId(boundFaculty)){invalid=true;message='Select the AFC faculty and verify PDF upload permission first.';}else if(!validOriginal(file)){invalid=true;message='Choose a PDF up to 2MiB.';}else{selected=file;key=randomUUID();}}render();}
+  function selectFile(file){if(busy)return;generation++;selected=null;confirmed=null;key='';message='';invalid=false;boundFaculty=String(getFacultyId()||'');if(file){if(!enabled||!validId(boundFaculty)){invalid=true;message=!supportsHyperlinkRemoval(api)?reloadForUpload:'Select the AFC faculty and verify PDF upload permission first.';}else if(!validOriginal(file)){invalid=true;message='Choose a PDF up to 2MiB.';}else{selected=file;key=randomUUID();}}render();}
   async function prepare(facultyId){
    if(invalid)throw Object.assign(Error(message),{status:400,code:'INVALID_DOCUMENT'});
    if(!selected&&!confirmed)return null;
@@ -169,8 +171,8 @@
    try{canUpload=(await api.afcFormCapabilities()).upload===true;}
    catch(_){failure=true;}
    if(epoch!==generation||actor!==uid())return;
-   enabled=canUpload;
-   accessMessage=canUpload?'':failure?'Upload access could not be checked.':'PDF upload is unavailable for this account.';
+   enabled=canUpload&&supportsHyperlinkRemoval(api);
+   accessMessage=canUpload&&!enabled?reloadForUpload:canUpload?'':failure?'Upload access could not be checked.':'PDF upload is unavailable for this account.';
    retry.hidden=!failure;
    retry.onclick=()=>checkAccess(actor);
    for(const row of receipts.values())if(!row.busy&&!row.linked)render(row);

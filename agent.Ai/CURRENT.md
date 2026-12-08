@@ -1,6 +1,16 @@
 # PAWS Beta — Verified Source Checkpoint
 
 
+## University API maintenance and endpoint retirement audit
+
+The audit uses Beta main `e94cb688e41cd9913cc0c496fcc859fc4ef3b050` and the deployed University route layout. The current browser entry points, checked-in tools, CI, operations docs and Beta PR history showed no direct current browser caller for the three client methods below. All three remain callable and retain their tests.
+
+- `POST /api/v1/doe/workflow-preview` remains a tested client contract. The underlying preview service is also called by the separate SWAP workflow.
+- `GET /api/v1/calendar-activity-imports/:batchId` remains an import-detail and recovery contract, with its own SQL operation and acceptance tests.
+- `POST /api/v1/calendar-activities/:activityId/time-evidence` remains the separately gated procedure for resolving uncertain activity times.
+
+No approved route-level usage totals or external client roster were available. Before retiring any of these endpoints, confirm operator and integration usage across an import or teaching cycle, agree a sunset and keep the previous immutable API artifact available as the rollback.
+
 ## AFC PDF upload hyperlink sanitization
 
 The Owner authorized merging and releasing open Beta PRs after their normal gates pass. This proposed freeze for [PR #182](https://github.com/Alex1122341/Teaching-assignment-azure/pull/182) binds exact product `0deb8639ff76e33f8786dd499e9dc88806cd15ab`. The delta from the Availability anchor is two protected frontend assets and three existing AFC API modules. The protected inventories and prior review records are preserved.

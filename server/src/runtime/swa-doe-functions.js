@@ -1,11 +1,7 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 const PREFIX = '/api/v1/doe';
-const bearer = request => {
-  const header = request.headers?.get?.('authorization') || '';
-  return /^Bearer /i.test(header) ? header.slice(7) : '';
-};
-
 function createDoeFunctions({ api } = {}) {
   if (!api) throw new TypeError('DOE API is required.');
   return async request => {

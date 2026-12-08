@@ -1,7 +1,8 @@
 'use strict';
+const { bearer } = require('./http-route');
 function createSwapFunctions({api}){return async request=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,''),prefix='/api/v1/swaps';
-  const header=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(header)?header.slice(7):'';
+  const token=bearer(request);
   const reply=r=>({status:r.status,jsonBody:r.body});
   const match=new RegExp(`^${prefix}/([^/]+)(?:/(decisions|withdraw))?$`).exec(path);
   let method,args,verb='GET';

@@ -1,7 +1,7 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 const PREFIX='/api/v1/teaching-assignments';
-const bearer=request=>{const h=request.headers?.get?.('authorization')||'';return /^Bearer /i.test(h)?h.slice(7):'';};
 const reply=result=>({status:result.status,jsonBody:result.body});
 const json=async request=>{try{return typeof request.json==='function'?await request.json():request.body;}catch(_){return null;}};
 

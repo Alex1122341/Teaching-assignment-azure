@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 const {uniqueJson}=require('./swa-report-functions');
 const PREFIX='/api/v1/access/';
 function createAccountAccessFunctions({api,collaboration,leadership}){
@@ -44,7 +45,7 @@ function createAccountAccessFunctions({api,collaboration,leadership}){
      input=uniqueJson(raw);
     }catch(_){return error(400,'INVALID_ACCESS_CHANGE','Invalid or duplicate JSON properties.');}
    }
-   const auth=request.headers?.get?.('authorization'),token=auth&&/^Bearer /i.test(auth)?auth.slice(7):'';
+   const token=bearer(request);
    const result=await handler(token,input);
    return {status:result.status,headers,jsonBody:result.body};
   }catch(_){return error(503,'ACCESS_UNAVAILABLE','Effective access is temporarily unavailable.');}

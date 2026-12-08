@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 // BETA-R4D-10A — Dashboard HTTP surface.
 //
@@ -13,13 +14,6 @@
 //   * Unknown paths return 404.
 
 const DASHBOARD_PREFIX = '/api/v1/dashboard/';
-
-function bearer(request) {
-  const header = request.headers && request.headers.get
-    ? request.headers.get('authorization')
-    : null;
-  return header && /^Bearer /i.test(header) ? header.slice(7) : '';
-}
 
 function createDashboardFunctions({ api,traineeApi }) {
   return async request => {

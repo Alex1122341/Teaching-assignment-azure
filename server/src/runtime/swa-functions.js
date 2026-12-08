@@ -1,11 +1,7 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 const { createRequestTiming } = require('../perf/request-timing');
-
-function bearer(request) {
-  const h = request.headers && request.headers.get ? request.headers.get('authorization') : null;
-  return h && /^Bearer /i.test(h) ? h.slice(7) : '';
-}
 
 function response(status, body, timing) {
   const value = timing && timing.serverTiming();

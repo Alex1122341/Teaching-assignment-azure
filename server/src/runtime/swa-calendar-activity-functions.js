@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 function createCalendarActivityFunctions({api}){return async request=>{
  const url=new URL(request.url),path=url.pathname,root='/api/v1/calendar-activities',imports='/api/v1/calendar-activity-imports';
  let method,args=[],verb='GET';
@@ -15,7 +16,7 @@ function createCalendarActivityFunctions({api}){return async request=>{
  const allowed=method==='list'?new Set(['start','end','facultyKey','category','cursor','limit','includeFacultyKeys']):new Set();
  if([...url.searchParams.keys()].some(key=>!allowed.has(key)||url.searchParams.getAll(key).length!==1))return {status:400,jsonBody:{error:{code:'INVALID_QUERY',message:'The query contains unsupported or duplicate fields.'}}};
  if(verb==='POST'){try{args.push(await request.json());}catch(_){return {status:400,jsonBody:{error:{code:'INVALID_JSON',message:'Valid JSON is required.'}}};}}
- const authorization=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(authorization)?authorization.slice(7):'';
+ const token=bearer(request);
  try{const result=await api[method](token,...args);return {status:result.status,jsonBody:result.body};}
  catch(_){return {status:503,jsonBody:{error:{code:'SERVICE_UNAVAILABLE',message:'The Calendar activity service is temporarily unavailable.'}}};}
 };}

@@ -1,14 +1,8 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 const AFC_REQUESTS_PATH = '/api/v1/afc-requests';
 const AFC_WRITE_CAPABILITIES_PATH = '/api/v1/afc-requests/write-capabilities';
-
-function bearer(request) {
-  const header = request.headers && request.headers.get
-    ? request.headers.get('authorization')
-    : null;
-  return header && header.toLowerCase().startsWith('bearer ') ? header.slice(7) : '';
-}
 
 function toHttp(response) {
   return { status: response.status, jsonBody: response.body };

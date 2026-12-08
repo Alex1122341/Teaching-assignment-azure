@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 function createSchedulingTaskFunctions({api}){
  return async request=>{
   const url=new URL(request.url),root='/api/v1/scheduling-tasks';
@@ -10,7 +11,7 @@ function createSchedulingTaskFunctions({api}){
   if([...url.searchParams.keys()].some(key=>match||!keys.includes(key)||url.searchParams.getAll(key).length!==1))return {status:400,jsonBody:{error:{code:'INVALID_QUERY',message:'The query contains invalid or duplicate fields.'}}};
   let body;
   if(match){try{body=await request.json();}catch(_){return {status:400,jsonBody:{error:{code:'INVALID_JSON',message:'Valid JSON is required.'}}};}}
-  const authorization=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(authorization)?authorization.slice(7):'';
+  const token=bearer(request);
   try{
    const result=match?await api.review(token,match[1],body):await api.list(token,Object.fromEntries(url.searchParams));
    return {status:result.status,jsonBody:result.body};

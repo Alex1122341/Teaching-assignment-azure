@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='0deb8639ff76e33f8786dd499e9dc88806cd15ab';
+const BASELINE_COMMIT='9ab94369dda946e7b26e18668d4fdfddae963f69';
 const PROTECTED_STATIC_COUNT=97;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -855,11 +855,11 @@ test('API freeze shares the promoted static baseline and protects the complete c
   const result=apiFreeze.verifyFreeze({root});
   assert.deepEqual(result.drift,[]);
   assert.equal(result.ok,true);
-  assert.equal(result.runtimeFiles.length,137);
+  assert.equal(result.runtimeFiles.length,138);
   assert.ok(result.runtimeFiles.includes('server/src/swap/swap-view.js'));
   assert.equal(result.buildDefinitionFiles.length,1);
   assert.deepEqual(result.repositoryInputFiles,['server/package.json','server/package-lock.json']);
-  assert.equal(result.protected,140);
+  assert.equal(result.protected,141);
   assert.ok(result.runtimeFiles.includes('server/src/auth/role-policy.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-calculator.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-course-catalog-2026-27.js'));
@@ -1145,4 +1145,19 @@ test('AFC PDF upload promotion binds only the two clients and three API modules'
   'server/src/afc/afc-form-pdf-worker.js',
   'server/src/afc/afc-form-pdf.js',
  ]);
+});
+
+
+test('HTTP adapter cleanup adds only the shared HTTP helper to protected runtime',()=>{
+ const {execFileSync}=require('node:child_process');
+ const api=require('../tools/beta-api-freeze');
+ const product='9ab94369dda946e7b26e18668d4fdfddae963f69', previous='e94cb688e41cd9913cc0c496fcc859fc4ef3b050';
+ const before=api.baselineRuntimeFiles({root,baselineCommit:previous});
+ assert.deepEqual(api.baselineRuntimeFiles({root,baselineCommit:product}),
+  [...before,'server/src/runtime/http-route.js'].sort());
+ assert.deepEqual(historicalStaticPaths(product),historicalStaticPaths(previous));
+ const changed=execFileSync('git',['diff','--name-only',previous,product],{cwd:root,encoding:'utf8'}).trim().split('\n');
+ assert.equal(changed.length,16);
+ assert.ok(changed.every(file=>file.startsWith('server/src/runtime/')));
+ execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
 });

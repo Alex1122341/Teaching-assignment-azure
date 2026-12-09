@@ -1,7 +1,8 @@
 'use strict';
+const { bearer, invalidJson } = require('./http-route');
 function createSwapFunctions({api}){return async request=>{
   const url=new URL(request.url),path=url.pathname.replace(/\/+$/,''),prefix='/api/v1/swaps';
-  const header=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(header)?header.slice(7):'';
+  const token=bearer(request);
   const reply=r=>({status:r.status,jsonBody:r.body});
   const match=new RegExp(`^${prefix}/([^/]+)(?:/(decisions|withdraw))?$`).exec(path);
   let method,args,verb='GET';
@@ -17,7 +18,7 @@ function createSwapFunctions({api}){return async request=>{
   else if(match){args=[match[1]];method=match[2]==='decisions'?'decide':match[2]==='withdraw'?'withdraw':request.method==='PUT'?'revise':'detail';verb=match[2]?'POST':method==='revise'?'PUT':'GET';}
   else return {status:404,jsonBody:{error:{code:'NOT_FOUND',message:'Route not found.'}}};
   if(request.method!==verb)return {status:405,headers:{Allow:verb},jsonBody:{error:{code:'METHOD_NOT_ALLOWED',message:`${verb} required.`}}};
-  if(verb!=='GET'){try{args.push(await request.json());}catch(_){return {status:400,jsonBody:{error:{code:'INVALID_JSON',message:'Invalid JSON.'}}};}}
+  if(verb!=='GET'){try{args.push(await request.json());}catch(_){return invalidJson('Invalid JSON.');}}
   try{return reply(await api[method](token,...args));}catch(_){return {status:503,jsonBody:{error:{code:'SERVICE_UNAVAILABLE',message:'The SWAP service is unavailable.'}}};}
 };}
 module.exports={createSwapFunctions};

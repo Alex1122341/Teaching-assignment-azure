@@ -1,16 +1,10 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 const { MAX_PDF_BYTES } = require('../data/sql-afc-artifact-repository');
 
 const ARTIFACT_ROUTE = /^\/api\/v1\/afc-requests\/([^/]+)\/approved-artifact$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function bearer(request) {
-  const header = request.headers && request.headers.get
-    ? request.headers.get('authorization')
-    : null;
-  return header && /^Bearer /i.test(header) ? header.slice(7) : '';
-}
 
 function json(response) {
   if (response && response.body && Number.isInteger(response.status)) {

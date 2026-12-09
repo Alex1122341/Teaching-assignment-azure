@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 const PREFIX='/api/v1/reports/';
 function uniqueJson(raw){
  const result=JSON.parse(raw),stack=[];
@@ -18,7 +19,7 @@ function createReportFunctions({api}){
    const method=name==='query'?'POST':'GET';if(request.method!==method)return {...error(405,'METHOD_NOT_ALLOWED',method+' required.'),headers:{...headers,Allow:method}};
    const allowed=name==='page'?['snapshot','source','offset']:name==='export'?['snapshot','format','source']:[];
    for(const key of url.searchParams.keys())if(!allowed.includes(key)||url.searchParams.getAll(key).length!==1)return error(400,'INVALID_REPORT_QUERY','Unsupported report parameters.');
-   const authorization=request.headers?.get?.('authorization'),token=authorization&&/^Bearer /i.test(authorization)?authorization.slice(7):'';
+   const token=bearer(request);
    let input=Object.fromEntries(url.searchParams);
    if(name==='query'){
     if(String(request.headers?.get?.('content-type')||'').split(';')[0].trim().toLowerCase()!=='application/json')return error(415,'JSON_REQUIRED','JSON is required.');

@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 
 function createChangeHistoryFunctions({api}){
  return async request=>{
@@ -9,7 +10,7 @@ function createChangeHistoryFunctions({api}){
   if(request.method!=='GET')return {...error(405,'METHOD_NOT_ALLOWED','GET required.'),headers:{Allow:'GET'}};
   const allowed=new Set(method==='query'?['scope','start','end','course','topic','viscSubject','faculty','changeType','academicYear','domain','keyword']:method==='page'?['snapshot','offset']:['snapshot','format']);
   if([...url.searchParams.keys()].some(key=>!allowed.has(key)||url.searchParams.getAll(key).length!==1))return error(400,'INVALID_HISTORY_QUERY','The query contains unsupported or duplicate fields.');
-  const header=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(header)?header.slice(7):'';
+  const token=bearer(request);
   try{
    const result=await api[method](token,Object.fromEntries(url.searchParams));
    return {status:result.status,jsonBody:result.body,headers:{'Cache-Control':'private, no-store'}};

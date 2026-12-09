@@ -1,4 +1,5 @@
 'use strict';
+const { bearer } = require('./http-route');
 const {uniqueJson}=require('./swa-report-functions');
 const PREFIX='/api/v1/faculty/availability/';
 const routes=Object.freeze({
@@ -12,7 +13,7 @@ const routes=Object.freeze({
 function createFacultyAvailabilityFunctions({api}={}){
  return async request=>{
   const url=new URL(request.url);
-  const header=request.headers?.get?.('authorization')||'',token=/^Bearer /i.test(header)?header.slice(7):'';
+  const token=bearer(request);
   if(url.pathname.startsWith(PREFIX)){
    const name=url.pathname.slice(PREFIX.length);
    const headers={'Cache-Control':'private, no-store'};

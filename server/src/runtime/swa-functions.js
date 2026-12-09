@@ -1,11 +1,12 @@
 'use strict';
+const { bearer, invalidJson, methodNotAllowed } = require('./http-route');
 
 const { createRequestTiming } = require('../perf/request-timing');
 
-function bearer(request) {
-  const h = request.headers && request.headers.get ? request.headers.get('authorization') : null;
-  return h && /^Bearer /i.test(h) ? h.slice(7) : '';
-}
+const SESSION_BATCH_WRITES = new Map([
+  ['/api/v1/sessions/batch', 'createSessionBatch'],
+  ['/api/v1/sessions/batch-edit', 'updateExistingSessionBatch']
+]);
 
 function response(status, body, timing) {
   const value = timing && timing.serverTiming();
@@ -26,52 +27,28 @@ function createSwaFunctions({ api, createTiming = createRequestTiming }) {
     try {
       const url = new URL(request.url);
       const token = bearer(request);
+      const path = url.pathname;
+      const batchAction = SESSION_BATCH_WRITES.get(path);
+      const session = /^\/api\/v1\/sessions\/([^/]+)(\/assignments)?\/?$/.exec(path);
+      const create = path === '/api/v1/sessions' && request.method === 'POST';
       let r;
-      if (url.pathname === '/api/v1/sessions/batch-edit') {
-        if(request.method!=='POST')r={status:405,body:{error:{code:'METHOD_NOT_ALLOWED',message:'POST required.'}},headers:{Allow:'POST'}};
-        else {
-          let payload;
-          try{payload=typeof request.json==='function'?await request.json():request.body;}catch(_){return response(400,{error:{code:'INVALID_JSON',message:'Request JSON is invalid.'}},timing);}
-          r=await api.updateExistingSessionBatch(token,payload);
-        }
-      } else if (url.pathname === '/api/v1/sessions/batch') {
-        if (request.method !== 'POST') {
-          r = { status: 405, body: { error: { code: 'METHOD_NOT_ALLOWED', message: 'POST required.' } }, headers: { Allow: 'POST' } };
-        } else {
-          let payload;
-          try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
-          catch (_) { return response(400, { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } }, timing); }
-          r = await api.createSessionBatch(token, payload);
-        }
-      } else if (/^\/api\/v1\/sessions\/[^/]+\/assignments\/?$/.test(url.pathname)) {
-        if (request.method !== 'PATCH') {
-          r = { status: 405, body: { error: { code: 'METHOD_NOT_ALLOWED', message: 'PATCH required.' } }, headers: { Allow: 'PATCH' } };
-        } else {
-          let sessionId;
-          try { sessionId = decodeURIComponent(url.pathname.replace(/\/$/, '').split('/').at(-2)); }
+      if (batchAction || session || create) {
+        const method = session && !batchAction ? 'PATCH' : 'POST';
+        if (request.method !== method) return methodNotAllowed(method);
+        let sessionId;
+        if (method === 'PATCH') {
+          try { sessionId = decodeURIComponent(session[1]); }
           catch (_) { return response(400, { error: { code: 'INVALID_SESSION_ID', message: 'The session id is invalid.' } }, timing); }
-          let payload;
-          try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
-          catch (_) { return response(400, { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } }, timing); }
-          r = await api.replaceSessionAssignments(token, sessionId, payload);
         }
-      } else if (/^\/api\/v1\/sessions\/[^/]+\/?$/.test(url.pathname)) {
-        if (request.method !== 'PATCH') {
-          r = { status: 405, body: { error: { code: 'METHOD_NOT_ALLOWED', message: 'PATCH required.' } }, headers: { Allow: 'PATCH' } };
-        } else {
-          let sessionId;
-          try { sessionId = decodeURIComponent(url.pathname.replace(/\/$/, '').split('/').pop()); }
-          catch (_) { return response(400, { error: { code: 'INVALID_SESSION_ID', message: 'The session id is invalid.' } }, timing); }
-          let patch;
-          try { patch = typeof request.json === 'function' ? await request.json() : request.body; }
-          catch (_) { return response(400, { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } }, timing); }
-          r = await api.updateExistingSession(token, sessionId, patch);
-        }
-      } else if (url.pathname === '/api/v1/sessions' && request.method === 'POST') {
         let payload;
         try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
-        catch (_) { return response(400, { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } }, timing); }
-        r = await api.createSession(token, payload);
+        catch (_) { return invalidJson(); }
+        if (method === 'PATCH') {
+          const action = session[2] ? 'replaceSessionAssignments' : 'updateExistingSession';
+          r = await api[action](token, sessionId, payload);
+        } else {
+          r = await api[batchAction || 'createSession'](token, payload);
+        }
       } else if (request.method !== 'GET') {
         r = { status: 405, body: { error: { code: 'METHOD_NOT_ALLOWED', message: 'GET required.' } } };
       } else if (url.pathname === '/api/health/sql') {

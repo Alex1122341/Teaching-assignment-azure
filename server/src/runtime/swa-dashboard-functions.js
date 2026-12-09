@@ -1,4 +1,5 @@
 'use strict';
+const { apiResponse, bearer, getApiResponse, invalidJson, methodNotAllowed } = require('./http-route');
 
 // BETA-R4D-10A — Dashboard HTTP surface.
 //
@@ -13,13 +14,15 @@
 //   * Unknown paths return 404.
 
 const DASHBOARD_PREFIX = '/api/v1/dashboard/';
-
-function bearer(request) {
-  const header = request.headers && request.headers.get
-    ? request.headers.get('authorization')
-    : null;
-  return header && /^Bearer /i.test(header) ? header.slice(7) : '';
-}
+const READS = new Map([
+  ['summary', ['summary', 'academicYear']],
+  ['teaching-summary', ['teachingSummary', 'academicYear']],
+  ['roles', ['roles', 'academicYear']],
+  ['doe-targets', ['doeTargets', 'academicYear']],
+  ['doe-overview', ['doeOverview', 'academicYear']],
+  ['afc-records/write-capabilities', ['afcRecordWriteCapabilities']],
+  ['faculty-admin/write-capabilities', ['facultyAdminWriteCapabilities']]
+]);
 
 function createDashboardFunctions({ api,traineeApi }) {
   return async request => {
@@ -75,23 +78,18 @@ function createDashboardFunctions({ api,traineeApi }) {
         return { status: response.status, headers, jsonBody: response.body };
       }
 
-      const afcCancel = /^\/api\/v1\/dashboard\/afc-records\/([^/]+)\/cancel$/.exec(pathname);
-      if (afcCancel) {
-        if (request.method !== 'POST') return { status: 405, headers: { Allow: 'POST' }, jsonBody: { error: { code: 'METHOD_NOT_ALLOWED', message: 'POST required.' } } };
-        let payload, id;
-        try { id = decodeURIComponent(afcCancel[1]); payload = typeof request.json === 'function' ? await request.json() : request.body; }
-        catch (_) { return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON or record identifier is invalid.' } } }; }
-        const response = await api.cancelAfcRecord(bearer(request), id, payload);
-        return { status: response.status, jsonBody: response.body };
-      }
-      const afcDates = /^\/api\/v1\/dashboard\/afc-records\/([^/]+)\/dates$/.exec(pathname);
-      if (afcDates) {
-        if (request.method !== 'POST') return { status: 405, headers: { Allow: 'POST' }, jsonBody: { error: { code: 'METHOD_NOT_ALLOWED', message: 'POST required.' } } };
-        let payload, id;
-        try { id = decodeURIComponent(afcDates[1]); payload = typeof request.json === 'function' ? await request.json() : request.body; }
-        catch (_) { return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON or record identifier is invalid.' } } }; }
-        const response = await api.updateAfcRecordDates(bearer(request), id, payload);
-        return { status: response.status, jsonBody: response.body };
+      const afcChange = /^\/api\/v1\/dashboard\/afc-records\/([^/]+)\/(cancel|dates)$/.exec(pathname);
+      if (afcChange) {
+        if (request.method !== 'POST') return methodNotAllowed('POST');
+        let id, payload;
+        try {
+          id = decodeURIComponent(afcChange[1]);
+          payload = typeof request.json === 'function' ? await request.json() : request.body;
+        } catch (_) {
+          return invalidJson('Request JSON or record identifier is invalid.');
+        }
+        const action = afcChange[2] === 'cancel' ? 'cancelAfcRecord' : 'updateAfcRecordDates';
+        return apiResponse(await api[action](bearer(request), id, payload));
       }
       const facultyUpdate = /^\/api\/v1\/dashboard\/faculty\/([^/]+)$/.exec(pathname);
       const facultyAction = /^\/api\/v1\/dashboard\/faculty\/([^/]+)\/(restore|deactivate)$/.exec(pathname);
@@ -125,70 +123,38 @@ function createDashboardFunctions({ api,traineeApi }) {
       const token = bearer(request);
       const academicYear = url.searchParams.get('academicYear');
 
-      if (pathname === '/api/v1/dashboard/afc-records/write-capabilities') {
-        const response = await api.afcRecordWriteCapabilities(token);
-        return { status: response.status, jsonBody: response.body };
-      }
+      const read = READS.get(pathname.slice(DASHBOARD_PREFIX.length));
+      if (pathname.startsWith(DASHBOARD_PREFIX) && read) return await getApiResponse(request, api, token, url.searchParams, read);
 
-      if (pathname === '/api/v1/dashboard/faculty-admin/write-capabilities') {
-        const response = await api.facultyAdminWriteCapabilities(token);
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      if (isFacultyCreate) {
-        let payload;
-        try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
-        catch (_) { return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } } }; }
-        const response = await api.createFaculty(token, payload);
-        return { status: response.status, jsonBody: response.body };
-      }
       if (isFacultyWrite) {
         let payload;
         try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
-        catch (_) { return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } } }; }
+        catch (_) { return invalidJson(); }
+        if (isFacultyCreate) return apiResponse(await api.createFaculty(token, payload));
         let facultyId;
         try { facultyId = decodeURIComponent((facultyAction || facultyUpdate)[1]); }
         catch (_) { return { status: 400, jsonBody: { error: { code: 'INVALID_FACULTY_ID', message: 'Faculty id is not a valid identifier.' } } }; }
         const response = facultyAction
           ? await api[facultyAction[2] === 'restore' ? 'restoreFaculty' : 'deactivateFaculty'](token, facultyId, payload)
           : await api.updateFaculty(token, facultyId, payload);
-        return { status: response.status, jsonBody: response.body };
+        return apiResponse(response);
       }
 
+      if (isAfcRecords && request.method === 'GET') {
+        const active = url.searchParams.get('active');
+        return apiResponse(await api.afcRecords(token, {
+          search: url.searchParams.get('search'),
+          reason: url.searchParams.get('reason'),
+          active: active === 'true' ? true : active === 'false' ? false : undefined,
+          limit: url.searchParams.get('limit') === null ? undefined : Number(url.searchParams.get('limit'))
+        }));
+      }
       if (isAfcBatch || isAfcRecords) {
-        if (isAfcBatch) {
-          let payload;
-          try {
-            payload = typeof request.json === 'function' ? await request.json() : request.body;
-          } catch (_) {
-            return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } } };
-          }
-          const response = await api.createAfcManualBatch(token, payload);
-          return { status: response.status, jsonBody: response.body };
-        }
-        if (request.method === 'GET') {
-          const active = url.searchParams.get('active');
-          const response = await api.afcRecords(token, {
-            search: url.searchParams.get('search'),
-            reason: url.searchParams.get('reason'),
-            active: active === 'true' ? true : active === 'false' ? false : undefined,
-            limit: url.searchParams.get('limit') === null ? undefined : Number(url.searchParams.get('limit'))
-          });
-          return { status: response.status, jsonBody: response.body };
-        }
         let payload;
-        try {
-          payload = typeof request.json === 'function' ? await request.json() : request.body;
-        } catch (_) {
-          return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message: 'Request JSON is invalid.' } } };
-        }
-        const response = await api.createAfcRecord(token, payload);
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      if (pathname === '/api/v1/dashboard/summary') {
-        const response = await api.summary(token, { academicYear });
-        return { status: response.status, jsonBody: response.body };
+        try { payload = typeof request.json === 'function' ? await request.json() : request.body; }
+        catch (_) { return invalidJson(); }
+        const action = isAfcBatch ? 'createAfcManualBatch' : 'createAfcRecord';
+        return apiResponse(await api[action](token, payload));
       }
 
       if (pathname === '/api/v1/dashboard/faculty') {
@@ -199,39 +165,18 @@ function createDashboardFunctions({ api,traineeApi }) {
           limit: limit === null ? undefined : Number(limit),
           status: url.searchParams.get('status') || 'active'
         });
-        return { status: response.status, jsonBody: response.body };
+        return apiResponse(response);
       }
 
-      if (pathname === '/api/v1/dashboard/teaching-summary') {
-        const response = await api.teachingSummary(token, { academicYear });
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      if (pathname === '/api/v1/dashboard/roles') {
-        const response = await api.roles(token, { academicYear });
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      if (pathname === '/api/v1/dashboard/doe-targets') {
-        const response = await api.doeTargets(token, { academicYear });
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      if (pathname === '/api/v1/dashboard/doe-overview') {
-        const response = await api.doeOverview(token, { academicYear });
-        return { status: response.status, jsonBody: response.body };
-      }
-
-      const match = /^\/api\/v1\/dashboard\/faculty\/([^/]+)$/.exec(pathname);
-      if (match) {
+      if (facultyUpdate) {
         let facultyId;
         try {
-          facultyId = decodeURIComponent(match[1]);
+          facultyId = decodeURIComponent(facultyUpdate[1]);
         } catch (_) {
           return { status: 400, jsonBody: { error: { code: 'INVALID_FACULTY_ID', message: 'Faculty id is not a valid identifier.' } } };
         }
         const response = await api.facultyById(token, facultyId, { academicYear });
-        return { status: response.status, jsonBody: response.body };
+        return apiResponse(response);
       }
 
       return { status: 404, jsonBody: { error: { code: 'NOT_FOUND', message: 'Route not found.' } } };

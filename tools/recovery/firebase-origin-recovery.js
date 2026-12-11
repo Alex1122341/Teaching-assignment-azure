@@ -135,6 +135,12 @@ function nativeRelease(data, message) {
   return result;
 }
 
+function assertPriorNativeRelease(data, source) {
+  const live = nativeRelease(data);
+  expected(live.release, source.hostingRelease, 'Firebase live release changed since independent approval');
+  expected(live.version, source.hostingVersion, 'Firebase live version changed since independent approval');
+}
+
 async function checkRecoveryOrigin(policy, anchor, fetcher = fetch) {
   const origin = policy.tunnel.origin;
   strictOrigin(origin);
@@ -254,12 +260,17 @@ function historicalProof(policy) {
   return [apiGet('/actions/runs/' + s.runId), apiGet('/actions/artifacts/' + s.buildReceiptId)];
 }
 
-function verifyEnvironment() {
-  const data = apiGet('/environments/' + environment);
+function assertDeploymentProtection(data, branch) {
   expected(data.name, environment, 'recovery environment missing');
+  expected(branch.name, 'main', 'wrong deployment branch protection result');
+  expected(branch.protected, true, 'main must have effective GitHub branch protection');
   assert.ok(data.deployment_branch_policy?.protected_branches === true, 'recovery environment must restrict protected branches');
   assert.ok(data.protection_rules?.some(rule => rule.type === 'required_reviewers' &&
     rule.prevent_self_review === true && rule.reviewers?.length), 'independent environment approval and self-review protection required');
+}
+
+function verifyEnvironment() {
+  assertDeploymentProtection(apiGet('/environments/' + environment), apiGet('/branches/main'));
 }
 
 function packageRecord(context, material, files) {
@@ -326,6 +337,10 @@ async function main([command, first, second]) {
     process.stdout.write(JSON.stringify({ sourceRunId: policy.source.runId, receiptId: policy.source.buildReceiptId }) + '\n');
     return;
   }
+  if (command === 'confirm-before-write') {
+    assertPriorNativeRelease(JSON.parse(fs.readFileSync(first)), policy.source);
+    return;
+  }
   const material = sourceMaterial(policy);
   const anchor = trustAnchorForRelease(policy.runtime.release);
   if (command === 'assemble') {
@@ -346,23 +361,22 @@ async function main([command, first, second]) {
   }
   assert.ok(command === 'before' || command === 'after', 'unsupported recovery command');
   const staged = verifyBundle(first, context, material);
-  const message = command === 'after' ? 'PAWS origin recovery run ' + process.env.GITHUB_RUN_ID + '/' + process.env.GITHUB_RUN_ATTEMPT : undefined;
-  const live = nativeRelease(JSON.parse(fs.readFileSync(second)), message);
+  const data = JSON.parse(fs.readFileSync(second));
   if (command === 'before') {
-    expected(live.release, policy.source.hostingRelease, 'Firebase live release changed since independent approval');
-    expected(live.version, policy.source.hostingVersion, 'Firebase live version changed since independent approval');
+    assertPriorNativeRelease(data, policy.source);
     await checkPublicFiles(material.files);
-  } else {
-    assert.ok(live.version !== policy.source.hostingVersion && live.release !== policy.source.hostingRelease,
-      'Firebase has not switched to a new recovery release');
-    await checkPublicFiles(staged.files);
+    await checkRecoveryOrigin(policy, anchor);
+    return;
   }
+  const message = 'PAWS origin recovery run ' + process.env.GITHUB_RUN_ID + '/' + process.env.GITHUB_RUN_ATTEMPT;
+  const live = nativeRelease(data, message);
+  assert.ok(live.version !== policy.source.hostingVersion && live.release !== policy.source.hostingRelease,
+    'Firebase has not switched to a new recovery release');
+  await checkPublicFiles(staged.files);
   await checkRecoveryOrigin(policy, anchor);
-  if (command === 'after') {
-    process.stdout.write(JSON.stringify({ ...staged.record, ...live, site, channel: 'live',
-      rollbackOrigin: policy.tunnel.origin, rollbackApiRelease: policy.runtime.release,
-      deploymentRun: process.env.GITHUB_RUN_ID, deploymentRunAttempt: process.env.GITHUB_RUN_ATTEMPT }) + '\n');
-  }
+  process.stdout.write(JSON.stringify({ ...staged.record, ...live, site, channel: 'live',
+    rollbackOrigin: policy.tunnel.origin, rollbackApiRelease: policy.runtime.release,
+    deploymentRun: process.env.GITHUB_RUN_ID, deploymentRunAttempt: process.env.GITHUB_RUN_ATTEMPT }) + '\n');
 }
 
 if (require.main === module) main(process.argv.slice(2)).catch(error => {
@@ -370,4 +384,5 @@ if (require.main === module) main(process.argv.slice(2)).catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin, digest, verifyBundle, packageRecord };
+module.exports = { validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin,
+  digest, verifyBundle, packageRecord, assertDeploymentProtection, assertPriorNativeRelease };

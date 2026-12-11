@@ -6,7 +6,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {
-  validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin, digest, verifyBundle, packageRecord
+  validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin, digest, verifyBundle, packageRecord,
+  assertDeploymentProtection, assertPriorNativeRelease
 } = require('../tools/recovery/firebase-origin-recovery');
 
 const site = 'https://tester-teaching.web.app';
@@ -117,6 +118,30 @@ test('Firebase native metadata identifies the fixed site and live channel', () =
   assert.throws(() => nativeRelease(data, 'expected run'));
   channel.release.message = 'expected run';
   assert.equal(nativeRelease(data, 'expected run').version, '9c3b830c760e02ab');
+});
+
+test('protected-only environment fails closed when main has no protection', () => {
+  const environment = {
+    name: 'paws-beta-origin-recovery-live',
+    deployment_branch_policy: { protected_branches: true },
+    protection_rules: [{ type: 'required_reviewers', prevent_self_review: true, reviewers: [{}] }]
+  };
+  assertDeploymentProtection(environment, { name: 'main', protected: true });
+  assert.throws(() => assertDeploymentProtection(environment, { name: 'main', protected: false }), /main must/);
+  assert.throws(() => assertDeploymentProtection(environment, { name: 'other', protected: true }), /wrong deployment branch/);
+});
+
+test('fresh prior release check rejects changes in either native identifier', () => {
+  const { source } = fixture();
+  const prefix = 'projects/tester-teaching/sites/tester-teaching/';
+  function readback(release, version) {
+    const name = prefix + 'channels/live';
+    return { status: 'success', result: { channels: [{ name, url: site,
+      release: { name: name + '/releases/' + release, version: { name: prefix + 'versions/' + version } } }] } };
+  }
+  assertPriorNativeRelease(readback(source.hostingRelease, source.hostingVersion), source);
+  assert.throws(() => assertPriorNativeRelease(readback('1796409617841009', source.hostingVersion), source), /release changed/);
+  assert.throws(() => assertPriorNativeRelease(readback(source.hostingRelease, '0000000000000001'), source), /version changed/);
 });
 
 function mockedFetch(changes = {}) {

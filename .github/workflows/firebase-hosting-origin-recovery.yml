@@ -134,6 +134,8 @@ jobs:
           }
           firebase_state > "$RUNNER_TEMP/before-origin.json"
           node "$helper" before "$bundle" "$RUNNER_TEMP/before-origin.json"
+          firebase_state > "$RUNNER_TEMP/prewrite-origin.json"
+          node "$helper" confirm-before-write "$RUNNER_TEMP/prewrite-origin.json"
           cd "$bundle"
           set +e
           "$firebase" deploy --only hosting --project tester-teaching --config firebase.hosting-only.json \

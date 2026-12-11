@@ -1,5 +1,8 @@
 # PAWS B3B — University API Host and Infrastructure Readiness
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Captured: 2026-10-03
 
 - Accepted main base: `e52b55b57136dbe5690c1ffdf8bfec610c254819` (PR #44 merged).

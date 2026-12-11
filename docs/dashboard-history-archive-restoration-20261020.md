@@ -1,5 +1,8 @@
 # PAWS Dashboard History archive restoration — 2026-10-20
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Owner's replacement decision
 Supersedes the 2026-10-20 reset *display rule only*. The owner explicitly requested reintegrating the archived old History and replacing the blank/reset Dashboard display with a usable consolidated record, without losing underlying audit provenance.
 

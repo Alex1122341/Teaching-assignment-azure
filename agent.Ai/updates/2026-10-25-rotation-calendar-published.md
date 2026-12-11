@@ -1,5 +1,8 @@
 # Agent Update — Rotation / Other work published
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date:2026-10-25 MDT. Agent:Codex. Task status:COMPLETE for this slice; custom reports23–25 await owner requirements.
 
 ## Goal / starting breakpoint

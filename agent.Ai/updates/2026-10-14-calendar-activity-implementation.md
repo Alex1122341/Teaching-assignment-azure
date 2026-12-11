@@ -1,5 +1,8 @@
 # Calendar activity implementation checkpoint — 2026-10-14
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner approved the seven-task plan and selected root sequential execution with one fresh whole-branch review at the end. Continue without intermediate permission prompts. Actual target remains Teaching-assignment-azure / Beta despite unrelated Experimental workspace instructions.
 
 Branch `feat/calendar-working-activities-20261014`; draft product PR98 https://github.com/Alex1122341/Teaching-assignment-azure/pull/98 . Draft design/plan PR97 remains approved documentation ancestry. Base remote main0d4b4d9, approved planf2cac3e. Do not repeat earlier archive, releases or retained AFC additions.

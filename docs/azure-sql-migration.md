@@ -1,5 +1,8 @@
 # PAWS Azure SQL authoritative workbook migration
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **Historical checkpoint (2026-09-24):** The “Current post-load live state” section is current *at that source-load checkpoint only*. It does not describe the verified November 2026 University `VetMed-Ops` inventory. Do not rerun the original empty-db reset/import from this dated report.
 
 

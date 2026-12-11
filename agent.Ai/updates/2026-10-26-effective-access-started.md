@@ -1,5 +1,8 @@
 # Agent Update — GOV-01 refreshed / SEC-01 implementation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-26 MDT. **Agent:** Codex. **Repository:** Alex1122341/Teaching-assignment-azure. **Status:**26 refreshed;27 IN PROGRESS, not released.
 
 ## Goal / decisions

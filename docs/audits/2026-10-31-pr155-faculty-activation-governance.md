@@ -1,5 +1,8 @@
 # PR155: future Faculty activation governance promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Previously accepted Beta: `5752b148b1966943910e87e1cfe2c272b934b072`.
 - Reviewed immutable product commit: `4da4598bd27f2b7adea07c9682f6569a2c7a3529`.
 - This separate governance commit changes no shipped frontend/API source bytes.

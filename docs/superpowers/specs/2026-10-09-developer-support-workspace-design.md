@@ -1,5 +1,8 @@
 # Developer support workspace
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner authorizes real operations as other accounts, reversible testing and remote support, clearer UI and a persistent cross-week issue list. Owner delegates later design decisions to the implementer; no further design approval stops.
 
 ## Identity and recovery

@@ -1,5 +1,8 @@
 # Owner-directed current MASTER DOE reconciliation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Repository: Alex1122341/Teaching-assignment-azure (Beta / University SQL).
 - Base: main `beca0d901660144120f907fd2f15c6faf3a99315`.
 - Branch: `fix/doe-master-reconciliation-20261030`.

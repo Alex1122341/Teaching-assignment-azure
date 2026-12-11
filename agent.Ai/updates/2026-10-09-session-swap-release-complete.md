@@ -1,5 +1,8 @@
 # Session SWAP and faculty names published — 2026-10-09
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 PR79 merged at `789963e85223f6fd3c813bc84e7720e1bd1f3db4`; exact-main CI37957382593 and migration CI37957382676 succeeded. Runtime trust anchor `404e3bdf6a2cf3947ab76f41bb13ea9120c833a0`. Existing automatic CI ran; no new tests or local suites were added/run. Independent reviewer approval is not claimed.
 
 SQL030/031/032 applied with SQLCMD exit0 on ITAPPVETOPSDB01 / VetMed-Ops. Source-guarded HR import completed once:97 HR names populated,24 unresolved blank,121 faculty total. No SWAP request submitted or approved during acceptance. Do not repeat the import.

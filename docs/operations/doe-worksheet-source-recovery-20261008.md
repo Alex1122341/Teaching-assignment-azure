@@ -1,5 +1,8 @@
 # DOE Worksheet source recovery — 2026-10-08
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Authorized scope and evidence
 
 Owner requests recovery of unavailable Worksheet lines, complete totals and accurate calculation status, with no guessed values. Owner supplies UCVM_Workload_Guidelines.pdf and identifies `# Trainees` in Teaching Assignments 2026 27 MASTER (8).xlsx. Owner confirms five missing faculty trainee counts are zero and authorizes missing DOE formula rows to be calculated using the existing sheet formulas, including VETM 506 / IM: one trainee 0.5%, more than one capped at 1%.

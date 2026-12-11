@@ -1,5 +1,8 @@
 # SQL receipt confirmation — separate immutable promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product: `8df12efc7c9ab6d2a6735d0aed057bf35820eeb9`. The first receipt correctiond6b586a2ff8c0c1f987099a5776d72d61a2d6400 / governance93e434aa974509e980b858a40dcfef42b08d31f1 remains an additional immutable historical receipt. Previous product2974df368d61ab8f71ea04a3b21074fb2aafe54b and governance4883478270f1e2047947263a286c7fc18e0e3c6f remain immutable historical receipts.
 
 Normal Owner/Firebase/University API acceptance persisted the two explicitly approved Tim grants exactly once, with one audit, but returned503 after commit. A bounded SQL read confirmed uppercase SQL operation/preview GUIDs; strict JavaScript comparison with lowercase browser UUIDs prevented confirmation. The persisted operation is5d4e1c5a-b696-4cf2-8a1b-24a1548fc71e. Keep that same UUID for recovery, never create a replacement operation. Additional roles remain disabled while acceptance continues.

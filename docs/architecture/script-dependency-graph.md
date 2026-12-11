@@ -1,6 +1,9 @@
-# Script relationships — Graphify first
+# Script relationships - Graphify and source inspection
 
-Before investigating how PAWS scripts relate, consult the Graphify index. This applies to imports, function calls, frontend-to-API connections, SQL repositories, build/release scripts and the impact of a proposed change. Then verify the referenced files and lines in current source.
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
+Graphify is an optional locator for imports, calls, frontend/API/SQL relationships, build wiring and change impact. Use it when useful, or inspect current source directly; confirm relevant relationships against source.
 
 ## Local index
 
@@ -13,7 +16,7 @@ Before investigating how PAWS scripts relate, consult the Graphify index. This a
 
 ## Generate or refresh
 
-**Mandatory after every merge:** use the exact merged `main` checkout to rerun code-only extraction, the file tree and the relationship overview. Record `git rev-parse HEAD`, a clean source status, counts/warnings and the raw graph SHA-256 in the release receipt. Verify a representative CLI path and its current source line, and open both generated views. This is required even if the previous branch graph appeared current. Do not continue dependency tracing or sign off a release using the pre-merge graph. Graph generation does not replace CI, approval or artifact verification.
+**Refresh when relevant:** rerun code-only extraction and visualizations when source relationships change, dependency analysis needs them or the Owner requests them. Verify relevant relationships against current source. Missing, stale or unavailable optional graph tooling and documentation-only merges do not block a release; actual CI and artifact integrity checks remain applicable.
 
 Use the installed Graphify CLI with its SQL extra (`graphifyy[sql]`). Run from the repository root:
 

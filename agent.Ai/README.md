@@ -1,5 +1,8 @@
 # PAWS Beta Agent Continuity
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 ## Start here
 
 - **Binding project, security, freeze and release requirements:** [`../AGENTS.md`](../AGENTS.md).

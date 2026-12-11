@@ -1,5 +1,8 @@
 # PAWS Beta Module and File Map — current 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Repository** Alex1122341/Teaching-assignment-azure; reviewed main 0d4b4d9. This replaces an old BETA-R1 map that described managed Azure SWA API as the active deployment. Legacy `swa-*` API adapters remain in source and are required by the University Node API, but legacy Azure SWA static deployment code is retired. **University Node API + Firebase Hosting is the accepted Beta path**.
 
 ## 1. Frontend / page shells

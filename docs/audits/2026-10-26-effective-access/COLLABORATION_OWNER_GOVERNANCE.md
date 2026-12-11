@@ -1,5 +1,8 @@
 # Preserve the actual existing collaboration owner
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product: `2c87d5c6121284db36ade094b0652de6f2c3f91c`. Previous8df12efc7c9ab6d2a6735d0aed057bf35820eeb9 / governance220dda40643a520450a9c0fbbfb252b3eea009d4 remain immutable historical evidence.
 
 Normal Tim acceptance now proves Faculty plus dated505 HICC/CC and Bovine VISC, exact same-operation recovery200/replayed and Owner-route403 denies. His existing Bovine collaboration document0ZFIKsy6v5MumieBlEgQ resolves to Tim through current SQL identity. Its source update version1788893413.228534000 is September8, before this work; no Firestore group write or ownership transfer occurred. The earlier Gupta-owner statement was an incorrect inference from the owner dropdown, which filtered out baseFaculty even when it was the real current owner. Current UID-based read evidence supersedes that assumption; preserve the stored owner UID.

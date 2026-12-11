@@ -1,5 +1,8 @@
 # PAWS Beta Algorithms and Invariants — 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 This is the **current Beta implementation guide** for reviewed main 0d4b4d9. Older BETA-R1 / Experimental-only algorithms remain in Git history and the dated agent updates; they are **not current operating restrictions**. Always inspect exact implementation code and verify mutable live state before an operation.
 
 ## 1. Identity and authorization
@@ -83,6 +86,6 @@ Worksheet sections: Scheduled Teaching, Roles, raw/applied Supervision, signed A
 
 ## 8. Release/migration algorithms
 
-Every operational change requires scoped implementation and independent review, exact PR and main CI, protected source/asset freeze and artifact check, authorized merge, separate versioned University API/SQL gate action, Firebase Hosting-only publication and live authenticated acceptance. CI green != merged != deployed != accepted.
+For an authorized release, follow root `AGENTS.md`: applicable technical and integrity checks, actual enforced release requirements, supported publication, and accurate deployment/acceptance status. Optional independent review and ordinary unresolved defects are not release gates.
 
 Initial SQL reset/empty load is completed historical setup. Never rerun it. Historical migrations 001–037 must not be repeated without checking exact applied state. The proposed #98 migration includes potentially destructive AFC source counterpart deletion and needs explicit review, private backup/recovery receipt, dedicated least-privilege runtime and separate data-operation approval. Developer Support Undo restores an unchanged captured afterimage atomically while preserving audits and refuses conflicts.

@@ -1,5 +1,8 @@
 # Agent Update — Cloud CI prerequisites unavailable
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date:2026-10-21. Repository:Alex1122341/Teaching-assignment-azure. Branch:feature/faculty-availability-single-20261020. PR124. Status:BLOCKED; local record only.
 
 Starting/current checked HEAD32f3dd0fc06ba07aaa875f2e65838d7cf14b1931, parent/governancead2493629420fe66e107f95a75c222e3457f60f4; product370c30a21d99ae7227f97f1e0cb781864c674768. Local Git identity and clean starting worktree verified; no network CI polling was performed.

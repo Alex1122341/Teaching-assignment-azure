@@ -1,5 +1,8 @@
 # MASTER refresh immutable promotion candidate
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product `b5d33762f3544faa94e47d4b7feaf380f0e8a864`; previous anchor `894090c5204f8df97671b0dc4588f661534bad32`. This is a separate governance change after product implementation and its final review fix pass. It does not apply source data or authorize a particular future CCC deletion manifest.
 
 ## Product evidence

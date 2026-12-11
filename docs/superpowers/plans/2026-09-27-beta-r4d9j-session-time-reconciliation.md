@@ -1,5 +1,8 @@
 # BETA-R4D-9J Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 1. Add failing unit tests for the correction-manifest loader and post-identity application path, including unchanged, corrected, stale, duplicate, malformed, sentinel, immutable-field, full-consumption, and stable-ID cases.
 2. Implement a narrow `session_time_corrections` module and integrate it in `normalize.py` only after `stable_id("session", canonical_session_key(...))`.
 3. Add deterministic source reconciliation tooling that emits a complete machine-readable table and a reviewed correction manifest; test exact/ambiguous/unmatched and time-quality classifications with hand-derived fixtures.

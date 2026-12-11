@@ -1,5 +1,8 @@
 # Faculty change history freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: `0798408fa819f6040953ccf325d5cfb5e06ca7fc`.
 Previous anchor: `3d983cf317147a20415e8e5cfd0d3f17532af27f`.
 

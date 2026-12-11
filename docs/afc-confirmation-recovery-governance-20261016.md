@@ -1,5 +1,8 @@
 # AFC confirmation recovery retained from PR73
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 The owner directed review of PR #73 / #55 after PR103 acceptance: close obsolete
 work, improve and merge valuable work. Both independent review axes found
 PR #73's AFC confirmation protection still missing in current main. Its DOE

@@ -1,5 +1,8 @@
 # Effective Access Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: superpowers:executing-plans. Implement sequentially, TDD per vertical slice, then independent whole-branch review. Standing owner instruction selects recommended implementation choices and no further grilling.
 
 **Goal:** Complete ledger26 baseline and27 actual Owner-managed SQL access with enforceable revocation and preserved scoped collaboration.

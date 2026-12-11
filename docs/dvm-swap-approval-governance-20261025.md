@@ -1,5 +1,8 @@
 # Integrated SWAP approval governance
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Reference: `UCVM-Teaching-Assignment/Teaching-assignment` HEAD`cc7cd33120275d3ac18da84310bc968d1fa32d74`. Controlled Beta main remains`87a7f943f40bc5bf87b54b1b0059a2593ebc3b7d`; previous intake product`2d896b82fcfc914ecabab152f3d4ad8e96d72aeb` and governance/reporting receipt`fae18b483378229a666c2903d0bafcd3a1fe0009` remain immutable historical evidence.
 
 Accepted corrected product: **`50e7e5c4241debe078080adda7a7dcbd383a2ba1`**, including initial02faff2 and review corrections49cf509/50e7e5c. Independent Spec and Standards reviews cleared their findings; review found4 unique issues across overlapping reports. RED4→GREEN37, then real browser-UMD ADFA partial-name RED→GREEN; final matching focused52passed0failed.

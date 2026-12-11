@@ -1,5 +1,8 @@
 # MASTER assignment refresh — design proposal
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: source reconciliation complete; owner approved this design on 2026-10-18 and requested the implementation plan. No implementation or live data mutation is authorized by this document alone.
 
 ## Goal and authority

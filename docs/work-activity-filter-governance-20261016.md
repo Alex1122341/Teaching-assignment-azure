@@ -1,5 +1,8 @@
 # Unified work activity filters — governance and operation boundary
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner approved the bounded grouped multiselect and existing source-bound atomic migration design. Product `3f53695778ea144d0e4ec53ab624d4b85f849a75` follows reviewed base `750db6e`. Independent product review returned Ready after the startup, complete-source/blank-type and direct-account-switch findings were corrected with RED→GREEN tests.
 
 The freeze proposal promotes that exact immutable product. Previous `d049fe0` and all earlier anchors remain historical assertions. Static coverage stays75; only `calendar-activities.css`, `calendar-activities.js`, `index.html`, and `timetable.js` change. API runtime76/protected inputs79, manifests, union protection, blob comparison and build gates remain unchanged. The reporting JSON updates its source reference and only four runtime hashes. A new exact-delta test was observed RED before promotion; package/full CI and separate governance review are required before release.

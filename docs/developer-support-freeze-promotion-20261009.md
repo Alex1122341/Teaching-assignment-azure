@@ -1,5 +1,8 @@
 # Developer support freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: 05fbbfea17ded4ef9f656c863e31fc9279bdf313
 
 Promote static and API Git-object freezes together. Protect all 68 static files, 66 API runtime files and 3 API build/repository inputs. Preserve historical anchors and drift rejection; no exceptions. The delta provides actor-bound support contexts, captured real writes with guarded Undo, shared work area styling and authorized academic-year Tasks. This commit is governance only.

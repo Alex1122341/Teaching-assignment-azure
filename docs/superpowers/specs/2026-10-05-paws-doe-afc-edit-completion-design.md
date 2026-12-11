@@ -1,5 +1,8 @@
 # PAWS DOE/FTE, AFC, and Session Edit Completion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Goal
 
 Complete one compatible PAWS Beta milestone from main `340f599e13de98847b2e41a057be32517e79fee7`: show explicit administrator display labels, correct current-source copy, import authoritative 2026-27 DOE/FTE contract data, expose the UCVM Workload Guidelines as a versioned rule reference, reconcile the latest AFC snapshot without losing source history or entered purpose, add an administrator-only AFC multi-input workflow, and activate the existing SQL-backed scalar session edit path for administrators only.

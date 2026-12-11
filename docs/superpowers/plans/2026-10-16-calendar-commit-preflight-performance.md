@@ -1,5 +1,8 @@
 # Calendar commit identity preflight correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Continue the approved work-activity migration inline. Ruling: this is a bounded performance correction to the existing atomic command, with no change to the approved source, targets, authority or transaction contract. Existing release authorization applies after acceptance. No new subsystem or design decision needs confirmation.
 
 ## Evidence

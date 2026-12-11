@@ -1,5 +1,8 @@
 # Dashboard History one-time presentation baseline — 2026-10-20
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Owner-authorized requirement
 
 Earlier Dashboard History records (6,000+ previously displayed) must not appear in the operational Dashboard. Fix the baseline to the University host's UTC **2026-10-20T21:13:42.660Z**. New operations occurring at or after that exact instant appear normally, grouped by the reviewed operation key. Existing SQL source audit evidence is not deleted, truncated, rewritten, imported or recreated.

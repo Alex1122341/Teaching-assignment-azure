@@ -1,5 +1,8 @@
 # BETA-R4D-9H — Administrator timetable access / Governance Commit J
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## What was wrong
 
 The owner could authenticate but the timetable stayed locked on

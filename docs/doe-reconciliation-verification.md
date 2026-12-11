@@ -1,5 +1,8 @@
 # DOE reconciliation verification register
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-10-30. Repository: PAWS Beta / University SQL (`Alex1122341/Teaching-assignment-azure`). Starting product/working HEAD: `040bb795035ed617cbb782a844fbfc50773f0377`; immutable runtime anchor `09ae583`. This is not the separate Pages/Firestore Testing repository.
 
 The supplied `doe_rule_reconciliation.md` is a hypothesis register based on an older `42622ac` checkout without live SQL. Its proposed fixes are not approvals. The owner directs verification, a written minimal plan, then immediate implementation of unambiguous corrections; no extra design questionnaire is required. Existing owner decisions retain authority. Original SharePoint/Excel bytes remain read-only.
@@ -54,7 +57,7 @@ Private scripts: `verify-current-report-code.cjs`, `verify-report-live.cjs`, `ve
 
 The preceding candidate passed all root test files in two partitions: 1,328 passed / 0 failed / 56 skipped across 1,384 distinct cases (the two governance cases are duplicate checks across partitions, not extra coverage); complete server 1,019 passed / 0 failed / 7 skipped. Complete source/artifact static/API freezes passed. Candidate University API on loopback 18791 has all 136 staged files byte-verified, healthy SQL, anonymous 401, exact CORS and unchanged gates. It is not the live release. No merge, production API restart, policy publication, broad recalculation or Hosting release has occurred.
 
-Implementation follows [the minimal plan](doe-reconciliation-implementation-plan.md). Updated runtime needs new independent product review and a separately reviewed immutable freeze promotion before coordinated release. Unresolved source/policy rows remain isolated.
+Implementation follows [the minimal plan](doe-reconciliation-implementation-plan.md). Apply current technical/runtime integrity requirements and the root release-first rule; unresolved source/policy rows remain isolated. The prior independent product/governance review steps were historical scope, not new mandatory approvals.
 
 ## Implementation and additional source audit — 2026-10-30
 

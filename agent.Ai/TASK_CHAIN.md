@@ -1,3 +1,5 @@
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
 ## Current: UX-03 Change History search fix PR — 2026-11-03
 
 Read `updates/2026-11-03-ux03-change-history-search.md`. Year filter and six columns verified working; keyword search now finds names typed "Last, First" as displayed. One API file; separate freeze promotion.

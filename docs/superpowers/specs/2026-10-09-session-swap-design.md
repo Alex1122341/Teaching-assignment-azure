@@ -1,5 +1,8 @@
 # Session SWAP and faculty names
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner authorizes starting SWAP, using all recommended brainstorming decisions. This explicit preference supersedes repeated skill design/plan approval pauses. Current SQL authority and privacy remain binding.
 
 ## Intent and reference

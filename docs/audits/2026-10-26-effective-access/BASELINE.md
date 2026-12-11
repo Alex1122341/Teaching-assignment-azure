@@ -1,5 +1,8 @@
 # GOV-01 baseline — 2026-10-26
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Task26 refreshed read-only; task27 security remediation is a separate unfinished feature. Owner explicitly reconfirmed Teaching-assignment-azure/Beta/SQL after the supplied Desktop instructions named the separate Pages line. Preserve both, no automatic sync. Isolated feature branch feat/effective-access-20261026; no feature commits on main. The table below records the original same-day18:18Z checkpoint; latest-main and live runtime are separately refreshed below.
 
 | Boundary | Verified evidence |

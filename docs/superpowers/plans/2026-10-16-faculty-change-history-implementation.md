@@ -1,5 +1,8 @@
 # Faculty change history implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Owner selected inline sequential execution and one independent whole-branch review.
 
 **Goal:** Deliver09–11 with shared authorized SQL history, complete filtered CSV/XLSX exports and Dashboard Lookup/AFC/Rule Book history.

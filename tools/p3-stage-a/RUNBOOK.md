@@ -1,5 +1,8 @@
 # PAWS P3 Stage A / Beta Connection Runbook
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 This runbook is for the accepted P3B1–P3B4 source at product base
 `b6e74ff5ff34ef5f3b2541f8a3528341ff38f943`. It preserves the Azure rollback
 environment, Firebase authentication, SQL TLS validation, and the existing

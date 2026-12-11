@@ -1,5 +1,8 @@
 # Source role DOE recovery — 2026-10-08
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner directly requested that every legitimate role have its source DOE, including explicit zero, and authorized publication. This narrow change excludes PR 73's AFC and worksheet changes.
 
 ## Accepted product and separately reviewed governance

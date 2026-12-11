@@ -1,4 +1,7 @@
 # Agent Update — Restore grouped Dashboard History from source archive
+
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
 Date: 2026-10-20
 Status: IMPLEMENTED IN BRANCH — CI/PR/release pending at authoring
 Base main: 1b4c3fb3be383119039ee170660c395d8e556847

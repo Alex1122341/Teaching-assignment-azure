@@ -1,5 +1,8 @@
 # Independent product review and fixes
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Review range: `42622acf42558e4478a3ce3018f5357b6effdedc...0aa169930036132e7f1589b156dfa4a247880015`.
 Two independent read-only reviewers used AGENTS.md, the PAWS constitution and the approved effective-access design/plan. Latest PR149 HICC/LAB presentation changes were integrated before pinning this range. No product re-review is substituted for regression tests after fixes.
 

@@ -1,5 +1,8 @@
 # Calendar teaching-only default freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 The owner's October27 follow-up adds teaching-only initial and Reset defaults to Calendar in PR148. This is a presentation/filter change: work activities remain selectable, Select all/Restore all remain explicit opt-ins, and Year Rotation selects only Rotation. Shared picker consumers retain all-types defaults and existing custom-selection semantics.
 
 Product anchor: `cb4298c734e7162c86a71b729c797ff548111db7`, incorporating the independently reviewed product and reset corrections. Previous effective-access product `179fa70ebce42e252a29826d76057799d6af43a7` and its immutable governance receipt `c17f3515f8200abe1c39a541ea4fe98c6da671eb` remain historical evidence. The effective-access governance test now checks that receipt rather than incorrectly treating the historical anchor as permanently current.

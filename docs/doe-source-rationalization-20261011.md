@@ -1,5 +1,8 @@
 # DOE source rationalization — 2026-27
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner approved the all-anomaly design and confirmed on 2026-10-11 that the 14 conflicting VISC/Zoo-rotation allocations must use the explicit MASTER values.
 
 ## Source rules and current-year mappings

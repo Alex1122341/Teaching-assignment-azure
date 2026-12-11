@@ -1,5 +1,8 @@
 # Office workspace acceptance — 2026-10-24
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Candidate and reuse
 
 Integrated main `8bb40c60370bcce3d0135efd4327d42fba657903` with PR139, then extended the existing Calendar navigation to Dashboard and Teaching Assignments. Original page controllers, native History dialog, profile selection, academic year, queue filters and real route handlers are retained. The pure capability projection matches existing page admission; it is presentation only. Dashboard keeps its explicit ban on the legacy Firestore helper. No API, SQL, permission, dependency or write-gate changes.

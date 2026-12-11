@@ -1,5 +1,8 @@
 # P3B3 AFC Frontend/API Design
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** Implementation brief from the owner's delegated Architect #5 direction.
 
 ## Goal

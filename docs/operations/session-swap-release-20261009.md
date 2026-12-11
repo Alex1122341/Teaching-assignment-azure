@@ -1,5 +1,8 @@
 # Session SWAP release preparation — 2026-10-09
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Scope and review
 
 SQL remains the business authority. New independent SWAP request, decision and apply gates control the additive workflow. Faculty self replacement is a suggestion. Notified candidates consent through their linked in-app inbox; unnotified faculty suggestions require explicit scoped VISC routing. Schedule and topic proposals follow relevant ADC → LAB → ADFA stages. Revisions restart approvals and consent. No account or office assignments are inferred.

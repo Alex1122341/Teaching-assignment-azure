@@ -1,5 +1,8 @@
 # PAWS Beta documentation index
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Start here:** [`SETUP.md`](../SETUP.md) for repository setup; [`AGENTS.md`](../AGENTS.md) and [`agent.Ai/CURRENT.md`](../agent.Ai/CURRENT.md) for binding agent rules and a **dated, source-verified** checkpoint. Neither is a live runtime attestation.
 
 ## Active references

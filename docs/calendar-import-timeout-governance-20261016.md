@@ -1,5 +1,8 @@
 # Calendar import timeout promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product `0be7e75c483b497cc566c24a3d9366ad32827f8c` corrects an experimentally reproduced native SQL default timeout. Existing approved-source Preview succeeds inside rollback with90s pool budget (16350ms); default15s fails with ODBC query timeout. A request.timeout property does not affect the installed msnodesqlv8 driver. No source target or business data was changed by these diagnostic rollback runs.
 
 The correction adds a distinct lazy90s SQL connection for only Stage/Preview/CommitCalendarActivityImport. Ordinary identity, Calendar list/get/time and other domains retain their default pool. Optional pool budgets are validated1000–120000 integer milliseconds and set before connect; no shared per-request mutation. Both connections close at runtime shutdown. Existing actor authorization, gates, explicit source/manifest/version confirmation, transaction, staleness, receipt/recovery and idempotency behavior remains unchanged. No automatic retries.

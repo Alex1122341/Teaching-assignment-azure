@@ -1,5 +1,8 @@
 # Selected Schedule Export candidate freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product commit:bb6b86611a1c9eba2479f158ba864d63626b0b4d. Previous Scheduling Tasks product:a3dd9ca9e5324cc6889d09c7a0a1ad08993c8bca.
 
 Independent whole-feature review found one Important deterministic-order defect; root reproduced it before fixing and independent fix-pass returned Ready. Public model/client/API/repository/loader integration and actual Chrome supplemental acceptance are recorded in selected-schedule-export-acceptance-20261015.md. Combined focused acceptance29/29 passed, including nine actual Chrome scenarios. No API/SQL/runtime dependencies changed in this product.

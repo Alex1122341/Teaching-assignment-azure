@@ -1,5 +1,8 @@
 # Integrated Calendar and History maintenance — 2026-10-25
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Reviewed product: `90b8c2f263ce49ba97eaa48db5fad749f64b436f`.
 
 Accepted main: `c7ca3d978437918ee503d2b64e84f5512c195971` (PR144); live API/Hosting baseline before this frontend release: main `c2c1de44d03262dc439dcffb9764b06ce7181cd1`, product `50e7e5c4241debe078080adda7a7dcbd383a2ba1`.

@@ -1,5 +1,8 @@
 # PAWS Beta W1C — Effective Write Containment and Runtime Identity Readiness
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Goal
 
 Establish the actual effective write exposure of the frozen Beta runtime, then prepare a local-only fail-closed server gate and deterministic session-date reconciliation so no write domain is considered enabled merely because the UI hides a control or W2 has not started.

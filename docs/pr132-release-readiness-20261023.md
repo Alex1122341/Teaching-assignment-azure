@@ -1,5 +1,8 @@
 # PR132 integrated release checkpoint — 2026-10-23
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Integrated product `8570198ebf5db7676072e9dc4c3d97f5885ae5d2` includes original132 f649342, reviewed fixesd1f4450 and PR133 a6eaaca (which includes restored main188451e). Preserve PR133 as an earlier merge dependency; do not publish this branch before its own real API acceptance.
 
 Independent original Standards review0 findings, Spec review2 P2 findings: case-sensitive API role lookup contradicted the documented case-insensitive match; truncated scope dedup could lose distinct appointments. Source fixes canonicalize exact role labels with own-property checks, make SQL role filtering explicitly case-insensitive even on CS databases, and deduplicate full scope before display truncation. The reviewer inspected the fixes and found both addressed in source. New regression assertions were written before implementation but not run under the Owner's no-local-tests/installations directive.

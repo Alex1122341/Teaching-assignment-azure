@@ -1,5 +1,8 @@
 # GOV-01 / SEC-01 effective access
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Intent and approved decisions
 
 Owner explicitly selected Teaching-assignment-azure/Beta/SQL for ledger26–27 on2026-10-26. Stop grilling; proceed sequentially under standing recommended-choice authority. Five confirmed decisions: real persisted business access is required, not explanatory text alone; HICC groups are collaboration only; only Owner changes access, last usable Owner protected; revocation applies to the next request with client private-state invalidation; reason, before/after preview, persisted readback and immutable actor/time audit are mandatory. No production account/group grants are changed during acceptance.

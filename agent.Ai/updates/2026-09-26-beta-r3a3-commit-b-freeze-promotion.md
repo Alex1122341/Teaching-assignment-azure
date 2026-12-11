@@ -1,5 +1,8 @@
 # Agent Update — BETA-R3A-3 Commit B: promote the frozen Beta runtime baseline
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-26
 **Agent/model:** HY3 / WorkBuddy (strict release engineering)
 **Repository:** Alex1122341/Teaching-assignment-azure

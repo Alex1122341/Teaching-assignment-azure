@@ -1,5 +1,8 @@
 # B1 AFC Dashboard Write Foundation Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Add a non-live, least-privilege Azure SQL AFC manual-record foundation with unified reads, administrator-only GET/POST API access, and an admin Dashboard AFC Records tab while preserving the B0 read-only and Firestore containment boundaries.

@@ -1,5 +1,8 @@
 # Firestore rules publication and rollback runbook
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 ## Historical W1G audit — 2026-10-06
 
 This runbook records a read-only W1G audit. It does not authorize or perform a

@@ -1,5 +1,8 @@
 # PAWS Beta DOE Rule Book + Lookup Excel breakdown prototype — 2026-10-15
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Base:** Beta main a367a966dfc3f463212fd8e3cd1f57b979a218e1.
 **Scope:** UI code + regression tests only. Feature candidate, not an approved data or release operation.
 

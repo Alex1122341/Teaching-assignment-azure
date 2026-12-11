@@ -1,5 +1,8 @@
 # Calendar working activities — candidate acceptance and release manifest
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: product review and separate candidate-governance review accepted; final acceptance and release preparation in progress. Draft PR [98](https://github.com/Alex1122341/Teaching-assignment-azure/pull/98). The owner confirmed the dedicated service account is not prepared and requested preparation only. No merge, live migration, permission activation or publication has occurred for this module.
 
 ## Accepted scope

@@ -1,5 +1,8 @@
 # PAWS University API — future service identity and cutover runbook
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Status:** preparation only; W1E/W1M changed repository code and release governance only. No service, SQL principal, permission, Firebase, or host configuration was changed.
 **Target:** `ITAPPVETOPSDB01`; database `VetMed-Ops`.
 

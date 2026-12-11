@@ -10,6 +10,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
+const {createGitBlobReader}=require('./build/git-blobs');
 
 // Reviewed dated multiple teaching responsibilities preserve Faculty and next-request revocation
 // are the immutable shared static/API trust anchor. SQL060 and restrictive rules require
@@ -122,7 +123,7 @@ function verifyFreeze(options={}){
     readManifest:options.readManifest,
     readBaselineManifest:options.readBaselineManifest
   });
-  const readBaseline=options.readBaselineFile||(({file})=>readBaselineFile({root,baselineCommit,file}));
+  const readBaseline=options.readBaselineFile||createGitBlobReader(root,files,file=>baselineCommit+':'+sourcePathAtCommit(root,baselineCommit,file));
   const readWorking=options.readWorking||(({file})=>readWorkingFile({root,file}));
   const drift=[];
   for(const file of files){

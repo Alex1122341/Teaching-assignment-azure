@@ -79,3 +79,24 @@ test('VISC subject mapping is the only source of subject stage and development p
   const missing = createDoeCalculationService({ repository:{loadActivePolicy:async()=>policy({rules:[viscRule],courseMappings:[],subjectMappings:[]})} });
   await assert.rejects(missing.preview({academicYear:'2026-27',facts:{category:'visc',roleType:'VISC',subjectKey:'UNKNOWN'}}),error=>error.code==='SUBJECT_MAPPING_REQUIRED');
 });
+
+test('mapping evidence retains object-form facts used in calculation', async () => {
+  const mappingFacts = { aliases: ['204'], recordedSource: 'synthetic' };
+  for (const mappingFactsJson of [undefined, null, '']) {
+    const bundle = policy();
+    Object.assign(bundle.courseMappings[0], { mappingFactsJson, mappingFacts });
+    const service = createDoeCalculationService({ repository: { loadActivePolicy: async () => bundle } });
+    const result = await service.preview({ academicYear: '2026-27', facts: { category: 'hicc', roleType: 'HICC', courseCode: '204' } });
+    assert.equal(result.resultDoe, 12);
+    assert.deepEqual(result.mappingSnapshot.mappingFacts, mappingFacts);
+  }
+});
+
+test('malformed mapping aliases cannot be interpreted as individual characters', async () => {
+  for (const aliases of ['204', 204]) {
+    const bundle = policy();
+    bundle.courseMappings[0].mappingFactsJson = JSON.stringify({ aliases });
+    const service = createDoeCalculationService({ repository: { loadActivePolicy: async () => bundle } });
+    await assert.rejects(service.preview({ academicYear: '2026-27', facts: { category: 'hicc', roleType: 'HICC', courseCode: '2' } }), error => error.code === 'MAPPING_INVALID');
+  }
+});

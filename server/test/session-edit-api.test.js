@@ -161,3 +161,12 @@ test('session edit SQL migration is transactional, audited, scalar-only, and sep
   assert.match(rollback, /DROP PROCEDURE paws_api\.UpdateCalendarSession/i);
   assert.doesNotMatch(rollback, /DROP TABLE|DELETE FROM/i);
 });
+
+test('mixed time precision rejects zero-length edits before SQL and preserves valid seconds', async () => {
+  const { api, calls } = apiFor({ active: true, mustChangePassword: false, baseRole: 'administrator' });
+  const rejected = await api.updateExistingSession('valid', SESSION_ID, { ...PATCH, startTime: '09:00', endTime: '09:00:00' });
+  assert.equal(rejected.status, 400);
+  assert.equal(rejected.body.error.code, 'INVALID_SESSION_INTERVAL');
+  assert.equal(calls.length, 0);
+  assert.equal((await api.updateExistingSession('valid', SESSION_ID, { ...PATCH, startTime: '09:00', endTime: '09:00:01' })).status, 200);
+});

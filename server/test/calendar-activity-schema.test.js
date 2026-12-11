@@ -4,8 +4,8 @@ const path=require('node:path');const {spawnSync}=require('node:child_process');
 const runner=path.resolve(__dirname,'../../tools/test-calendar-activity-sql.ps1');
 test('disposable SQL runner rejects arbitrary server-shaped container names before invoking Docker',()=>{
  for(const name of ['localhost','UniversityHost','paws-calendar-test;remove','paws-calendar-../private']){
-  const result=spawnSync('pwsh',['-NoProfile','-File',runner,'-ContainerName',name],{encoding:'utf8'});
-  assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/DISPOSABLE_SQL_REQUIRED/);
+  const result=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',['-NoProfile','-File',runner,'-ContainerName',name],{encoding:'utf8'});
+  assert.ifError(result.error);assert.notEqual(result.status,0);assert.match(result.stdout+result.stderr,/DISPOSABLE_SQL_REQUIRED/);
  }
 });
 test('range schema and source projection execute in the labeled synthetic SQL environment',t=>{

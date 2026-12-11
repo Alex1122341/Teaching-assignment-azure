@@ -2,6 +2,7 @@
 
 const crypto = require('node:crypto');
 const engine = require('../domain/doe-policy-engine');
+const { readMappingFacts } = require('./doe-mapping-facts');
 const reserve = require('./doe-reserve-service');
 
 class DoePolicyLifecycleError extends Error {
@@ -12,19 +13,22 @@ const text = value => value === null || value === undefined ? '' : String(value)
 const checksum = value => crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const DRAFT_COLLECTIONS = ['rules','references','exceptions','courseMappings','subjectMappings'];
 
+function validateMappingFacts(row, errors, code, label) {
+  try { readMappingFacts(row); }
+  catch (error) { errors.push({ code, message: label + ' ' + error.message, mappingId: text(row.mappingId) }); }
+}
+
 function validateMappings(bundle, errors) {
   for (const row of bundle.courseMappings || []) {
     const code = text(row.courseCode);
     if (!code || row.unitCount !== null && row.unitCount !== undefined && (!Number.isFinite(Number(row.unitCount)) || Number(row.unitCount) <= 0)) {
       errors.push({ code: 'COURSE_MAPPING_INVALID', message: 'Course Mapping requires a canonical course code and positive units when supplied.', mappingId: text(row.mappingId) });
     }
-    if (row.mappingFactsJson && typeof row.mappingFactsJson === 'string') {
-      try { if (!JSON.parse(row.mappingFactsJson) || Array.isArray(JSON.parse(row.mappingFactsJson))) throw new Error(); }
-      catch (_) { errors.push({ code: 'COURSE_MAPPING_INVALID', message: 'Course Mapping facts must be a JSON object.', mappingId: text(row.mappingId) }); }
-    }
+    validateMappingFacts(row, errors, 'COURSE_MAPPING_INVALID', 'Course');
   }
   for (const row of bundle.subjectMappings || []) {
     if (!text(row.subjectKey) || !text(row.subjectName)) errors.push({ code: 'SUBJECT_MAPPING_INVALID', message: 'VISC Subject Mapping requires a canonical subject key and name.', mappingId: text(row.mappingId) });
+    validateMappingFacts(row, errors, 'SUBJECT_MAPPING_INVALID', 'Subject');
   }
 }
 

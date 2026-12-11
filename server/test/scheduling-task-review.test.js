@@ -5,8 +5,8 @@ const {spawnSync}=require('node:child_process');
 const path=require('node:path');
 
 test('review race runner rejects non-disposable targets before starting any database connection',()=>{
- const result=spawnSync('pwsh',['-NoProfile','-File',path.resolve(__dirname,'../../tools/test-scheduling-task-races.ps1'),'-ContainerName','UniversityHost'],{encoding:'utf8',timeout:15000});
- assert.notEqual(result.status,0);
+ const result=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',['-NoProfile','-File',path.resolve(__dirname,'../../tools/test-scheduling-task-races.ps1'),'-ContainerName','UniversityHost'],{encoding:'utf8',timeout:15000});
+ assert.ifError(result.error);assert.notEqual(result.status,0);
  assert.match(result.stdout+result.stderr,/DISPOSABLE_SQL_REQUIRED/);
 });
 

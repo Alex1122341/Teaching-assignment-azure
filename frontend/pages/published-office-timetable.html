@@ -3,32 +3,62 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width, initial-scale=1">
- <title>Published Timetable | PAWS Other Office</title>
+ <title>Teaching Schedule | PAWS Other Office</title>
+ <link rel="stylesheet" href="timetable.css">
+ <link rel="stylesheet" href="leadership-directory.css">
+ <link rel="stylesheet" href="workspace.css">
  <link rel="stylesheet" href="published-office-timetable.css">
 </head>
-<body>
- <header class="office-header">
-  <div><p class="office-brand">University of Calgary · Faculty of Veterinary Medicine</p><h1>Teaching Schedule</h1><p class="office-subtitle">Published Timetable · Other Office (read-only)</p></div>
-  <button id="office-sign-out" type="button">Sign out</button>
+<body class="office-page">
+ <header class="ucalgary-masthead" aria-label="University of Calgary">
+  <div class="ucalgary-masthead-inner" id="office-masthead">
+   <div class="ucalgary-lockup"><div class="ucalgary-wordmark">UNIVERSITY OF CALGARY</div><div class="ucalgary-faculty">Faculty of Veterinary Medicine</div></div>
+   <div class="timetable-top-actions"><span class="office-role">Other Office · Read-only</span><button class="admin-login-btn" id="office-sign-out" type="button">Sign out</button><button class="workspace-tool" id="office-theme" type="button">Moon</button></div>
+  </div>
+  <div class="ucalgary-gold-rule"></div>
  </header>
- <main id="office-main" class="office-main">
-  <div class="office-controls">
-   <label>Published academic year <select id="office-year" disabled></select></label>
-   <button id="office-refresh" type="button" disabled>Refresh</button>
+ <main id="office-main">
+  <div class="filter-bar-wrap" id="filter-bar-wrap">
+   <div class="filter-bar-inner">
+    <div class="filter-stack">
+     <button class="schedule-filter-toggle" id="schedule-filter-toggle" type="button" aria-controls="schedule-filter-panel" aria-expanded="true"><span>Schedule filters</span><span class="schedule-filter-chevron" aria-hidden="true">⌃</span></button>
+     <div class="schedule-filter-panel" id="schedule-filter-panel">
+      <div class="filter-block-row office-year-row"><label class="filter-block-label" for="office-year">Published academic year</label><select class="fbar-select" id="office-year" disabled></select><button class="fbar-reset" id="office-refresh" type="button" disabled>Refresh</button></div>
+     </div>
+     <div class="filter-row">
+      <div class="fbar-item fbar-search"><label class="fbar-label" for="office-search">Search</label><input class="fbar-input" type="search" id="office-search" maxlength="200" placeholder="course, topic, instructor" aria-label="Search published sessions"></div>
+      <div class="fbar-item"><label class="fbar-label" for="filter-month">Month</label><select class="fbar-select" id="filter-month"><option value="all">All Months</option></select></div>
+      <div class="fbar-item fbar-course"><label class="fbar-label" for="filter-course">Course</label><select class="fbar-select" id="filter-course"><option value="all">All Courses</option></select></div>
+      <div class="fbar-item"><span class="fbar-label">Activity type</span><details class="course-multi" id="office-type-details"><summary id="office-type-summary">All activity types</summary><div class="course-multi-options" id="office-type-options"></div></details></div>
+      <button class="fbar-reset" id="reset-filters" type="button">Reset</button>
+     </div>
+    </div>
+   </div>
   </div>
   <p id="office-status" class="office-status" role="status" aria-live="polite">Checking your PAWS access…</p>
-  <div class="office-layout" id="office-content" hidden>
-   <section class="office-card" aria-labelledby="office-schedule-title">
-    <h2 id="office-schedule-title">Published Timetable</h2>
-    <p id="office-release"></p>
-    <label>Search published sessions <input type="search" id="office-search" maxlength="200" placeholder="Course, topic, instructor or room"></label>
-    <div class="office-table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Course / Topic</th><th scope="col">Type</th><th scope="col">Room</th><th scope="col">Instructor(s)</th></tr></thead><tbody id="office-sessions"></tbody></table></div>
-   </section>
-   <aside aria-label="Published leadership directory">
-    <section class="office-card"><h2>HICC/CC</h2><div id="office-hicc"></div></section>
-    <section class="office-card"><h2>VISC</h2><div id="office-visc"></div></section>
-   </aside>
+  <div class="main-content" id="office-content" hidden>
+   <div class="main-view side-collapsed" id="main-view">
+    <div class="cal-column">
+     <div class="cal-toolbar">
+      <div class="calendar-period-actions"><button class="btn-cal-today" id="cal-today" type="button">Today</button><div class="cal-nav"><button class="btn-cal-nav" id="cal-prev" aria-label="Previous period" type="button">&lt;</button><span class="cal-label-text" id="cal-label"></span><button class="btn-cal-nav" id="cal-next" aria-label="Next period" type="button">&gt;</button></div></div>
+      <div class="cal-toolbar-right">
+       <span id="office-release" class="office-release"></span>
+       <div class="cal-view-toggle" aria-label="Calendar view"><button class="cal-view-btn" id="cal-day-btn" type="button" data-view="day">Day</button><button class="cal-view-btn active" id="cal-week-btn" type="button" data-view="week">Week</button><button class="cal-view-btn" id="cal-month-btn" type="button" data-view="month">Month</button><button class="cal-view-btn" id="cal-list-btn" type="button" data-view="list">List</button></div>
+       <details class="calendar-view-options"><summary>View options</summary><div><button class="fbar-reset" id="color-toggle" type="button">Colors: On</button></div></details>
+      </div>
+     </div>
+     <div class="cal-card" id="cal-card"><div id="calendar-body"></div></div>
+    </div>
+   </div>
   </div>
+  <div id="office-nav-entries" hidden><button type="button" id="office-schedule-btn">Teaching Schedule</button><button type="button" id="hicc-cc-list-btn">HICC–CC List</button><button type="button" id="visc-list-btn">VISC List</button></div>
+  <div id="office-directory-fallback" hidden><button type="button" class="workspace-tool" id="office-hicc-fallback">HICC–CC List</button><button type="button" class="workspace-tool" id="office-visc-fallback">VISC List</button></div>
+  <dialog class="office-dialog" id="office-directory-dialog" aria-labelledby="office-directory-title">
+   <header class="leadership-directory-header"><h2 id="office-directory-title">HICC–CC List</h2><button type="button" id="office-directory-close" aria-label="Close list">×</button></header>
+   <div class="leadership-directory-controls"><label class="leadership-search">Search appointments<input type="search" id="office-directory-search" maxlength="200" placeholder="Name, course, role or date"></label></div>
+   <div class="leadership-directory-body"><div id="office-hicc"></div><div id="office-visc" hidden></div></div>
+  </dialog>
+  <dialog class="office-dialog" id="office-session-dialog" aria-labelledby="office-session-title"><header class="leadership-directory-header"><h2 id="office-session-title">Session details</h2><button type="button" id="office-session-close" aria-label="Close session details">×</button></header><div id="office-session-details" class="office-detail"></div></dialog>
  </main>
  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
@@ -39,6 +69,7 @@
  <script src="session-guard.js"></script>
  <script src="faculty-name.js"></script>
  <script src="faculty-access.js"></script>
+ <script src="workspace-navigation.js"></script>
  <script src="published-office-timetable.js"></script>
 </body>
 </html>

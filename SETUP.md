@@ -1,5 +1,7 @@
 # PAWS Beta — Development, CI and Hosting
 
+> Current release authority and applicability of older notes are defined in [AGENTS.md](AGENTS.md). A requested in-scope release does not need another internal approval for each ordinary technical step.
+
 **Repository:** `Alex1122341/Teaching-assignment-azure` (controlled Beta, not automatically synchronized with Experimental).
 
 ## Active architecture
@@ -37,11 +39,11 @@ Azure SWA-specific `staticwebapp.config.json` is not required. The only faculty-
 ## Safe release
 
 1. Make changes on a feature branch; inspect existing modules and add/update tests.
-2. Protect every allowlisted static file and the independently frozen API input set: `tools/beta-freeze.js`, `tools/beta-api-freeze.js`. A runtime edit needs explicit reviewed baseline promotion; do not move the anchor as a side effect.
-3. Obtain reviewed PR CI and merge. Require a successful **exact-main push** `PAWS Beta Build (legacy artifact format)` run with matching immutable artifact `azure-beta-<SHA>`.
+2. Protect every allowlisted static file and the independently frozen API input set: `tools/beta-freeze.js`, `tools/beta-api-freeze.js`. A protected runtime edit needs explicit baseline promotion and technical verification; current Owner release authorization covers the in-scope promotion. Do not move the anchor as an incidental side effect.
+3. Run required PR CI and merge under the current Owner authorization; no separate reviewer or approval receipt is required. Require a successful **exact-main push** `PAWS Beta Build (legacy artifact format)` run with matching immutable artifact `azure-beta-<SHA>`.
 4. Release the *already-tested* artifact through `.github/workflows/firebase-hosting-deploy.yml` using its exact source run ID and main SHA. `static_only` is an explicit optional mode that attests unchanged live API source, exact live API SHA, and identical full write-gate fingerprints before/after Hosting. The normal mode retains stricter controls.
 5. Confirm Firebase public bytes, SQL/API health, 401 authorization, CORS and unchanged live write gates. CI green and merge **do not automatically deploy**.
-6. Only use `firebase deploy --only hosting --project tester-teaching` as a separately authorized equivalent when it provides the same exact-artifact audit and pre/post checks; never deploy Firestore rules, indexes, Functions or SQL incidentally.
+6. Only use `firebase deploy --only hosting --project tester-teaching` as an authorized equivalent only when it provides the same exact-artifact audit and pre/post checks; never deploy Firestore rules, indexes, Functions or SQL incidentally.
 
 Personal Azure ACA/ACR publishing and deployment workflows have been retired. The University API runs on the school Windows server; retaining `deploy/aca/Dockerfile` as a frozen packaging input does not authorize or perform an Azure deployment. `.github/workflows/azure-sql-migration-test.yml` and the other SQL acceptance workflows remain for isolated database verification.
 

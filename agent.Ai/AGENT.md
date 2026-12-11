@@ -1,5 +1,7 @@
 # PAWS Beta — Agent Startup and Handoff
 
+> Standing authority is [AGENTS.md](../AGENTS.md). Historical review/approval steps and holds remain limited to their original task. Do not turn optional tooling, recommendations or old handoffs into new release blockers.
+
 ## Minimum startup (in order)
 
 1. Read the root [`AGENTS.md`](../AGENTS.md) for binding security, privacy, approvals, protected runtime and release gates.
@@ -17,7 +19,7 @@ Keep **Experimental / GitHub Pages Demo** separate from **Beta / University SQL*
 
 ## No-repeat and safety
 
-Before any repeat migration, reset, import, credential/role change, deployment or merge, consult the exact prior receipt in `updates/`/`PROJECT_STATE.md`, inspect the live target and obtain applicable authorization. Never replay an already accepted SQL migration because a session lacks context. Never bypass frozen runtime/baseline protections, release reviews, role/privacy boundaries, or required tests. Follow the root `AGENTS.md` and `PAWS_CONSTITUTION.md`.
+Before any repeat migration, reset, import, credential/role change, deployment or merge, consult the exact prior receipt in `updates/`/`PROJECT_STATE.md`, inspect the live target and confirm the current task covers the operation. Do not request the same Owner authorization again. Never replay an already accepted SQL migration because a session lacks context. Never bypass frozen runtime/baseline protections, required technical release verification, role/privacy boundaries, or required tests. Follow the root `AGENTS.md` and `PAWS_CONSTITUTION.md`.
 
 ## End of substantive PR / checkpoint
 

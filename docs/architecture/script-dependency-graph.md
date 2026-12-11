@@ -1,6 +1,6 @@
-# Script relationships — Graphify first
+# Script relationships — Graphify and source inspection
 
-Before investigating how PAWS scripts relate, consult the Graphify index. This applies to imports, function calls, frontend-to-API connections, SQL repositories, build/release scripts and the impact of a proposed change. Then verify the referenced files and lines in current source.
+Graphify is an optional locator for imports, calls, frontend-to-API connections, SQL repositories, build/release scripts and change impact. Use it when helpful and verify relationships in current source. If unavailable, direct source inspection is valid.
 
 ## Local index
 
@@ -13,7 +13,7 @@ Before investigating how PAWS scripts relate, consult the Graphify index. This a
 
 ## Generate or refresh
 
-**Mandatory after every merge:** use the exact merged `main` checkout to rerun code-only extraction, the file tree and the relationship overview. Record `git rev-parse HEAD`, a clean source status, counts/warnings and the raw graph SHA-256 in the release receipt. Verify a representative CLI path and its current source line, and open both generated views. This is required even if the previous branch graph appeared current. Do not continue dependency tracing or sign off a release using the pre-merge graph. Graph generation does not replace CI, approval or artifact verification.
+**Refresh when relevant:** rerun code-only extraction, the file tree and relationship overview when source relationships change, dependency analysis requires it, or the Owner asks. Use the exact relevant checkout and record source SHA/counts/warnings when relying on generated evidence. Verify a representative relationship against current source. A docs-only merge, optional tool unavailability or unrelated stale graph is not a release blocker. Graph generation does not replace CI or artifact verification.
 
 Use the installed Graphify CLI with its SQL extra (`graphifyy[sql]`). Run from the repository root:
 

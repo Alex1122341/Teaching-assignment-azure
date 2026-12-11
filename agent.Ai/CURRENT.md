@@ -1,5 +1,7 @@
 # PAWS Beta — Verified Source Checkpoint
 
+> **Governance checkpoint — 2026-12-11:** Owner-final authorization without a second human review was merged in [PR #188](https://github.com/Alex1122341/Teaching-assignment-azure/pull/188) at `136abc4ef61e6f0cbd2bb1ce7ff405cce594538d`. Current operating instructions are in [AGENTS.md](../AGENTS.md). Older dated checkpoints below are historical evidence; independent signoff, temporary holds, dedicated-identity prerequisites and per-stage approvals are not automatically current. Re-fetch actual PR, CI and deployed state. No runtime release or SQL mutation follows from this documentation.
+
 
 ## AFC PDF upload hyperlink sanitization
 

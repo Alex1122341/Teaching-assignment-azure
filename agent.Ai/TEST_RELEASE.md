@@ -1,12 +1,14 @@
 # PAWS Beta current test/release guidance — 2026-10-15
 
+> Current release governance is [AGENTS.md](../AGENTS.md). Current explicit Owner release instruction covers the ordinary authorized steps. Historical per-milestone review, identity and hold statements below are not additional standing approvals; verify applicable technical and external prerequisites.
+
 This top section supersedes the older per-milestone "Current" labels below without removing their evidence. Reviewed Beta main: 0d4b4d9; most recent **documented deployed API + Firebase Hosting**: ca465bf1401b457ca3b74048cfaf170bedc7694a (2026-10-14), immutable product/trust anchor fb2c625745957fa7d9990033f15a7b1ef91974a5. No live release action occurs from a docs-only update.
 
 ## Production-like Beta path
 
 - https://tester-teaching.web.app Firebase Hosting static site, Firebase Authentication, temporary Cloudflare HTTPS ingress, University Windows Node API, SQL Server ITAPPVETOPSDB01 / VetMed-Ops. No direct browser SQL, no Firestore fallback for migrated SQL business data.
 - The current release target is Firebase Hosting-only, not the retired historic Azure SWA deployment. Standard GitHub CI or a source merge does not deploy.
-- Runtime SQL identity still requires an institution-managed least-privilege replacement and proper ingress/host/hardening before production. Do not accept broad db_owner runtime membership as a permission verification substitute.
+- A dedicated least-privilege runtime identity and stable institutional ingress remain hardening objectives. For an ordinary Beta task using the already authorized runtime, they are not blanket release prerequisites. Actual identity change or institutional production cutover still needs applicable external authority and genuine identity, SQL and security verification; broad db_owner membership is not proof of least privilege.
 
 ## Latest accepted release evidence
 
@@ -19,14 +21,14 @@ This top section supersedes the older per-milestone "Current" labels below witho
 ## Required ordered release gates
 
 1. Verify exact owner authorization, repo track, current main, PR/dependency HEADs, SQL/runtime state, and whether comparable code already exists. Never use a historic PR/CI result as fresh release proof.
-2. Implement on isolated feature branch/worktree; independent product/security review and tests. Document SQL source identity and privacy scope.
-3. Independently review immutable freeze promotion of shipped static and API paths, pin accepted product SHA and verify both Git repository and generated build artifacts against immutable Git blobs. Never use mutable baseline JSON or a drift waiver as authority.
+2. Implement on an isolated feature branch/worktree; conduct applicable technical product/security checks and tests. Document SQL source identity and privacy scope. Separate human/agent review is optional unless actually required for the scoped task by an applicable external control.
+3. When shipped static or API bytes change, explicitly promote and verify the immutable freeze, pin the accepted product SHA and verify both Git repository and generated build artifacts against immutable Git blobs. Existing release authorization covers this in-scope step; never use mutable baseline JSON or a drift waiver as authority.
 4. Require full expected PR CI, including JS/server, relevant emulators, migration syntax, actual SQL concurrency tests when needed, generated artifact/freeze checks; investigate failing jobs.
 5. Require owner-authorized PR merge; exact merged-main CI acceptance follows. CI PASS != deploy.
 6. For changed schema/API, stage approved narrow SQL migrations, least-privileged procedure roles, exact attested University runtime, runtime health/permissions/CORS and retained rollback version; activate only approved gates.
 7. Publish only the exact accepted static package to Firebase Hosting using authorized Hosting-only release. Do not publish Firestore rules/indexes/Functions or historic Azure SWA paths unless independently scoped.
 8. Live acceptance: public assets and SHA convergence, login and self-scope, anonymous /me -> 401, actual SQL-backed data, no leaked sensitive fields, stale-denied/rollback behavior, correct DOE source and policy labels, and preserved record counts; distinguish read UI review from actual mutation tests.
-9. Write a dated agent.Ai/updates/ record with exact SHA, runs, tests, verified live operations, negative claims, blockers and DO NOT REDO.
+9. Record one concise substantive handoff/checkpoint with exact SHA, runs, tests, verified live operations, real blockers and relevant DO NOT REDO. No extra approval document per minor commit.
 
 ## Current Draft/not-yet-releasable chain
 

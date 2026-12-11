@@ -19,7 +19,8 @@ const {execFileSync}=require('node:child_process');
 // AUTH-1, P3, P2, P1, W1M and earlier anchors remain immutable historical
 // evidence in governance tests.
 // The three trainee breakdown rows are display-only; the API calculation is unchanged.
-const BASELINE_COMMIT='9ab94369dda946e7b26e18668d4fdfddae963f69';
+// Owner-authorized Published Other Office candidate adds a distinct read-only role.
+const BASELINE_COMMIT='ccc7178ef5c9a954bce1c79dce4c75c90c88f44e';
 const MANIFEST_PATH='tools/static-assets.json';
 const { assetSourcePath, sourcePathAtCommit } = require('./build/frontend-paths');
 

@@ -20,7 +20,7 @@ test('retired faculty assets are absent from disk, manifest and all runtime link
 
 test('production manifest contains the complete static dependency graph and no stale visible names',()=>{
  const manifest=JSON.parse(read('tools/static-assets.json'));
-  assert.equal(manifest.length,97);
+  assert.equal(manifest.length,100);
  assert.equal(new Set(manifest).size,manifest.length,'static asset entries must be unique');
  assert.ok(manifest.includes('calendar-tested-features.js'),'accepted candidate asset must be packaged');
  for(const name of ['schedule-filter-view.js','workspace-navigation.js','office-workspace.js','faculty-route-access.js'])assert.ok(manifest.includes(name),name);

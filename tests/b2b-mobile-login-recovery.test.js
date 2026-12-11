@@ -70,3 +70,15 @@ test('automatic retry uses one bounded delay and rechecks the signed-in user', (
   assert.match(body, /auth\?\.currentUser[\s\S]*auth\.currentUser\.uid===user\.uid/);
   assert.doesNotMatch(body, /setInterval|while\s*\(/);
 });
+test('only a successful, still-current Published Office bootstrap navigates to the isolated read-only page', async () => {
+  const source=sourceFunction('timetable.js','finishBootstrapForUser');
+  for(const [result,current,expected] of [['published-office',true,['published-office-timetable.html']],['published-office',false,[]],[undefined,true,[]]]) {
+    const calls=[];
+    const context=vm.createContext({bootstrapForUser:async()=>result,bootstrapStillCurrent:()=>current,location:{replace:path=>calls.push(path)}});
+    await vm.runInContext(source+';finishBootstrapForUser({uid:"fixture"},{});',context);
+    assert.deepEqual(calls,expected);
+  }
+  const body=sourceFunction('timetable.js','bootstrapForUser');
+  const officeBranch=body.indexOf("if(profile.role==='published_office_reader'){"); assert.ok(officeBranch>=0 && body.indexOf("return 'published-office';")>officeBranch);
+  assert.ok(body.indexOf("return 'published-office';")<body.indexOf('subscribeSessions()'));
+});

@@ -202,6 +202,8 @@
 
     return Object.freeze({
       async effectiveAccess(){const body=await request('/api/v1/access/self');return body.access;},
+      publishedOfficeYears:()=>request('/api/v1/published-office/years'),
+      publishedOfficeTimetable:academicYear=>request('/api/v1/published-office/timetable?'+new URLSearchParams({academicYear})),
       accessCatalog:()=>request('/api/v1/access/catalog'),
       accessAccounts(input={}){return request('/api/v1/access/accounts?'+new URLSearchParams(input));},
       previewAccountAccess:input=>request('/api/v1/access/preview',{method:'POST',body:input}),

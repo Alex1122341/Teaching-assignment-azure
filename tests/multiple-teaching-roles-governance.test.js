@@ -16,7 +16,7 @@ test('multiple teaching roles promote independently reviewed product blobs and r
  assert.equal(historicalReport.sourceCommit,product);
  const before=freeze.readBaselineManifest({root,baselineCommit:previous}),after=freeze.readBaselineManifest({root,baselineCommit:product});
  assert.deepEqual(after,before);assert.equal(after.length,96);
- assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,97);
+ assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,100);
  assert.deepEqual(Object.keys(historicalReport.sha256).sort(),after.slice().sort());
  for(const file of after)assert.equal(historicalReport.sha256[file],freeze.sha256Canonical(freeze.readBaselineFile({root,baselineCommit:product,file})),file);
  assert.equal(freeze.verifyFreeze({root}).ok,true);
@@ -25,7 +25,7 @@ test('multiple teaching roles retain every earlier API input and protect the six
  const before=api.baselineRuntimeFiles({root,baselineCommit:previous}),after=api.baselineRuntimeFiles({root,baselineCommit:product});
  assert.equal(before.length,127);assert.equal(after.length,133);assert.deepEqual(before.filter(file=>!after.includes(file)),[]);
  assert.equal(after.filter(file=>!before.includes(file)).length,6);
- assert.equal(api.verifyFreeze({root}).protected,141);assert.equal(api.verifyFreeze({root}).ok,true);
+ assert.equal(api.verifyFreeze({root}).protected,143);assert.equal(api.verifyFreeze({root}).ok,true);
  for(const file of [...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES])assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:previous,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
  assert.equal(git('diff','--name-only',previous,product,'--','package.json','package-lock.json','firestore.indexes.json','tools/static-assets.json'),'');
 });

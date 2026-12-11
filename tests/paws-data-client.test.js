@@ -207,7 +207,7 @@ test('Dashboard client exposes explicit AFC methods without Firestore fallback',
   const source=fs.readFileSync(repositoryPath(process.cwd(), 'paws-data-client.js'),'utf8');
   const client=createPawsDataClient({tokenProvider:async()=>'t',fetchImpl:async()=>({ok:true,json:async()=>({})})});
   assert.deepEqual(Object.keys(client).sort(),[
-    'effectiveAccess','accessCatalog','accessAccounts','previewAccountAccess','commitAccountAccess','accountAccessHistory','leadershipAccessCatalog','leadershipAccessHistory','previewLeadershipAccess','commitLeadershipAccess','collaborationGroups','saveCollaborationGroup','saveCollaborationMembers','announcements','publishAnnouncement','legacyAccessHistory',
+    'effectiveAccess','publishedOfficeYears','publishedOfficeTimetable','accessCatalog','accessAccounts','previewAccountAccess','commitAccountAccess','accountAccessHistory','leadershipAccessCatalog','leadershipAccessHistory','previewLeadershipAccess','commitLeadershipAccess','collaborationGroups','saveCollaborationGroup','saveCollaborationMembers','announcements','publishAnnouncement','legacyAccessHistory',
     'facultyAvailability','facultyAvailabilityRoster','facultyAvailabilityQuery','facultyAvailabilityPage','facultyAvailabilityExport',
     'facultyAvailabilityCommon','facultyAvailabilityCommonDetail','dashboardTrainees','exportDashboardTrainees','reportCatalog','reportQuery','reportPage','reportExport',
     'changeHistory','changeHistoryPage','changeHistoryExport','schedulingTasks','reviewSchedulingTask',
@@ -531,4 +531,12 @@ test('P3B4 artifact POST parses fixed JSON errors and never replays non-401 or t
   await assert.rejects(transport.createApprovedAfcArtifact('11111111-2222-4333-8444-555555555555'),/network unavailable/);
   assert.equal(transportCalls,1);
   assert.equal(transportTokens,1);
+});
+
+test('Published Office client has two read-only authenticated routes with an explicit year and no Working fallback',async()=>{
+ const calls=[];
+ const client=createPawsDataClient({tokenProvider:async()=>'fixture-token',fetchImpl:async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>({})};}});
+ await client.publishedOfficeYears(); await client.publishedOfficeTimetable('2027-28');
+ assert.deepEqual(calls.map(x=>[new URL(x.url).pathname,new URL(x.url).search,x.init.method]),[['/api/v1/published-office/years','','GET'],['/api/v1/published-office/timetable','?academicYear=2027-28','GET']]);
+ assert.ok(calls.every(x=>x.init.headers.Authorization==='Bearer fixture-token'&&x.init.credentials==='omit'));
 });

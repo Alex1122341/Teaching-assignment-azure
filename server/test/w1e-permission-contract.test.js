@@ -36,7 +36,7 @@ test('W1E permission contract covers every SQL repository object and stored proc
     ...Object.values(contract.afcCancelWriteSets).flat(), ...contract.outsideW1eWriteProcedures, ...contract.swapReadProcedures, ...Object.values(contract.swapWriteSets).flat(),
     ...contract.calendarReadProcedures, ...contract.cccScheduleReadProcedures, ...Object.values(contract.calendarWriteSets).flat(),
     ...contract.schedulingReadProcedures,...Object.values(contract.schedulingWriteSets).flat(),
-    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures
+    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures
   ];
   assert.deepEqual([...new Set(objects)].sort(), [...new Set([...contract.teachingAccessReadFunctions,...contract.accessReadObjects,...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects,...contract.afcRecordDocumentReadObjects,...contract.masterRefreshReadObjects,...contract.afcSpecialLeaveReadObjects])].sort());
   assert.deepEqual([...new Set(procedures)].sort(), [...new Set(expectedObjects.filter(name => name.startsWith('paws_api.')))].sort());
@@ -210,4 +210,13 @@ test('Availability uses two scoped read procedures with no table grants or membe
  assert.deepEqual(contract.availabilityReadProcedures,['paws_api.ListFacultyAvailability','paws_api.ListFacultyAvailabilityBulk']);
  assert.deepEqual([...availability.matchAll(/GRANT EXECUTE ON OBJECT::([\w.]+) TO paws_runtime_read/g)].map(m=>m[1]),contract.availabilityReadProcedures);
  assert.doesNotMatch(availability,/ALTER ROLE|CREATE USER|GRANT SELECT|GRANT[^;]*ON SCHEMA|\b(?:INSERT|UPDATE|DELETE)\s+(?:INTO\s+)?(?:paws|staging)\./i);
+});
+
+
+test('Published Other Office grants exactly two read procedures to its dedicated unbound role', () => {
+  const sql = fs.readFileSync(path.join(root, 'database/azure-sql/079_published_office_reader.sql'), 'utf8');
+  const grants = [...sql.matchAll(/^\s*GRANT\s+([^;]+);/gim)].map(match => match[1].replace(/\s+/g, ' ').trim());
+  assert.deepEqual(contract.publishedOfficeReadProcedures, ['paws_api.ListPublishedOfficeYears', 'paws_api.GetPublishedOfficeTimetable']);
+  assert.deepEqual(grants, contract.publishedOfficeReadProcedures.map(name => 'EXECUTE ON OBJECT::' + name + ' TO paws_runtime_published_office_read'));
+  assert.doesNotMatch(sql, /\bALTER\s+ROLE\b[^;]*\bADD\s+MEMBER\b|\bCREATE\s+USER\b|\bGRANT\s+[^;]*\bON\s+SCHEMA\b/i);
 });

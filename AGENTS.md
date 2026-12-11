@@ -81,7 +81,7 @@ Formal roles:
 - `visc`
 - `faculty`
 
-Server-side, only the roles in `server/src/auth/role-policy.js` (`SUPPORTED_ROLES`) are authorized; unsupported roles fail closed. `owner` normalizes to `adfa_general`, and `administrator` / `admin` normalize to `adfa_regular` server-side; `adfa_general` and `adfa_regular` remain recognized. `editor` and `viewer` are frontend display mappings to `faculty` only and grant no server-side permission; `other_office` is retired and fails closed server-side. Use the shared role helpers in `faculty-access.js` instead of inventing new role checks.
+Server-side, general-purpose routes authorize only the roles in `server/src/auth/role-policy.js` (`SUPPORTED_ROLES`). The isolated `published_office_reader` role is authorized only by its dedicated Published Office API guard and SQL published-release readers; it remains unsupported on every general-purpose route. The retired `other_office` role remains denied. Unsupported roles fail closed. `owner` normalizes to `adfa_general`, and `administrator` / `admin` normalize to `adfa_regular` server-side; `adfa_general` and `adfa_regular` remain recognized. `editor` and `viewer` are frontend display mappings to `faculty` only and grant no server-side permission; `other_office` is retired and fails closed server-side. Use the shared role helpers in `faculty-access.js` instead of inventing new role checks.
 
 ## Faculty privacy rules
 

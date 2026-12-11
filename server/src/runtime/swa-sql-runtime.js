@@ -85,6 +85,9 @@ const {createSqlTeachingAccessRepository}=require('../data/sql-teaching-access-r
 const {createEffectiveTeachingIdentity}=require('../access/effective-teaching-identity');
 const {createAccountAccessFunctions}=require('./swa-account-access-functions');
 
+const {createPublishedOfficeGuard}=require('../published-office/published-office-api');
+const {createSqlPublishedOfficeRepository}=require('../data/sql-published-office-repository');
+
 function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admin'), sql, clock=Date.now } = {}) {
   const driver = resolveSqlDriver(env.PAWS_SQL_DRIVER);
   const allowSelfSigned = parseBooleanFlag(env.PAWS_SQL_ALLOW_SELF_SIGNED, 'PAWS_SQL_ALLOW_SELF_SIGNED');
@@ -229,7 +232,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     if (pathname === '/api/v1/afc-requests' || pathname.startsWith('/api/v1/afc-requests/')) return afcRequests(request);
     return timetable(request);
   };
-  const handler = request => support.handle(request,route);
+  const publishedOfficeGuard=createPublishedOfficeGuard({verifyToken:realVerify,findProfile:accessRepository.read,repository:createSqlPublishedOfficeRepository(db)});
+  const handler = request => publishedOfficeGuard(request,incoming=>support.handle(incoming,route));
   handler.close = () => Promise.all([db.close(), calendarImportDb.close()]);
   return handler;
 }

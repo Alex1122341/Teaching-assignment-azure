@@ -1,0 +1,28 @@
+:root{color-scheme:light;--office-red:#c8102e;--office-ink:#242628;--office-line:#d9dde2;--office-panel:#fff;--office-bg:#f5f6f8;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--office-ink);background:var(--office-bg)}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+.office-header{background:var(--office-panel);border-top:5px solid var(--office-red);border-bottom:1px solid var(--office-line);display:flex;align-items:center;justify-content:space-between;gap:16px;padding:18px clamp(16px,4vw,48px)}
+.office-brand,.office-subtitle{margin:4px 0;color:#52565b;font-size:.92rem}
+h1{font-size:1.65rem;margin:5px 0}
+h2{font-size:1.08rem;margin:0 0 12px}
+.office-main{max-width:1500px;margin:auto;padding:20px clamp(12px,3vw,36px)}
+.office-controls{display:flex;align-items:end;gap:12px;flex-wrap:wrap}
+label{display:grid;gap:6px;font-size:.88rem;font-weight:600}
+button,select,input{font:inherit;padding:9px 12px;border:1px solid #9fa7b0;border-radius:6px;background:var(--office-panel);color:var(--office-ink)}
+button{cursor:pointer;font-weight:600}
+button:disabled,select:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid #006ba6;outline-offset:2px}
+.office-status{margin:14px 0;min-height:1.4em;color:#52565b}
+.office-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(235px,300px);gap:16px;align-items:start}
+.office-card{background:var(--office-panel);border:1px solid var(--office-line);border-radius:10px;padding:16px;margin-bottom:14px;min-width:0}
+.office-card p{font-size:.9rem;color:#52565b}
+.office-table-wrap{margin-top:14px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+th,td{text-align:left;vertical-align:top;padding:10px 8px;border-bottom:1px solid var(--office-line)}
+th{font-weight:650;color:#474b50;white-space:nowrap;background:#f8f9fa}
+td:first-child,td:nth-child(2){white-space:nowrap}
+.office-entry{display:grid;gap:3px;padding:10px 0;border-bottom:1px solid var(--office-line);overflow-wrap:anywhere}
+.office-entry:last-child{border-bottom:0}
+.office-entry span{font-size:.83rem;color:#52565b}
+@media(max-width:800px){.office-layout{grid-template-columns:1fr}.office-header{align-items:flex-start}.office-header h1{font-size:1.35rem}}

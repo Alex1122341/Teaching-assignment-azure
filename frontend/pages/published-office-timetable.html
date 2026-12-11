@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1">
+ <title>Published Timetable | PAWS Other Office</title>
+ <link rel="stylesheet" href="published-office-timetable.css">
+</head>
+<body>
+ <header class="office-header">
+  <div><p class="office-brand">University of Calgary · Faculty of Veterinary Medicine</p><h1>Teaching Schedule</h1><p class="office-subtitle">Published Timetable · Other Office (read-only)</p></div>
+  <button id="office-sign-out" type="button">Sign out</button>
+ </header>
+ <main id="office-main" class="office-main">
+  <div class="office-controls">
+   <label>Published academic year <select id="office-year" disabled></select></label>
+   <button id="office-refresh" type="button" disabled>Refresh</button>
+  </div>
+  <p id="office-status" class="office-status" role="status" aria-live="polite">Checking your PAWS access…</p>
+  <div class="office-layout" id="office-content" hidden>
+   <section class="office-card" aria-labelledby="office-schedule-title">
+    <h2 id="office-schedule-title">Published Timetable</h2>
+    <p id="office-release"></p>
+    <label>Search published sessions <input type="search" id="office-search" maxlength="200" placeholder="Course, topic, instructor or room"></label>
+    <div class="office-table-wrap"><table><thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Course / Topic</th><th scope="col">Type</th><th scope="col">Room</th><th scope="col">Instructor(s)</th></tr></thead><tbody id="office-sessions"></tbody></table></div>
+   </section>
+   <aside aria-label="Published leadership directory">
+    <section class="office-card"><h2>HICC/CC</h2><div id="office-hicc"></div></section>
+    <section class="office-card"><h2>VISC</h2><div id="office-visc"></div></section>
+   </aside>
+  </div>
+ </main>
+ <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+ <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+ <script src="paws-api-origin.js"></script>
+ <script src="paws-data-client.js"></script>
+ <script src="effective-access-guard.js"></script>
+ <script src="session-guard.js"></script>
+ <script src="faculty-name.js"></script>
+ <script src="faculty-access.js"></script>
+ <script src="published-office-timetable.js"></script>
+</body>
+</html>

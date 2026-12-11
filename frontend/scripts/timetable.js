@@ -2218,6 +2218,11 @@
         return Boolean(guard&&!guard.current(guard.capture()));
       }
       const bootstrapStillCurrent=user=>!effectiveAccessBlocked()&&auth?.currentUser?.uid===user.uid&&Boolean($('auth-gate'));
+      async function finishBootstrapForUser(user, parts) {
+        const destination=await bootstrapForUser(user,parts);
+        // Navigation is a successful, still-current access result, never an auth retry.
+        if(destination==='published-office'&&bootstrapStillCurrent(user))location.replace('published-office-timetable.html');
+      }
       async function bootstrapForUser(user, parts, recoveryAttempt = 0) {
         if(!bootstrapStillCurrent(user))return;
         const email = String(parts?.email || user.email || '').trim().toLowerCase();
@@ -2245,6 +2250,11 @@
             return;
           }
           window.UCVMSessionGuard?.clearNotice?.(window.sessionStorage, window.document);
+          // Published Office never bootstraps the working timetable or its optional modules.
+          if(profile.role==='published_office_reader'){
+            setLoginProgress('', false);settleInteractiveLogin(true);
+            return 'published-office';
+          }
           profile.facultyId=sqlFacultyId;
           setLoginProgress('Loading your timetable...', true, 'timetable');
           const name = window.PAWS_FACULTY_NAME.format(profile.name || user.displayName || (email ? email.split('@')[0] : phone) || 'UCVM User');
@@ -2317,7 +2327,7 @@
             retryAccess: () => {
               const perf=loginPerformance();
               if(perf){perf.begin({method:provider==='phone'?'phone':'email',flow:'restored-session'});markLoginStage('T2');}
-              return bootstrapForUser(user, { email, phone, provider, identity });
+              return finishBootstrapForUser(user, { email, phone, provider, identity });
             }
           });
           if(!bootstrapStillCurrent(user))return;
@@ -2424,7 +2434,7 @@
           return;
         }
 
-        await bootstrapForUser(user, { email, phone, provider, identity });
+        await finishBootstrapForUser(user, { email, phone, provider, identity });
       });
     } catch (err) {
       authInitialized = false;

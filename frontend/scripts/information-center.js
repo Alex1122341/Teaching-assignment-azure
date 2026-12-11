@@ -17,7 +17,18 @@
   const formElement=modal.querySelector('#info-form');if(formElement)formElement.onsubmit=async event=>{event.preventDefault();const values=new FormData(formElement);try{await controller.publish({title:String(values.get('title')).trim(),body:String(values.get('body')).trim()});}catch(_){/* error is rendered by the controller */}};
  }
  button.onclick=show;root.addEventListener('paws-access-invalidated',()=>{opened=false;controller.clear();});
- auth.onAuthStateChanged(user=>{opened=false;controller.clear();if(user&&!root.PAWS_SUPPORT?.contextId?.())void controller.load();});render();
+ let authGeneration=0;
+ auth.onAuthStateChanged(async user=>{
+  const run=++authGeneration;opened=false;controller.clear();banner.hidden=false;banner.classList.remove('hidden');
+  if(!user||root.PAWS_SUPPORT?.contextId?.())return;
+  try{
+   const profile=await root.UCVM_PAWS_DATA.currentUser();
+   if(run!==authGeneration||auth.currentUser?.uid!==user.uid)return;
+   banner.hidden=String(profile?.role||'').toLowerCase()==='published_office_reader';
+   banner.classList.toggle('hidden',banner.hidden);
+   if(!banner.hidden)void controller.load();
+  }catch(_){/* the main access guard owns authorization failures */}
+ });render();
 })(typeof window==='undefined'?null:window,function(){
  'use strict';
  function createInformationCenter({api,onChange}){

@@ -146,6 +146,7 @@ function calendarHarness(rows){
   elements.set(key,{innerHTML:'',textContent:'',value:key==='filter-month'?'all':'',querySelectorAll(){return[]}});
  }
  const source=[
+  sourceFunction('timetable.js','roleIsOtherOffice'),
   sourceFunction('timetable.js','calendarDisplaySessions'),
   sourceFunction('timetable.js','layoutDaySessions'),
   sourceFunction('timetable.js','renderDay'),
@@ -153,7 +154,7 @@ function calendarHarness(rows){
   sourceFunction('timetable.js','renderMonth')
  ].join('\n');
  const context={
-  selectionMode:false,selectedWeek:1,selectedSemester:'fall',selectedDayIndex:0,
+  currentUser:null,selectionMode:false,selectedWeek:1,selectedSemester:'fall',selectedDayIndex:0,
   viewMode:'week',colorsOn:true,renderedSessions:[],sessions:rows,
   DAYS:['Mon','Tue','Wed','Thu','Fri'],CALENDAR_DAY_START:450,CALENDAR_DAY_END:1020,
   calendarSourceSessions:()=>rows,filteredSessions:items=>items,

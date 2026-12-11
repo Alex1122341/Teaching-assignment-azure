@@ -1,4 +1,4 @@
-name: Published Other Office synthetic acceptance
+name: Other Office shared-index synthetic acceptance
 on:
   pull_request:
     paths:
@@ -9,7 +9,11 @@ on:
       - 'database/azure-sql/rollback_079_*'
       - 'server/test/published-office-reader.test.js'
       - 'server/test/fixtures/published-office-synthetic-*'
-      - 'frontend/**/published-office-timetable.*'
+      - 'frontend/pages/index.html'
+      - 'frontend/scripts/timetable.js'
+      - 'frontend/scripts/paws-data-client.js'
+      - 'frontend/scripts/calendar-activities.js'
+      - 'frontend/scripts/information-center.js'
       - 'tests/published-office-browser.test.js'
       - '.github/workflows/published-office-acceptance.yml'
   workflow_dispatch:

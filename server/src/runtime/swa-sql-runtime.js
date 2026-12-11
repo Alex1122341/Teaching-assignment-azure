@@ -86,7 +86,7 @@ const {createEffectiveTeachingIdentity}=require('../access/effective-teaching-id
 const {createAccountAccessFunctions}=require('./swa-account-access-functions');
 
 const {createPublishedOfficeGuard}=require('../published-office/published-office-api');
-const {createSqlPublishedOfficeRepository}=require('../data/sql-published-office-repository');
+// The Other Office reader uses the same canonical calendar and directory repositories.
 
 function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admin'), sql, clock=Date.now } = {}) {
   const driver = resolveSqlDriver(env.PAWS_SQL_DRIVER);
@@ -201,7 +201,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     verifyToken:verify,findUser:effectiveAccessIdentity,repository:createSqlSwapRepository(db),workflowPreviewService:doeWorkflowPreviewService,worksheetService:doeWorksheetService,writeGates
   })});
   const cccScheduleRoutes=createCccScheduleFunctions({api:createCccScheduleApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCccScheduleRepository(db)})});
-  const leadershipDirectoryRoutes=createLeadershipDirectoryFunctions({api:createLeadershipDirectoryApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlLeadershipDirectoryRepository(db)})});
+  const leadershipDirectoryRepository=createSqlLeadershipDirectoryRepository(db);
+  const leadershipDirectoryRoutes=createLeadershipDirectoryFunctions({api:createLeadershipDirectoryApi({verifyToken:verify,findUser:users.findByUid,repository:leadershipDirectoryRepository})});
   const calendarActivityRoutes=createCalendarActivityFunctions({api:createCalendarActivityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCalendarActivityRepository(db,{importDb:calendarImportDb}),writeGates})});
   const facultyAvailabilityRoutes=createFacultyAvailabilityFunctions({api:createFacultyAvailabilityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlFacultyAvailabilityRepository(db)})});
   const schedulingTaskRoutes=createSchedulingTaskFunctions({api:createSchedulingTaskApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlSchedulingTaskRepository(db),writeGates})});
@@ -232,7 +233,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     if (pathname === '/api/v1/afc-requests' || pathname.startsWith('/api/v1/afc-requests/')) return afcRequests(request);
     return timetable(request);
   };
-  const publishedOfficeGuard=createPublishedOfficeGuard({verifyToken:realVerify,findProfile:accessRepository.read,repository:createSqlPublishedOfficeRepository(db)});
+  const publishedOfficeGuard=createPublishedOfficeGuard({verifyToken:realVerify,findProfile:accessRepository.read,listSessions:sessions.list,listDirectory:leadershipDirectoryRepository.list});
   const handler = request => publishedOfficeGuard(request,incoming=>support.handle(incoming,route));
   handler.close = () => Promise.all([db.close(), calendarImportDb.close()]);
   return handler;

@@ -1,4 +1,10 @@
-# Published Other Office (draft)
+# Other Office: shared index and live read-only calendar
+
+Owner-directed scope revision, 2026-12-11: supersedes the historical published-only design below. Other Office uses the normal index.html, timetable renderer, canonical live sessions repository and current HICC/CC/VISC leadership directory. The historical role key published_office_reader is retained for the existing account; it does not imply a separate publication snapshot. Only four GET routes are authorized: /api/v1/me, /api/v1/access/self, /api/v1/sessions, and /api/v1/dashboard/leadership-directory. No Faculty link, private work activities, Teaching Assignment packages, DOE, availability, Tasks, approvals, management or mutations. The old page is removed and its URL redirects to index.html. Existing SQL publication snapshots and account provisioning remain untouched. Test the actual shared index and exact API allowlist before release.
+
+---
+
+## Historical design (superseded scope; retained for migration evidence)
 
 This candidate implements an isolated role, `published_office_reader`, labeled Other Office. It is not an alias of `other_office`, Faculty, HICC, VISC, ADC/LAB or an administrative role. A Firebase UID must match a SQL profile exactly; active, no Faculty link, no forced credential change, and exact access version are required. The central API boundary permits only GET /api/v1/me, /api/v1/access/self, /api/v1/published-office/years and /api/v1/published-office/timetable?academicYear=YYYY-YY. Everything else is denied before legacy dispatch, including support mode. Existing roles retain their existing route authorities.
 

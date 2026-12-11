@@ -1,0 +1,27 @@
+{
+  "policyPr": 187,
+  "expiresAt": "2026-12-11T19:34:04.296Z",
+  "source": {
+    "commit": "bcaadc6e8b02d55dbf875db1553530f59dc51254",
+    "runId": "47395530755",
+    "artifactId": "15874090512",
+    "artifactSha256": "c9271989eb15124e3b1f4c60fb3ed58f03917b4bd8ee43075dc9ff0a238debf4",
+    "buildReceiptId": "15873536075",
+    "buildReceiptSha256": "a98c177547be5c43074fb490bac130c121832ea0bb8f9ad5c71790ee552c3eeb",
+    "origin": "https://type-administrators-gray-brochures.trycloudflare.com",
+    "liveOrigin": "https://lake-leone-semester-dpi.trycloudflare.com",
+    "hostingVersion": "505da7de91e208ad",
+    "hostingRelease": "1796951792084000",
+    "hostingConfigSha256": "e132b8af3004a5e0ecfe04a16ebb2dd0c2720349cb2a1e1f537d5fab07dd1bdc"
+  },
+  "runtime": {
+    "release": "281b421ade710e0824308aa986e6b2e7a0b31d93",
+    "gate": "567ada182ce0c1147b8a931d9dff8423701385758d0614ce668b3402f0a2dd45"
+  },
+  "tunnel": {
+    "origin": "https://mileage-widespread-phantom-mystery.trycloudflare.com",
+    "loopback": "http://127.0.0.1:18787",
+    "hostReceiptSha256": "7826fbb4246d7168ed9fee5e164d90a89730c755ce359473f920bafa5028ce8f",
+    "observedAt": "2026-12-11T15:34:04.296Z"
+  }
+}

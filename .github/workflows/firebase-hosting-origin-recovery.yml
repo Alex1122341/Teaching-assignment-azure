@@ -1,0 +1,164 @@
+name: Firebase Hosting Origin Recovery
+
+on:
+  workflow_dispatch:
+    inputs:
+      control_ci_run_id:
+        description: Successful ordinary Beta main push run for the exact workflow checkout
+        required: true
+        type: string
+      publish:
+        description: Publish the independently approved origin-only recovery to Beta Live
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+
+concurrency:
+  group: firebase-hosting-live
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    outputs:
+      artifact-id: ${{ steps.package.outputs.artifact-id }}
+      artifact-digest: ${{ steps.package.outputs.artifact-digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify the approved receipt and historical main CI
+        id: source
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST_PUBLISH: ${{ inputs.publish }}
+          CONTROL_CI_RUN_ID: ${{ inputs.control_ci_run_id }}
+        run: |
+          set -euo pipefail
+          node --test tests/firebase-origin-recovery.test.js
+          node tools/recovery/firebase-origin-recovery.js inspect > "$RUNNER_TEMP/origin-source.json"
+          echo "run_id=$(jq -r .sourceRunId "$RUNNER_TEMP/origin-source.json")" >> "$GITHUB_OUTPUT"
+          echo "receipt_id=$(jq -r .receiptId "$RUNNER_TEMP/origin-source.json")" >> "$GITHUB_OUTPUT"
+      - name: Download only the retained historical CI receipt
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ steps.source.outputs.receipt_id }}
+          run-id: ${{ steps.source.outputs.run_id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/origin-source
+      - name: Derive and verify the exact origin-only bundle
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node tools/recovery/firebase-origin-recovery.js assemble "$RUNNER_TEMP/origin-source" "$RUNNER_TEMP/origin-bundle"
+      - name: Retain the immutable recovery bundle for this run
+        id: package
+        uses: actions/upload-artifact@v7
+        with:
+          name: paws-origin-recovery-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/origin-bundle
+          include-hidden-files: true
+          if-no-files-found: error
+
+  publish:
+    if: ${{ inputs.publish }}
+    needs: prepare
+    environment: paws-beta-origin-recovery-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify independent environment approval
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          BUNDLE_ID: ${{ needs.prepare.outputs.artifact-id }}
+          BUNDLE_DIGEST: ${{ needs.prepare.outputs.artifact-digest }}
+        run: |
+          set -euo pipefail
+          node tools/recovery/firebase-origin-recovery.js approval "$GITHUB_RUN_ID"
+          [[ "$BUNDLE_ID" =~ ^[1-9][0-9]+$ ]]
+          [[ "$BUNDLE_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          gh api --method GET "repos/$GITHUB_REPOSITORY/actions/artifacts/$BUNDLE_ID" |
+            jq -e --arg id "$BUNDLE_ID" --arg run "$GITHUB_RUN_ID" --arg sha "$GITHUB_SHA" \
+              --arg name "paws-origin-recovery-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --arg digest "sha256:$BUNDLE_DIGEST" \
+              '(.id|tostring) == $id and (.workflow_run.id|tostring) == $run and .workflow_run.head_sha == $sha and .name == $name and .digest == $digest and .expired == false' > /dev/null
+      - name: Download only the verified bundle from this run
+        uses: actions/download-artifact@v8
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+          run-id: ${{ github.run_id }}
+          digest-mismatch: error
+          path: ${{ runner.temp }}/origin-bundle
+      - name: Install locked Firebase CLI
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Authenticate with the existing Beta Hosting identity
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_TESTER_TEACHING }}
+          project_id: tester-teaching
+      - name: Verify the native prior release and publish only the recovered Hosting bundle
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          firebase="$GITHUB_WORKSPACE/node_modules/.bin/firebase"
+          helper="$GITHUB_WORKSPACE/tools/recovery/firebase-origin-recovery.js"
+          bundle="$RUNNER_TEMP/origin-bundle"
+          firebase_state() {
+            "$firebase" hosting:channel:list --site tester-teaching --project tester-teaching --non-interactive --json
+          }
+          firebase_state > "$RUNNER_TEMP/before-origin.json"
+          node "$helper" before "$bundle" "$RUNNER_TEMP/before-origin.json"
+          firebase_state > "$RUNNER_TEMP/prewrite-origin.json"
+          node "$helper" confirm-before-write "$RUNNER_TEMP/prewrite-origin.json"
+          cd "$bundle"
+          set +e
+          "$firebase" deploy --only hosting --project tester-teaching --config firebase.hosting-only.json \
+            --non-interactive --message "PAWS origin recovery run $GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT"
+          deploy_status=$?
+          set -e
+          cd "$GITHUB_WORKSPACE"
+          # A nonzero deploy exit can be ambiguous. Retry only the readback, never the write.
+          for attempt in 1 2 3 4 5 6; do
+            if firebase_state > "$RUNNER_TEMP/after-origin.json" &&
+               node "$helper" after "$bundle" "$RUNNER_TEMP/after-origin.json" > "$RUNNER_TEMP/rollback-check.json"; then
+              mv "$RUNNER_TEMP/rollback-check.json" "$RUNNER_TEMP/recovery-rollback.json"
+              echo "receipt_ready=true" >> "$GITHUB_OUTPUT"
+              exit "$deploy_status"
+            fi
+            sleep 8
+          done
+          echo "Firebase recovery could not be verified; the deployment command was not retried"
+          exit 1
+      - name: Preserve the verified same-origin rollback receipt
+        if: ${{ always() && steps.release.outputs.receipt_ready == 'true' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: paws-origin-recovery-rollback-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/recovery-rollback.json
+          if-no-files-found: error

@@ -1,6 +1,6 @@
 # PAWS Constitution
 
-These product rules apply to current PAWS features and future changes. A change to a rule requires an explicit Owner decision recorded in the same reviewed PR.
+These product rules apply to current PAWS features and future changes. A change to a rule requires an explicit Owner decision within the scope of the same PR. The Owner has final internal governance authority under [AGENTS.md](AGENTS.md); an additional human reviewer or approval record is not required.
 
 ## Calendar is the home of PAWS
 

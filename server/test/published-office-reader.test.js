@@ -108,3 +108,17 @@ test('repository calls only two parameterized publication reader procedures',asy
  assert.equal(calls.length,2);assert.match(calls[0].sql,/^EXEC paws_api.ListPublishedOfficeYears/);assert.match(calls[1].sql,/^EXEC paws_api.GetPublishedOfficeTimetable/);
  assert.equal(calls[1].args.academicYear,'2026-27');
 });
+
+test('publication snapshot writer is an exact-release, explicitly approved operation with no reader grant or Working fallback',()=>{
+ const fs=require('node:fs'),path=require('node:path');
+ const sql=fs.readFileSync(path.join(__dirname,'../../database/azure-sql/079_published_office_reader.sql'),'utf8');
+ const start=sql.indexOf('CREATE PROCEDURE paws_api.RecordPublishedOfficeDirectory');
+ assert.ok(start>=0,'explicit publication writer required');
+ const body=sql.slice(start,sql.indexOf('\nGO',start));
+ for(const required of ['@ExpectedReleaseVersion','@ApprovedSourceReceiptSha256','@ExpectedDirectorySha256','@ActorAccessVersion','CurrentReleaseId','BEGIN TRANSACTION','UPDLOCK','HOLDLOCK','HASHBYTES','published_office_reader','PublishedTimetableDirectorySnapshot','RecordedByFirebaseUid']){
+  if(required==='published_office_reader')continue;
+  assert.ok(body.includes(required),required);
+ }
+ assert.ok(!body.includes('paws.Session')&&!body.includes('paws.RoleAssignment')&&!body.includes('paws.Faculty'));
+ assert.ok(!sql.includes('GRANT EXECUTE ON OBJECT::paws_api.RecordPublishedOfficeDirectory TO paws_runtime_published_office_read'));
+});

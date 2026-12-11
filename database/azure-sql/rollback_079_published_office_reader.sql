@@ -6,6 +6,7 @@ IF EXISTS(SELECT 1 FROM paws.PublishedTimetableDirectorySnapshot) OR EXISTS(SELE
  OR EXISTS(SELECT 1 FROM sys.database_role_members WHERE role_principal_id=DATABASE_PRINCIPAL_ID(N'paws_runtime_published_office_read'))
  THROW 57903,'Rollback refused: preserve published snapshots, accounts and role bindings.',1;
 BEGIN TRANSACTION;
+DROP PROCEDURE paws_api.RecordPublishedOfficeDirectory;
 DROP PROCEDURE paws_api.ListPublishedOfficeYears;
 DROP PROCEDURE paws_api.GetPublishedOfficeTimetable;
 DROP TABLE paws.PublishedTimetableDirectorySnapshot;

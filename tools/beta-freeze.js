@@ -20,7 +20,7 @@ const {execFileSync}=require('node:child_process');
 // evidence in governance tests.
 // The three trainee breakdown rows are display-only; the API calculation is unchanged.
 // Owner-authorized Published Other Office candidate adds a distinct read-only role.
-const BASELINE_COMMIT='ccc7178ef5c9a954bce1c79dce4c75c90c88f44e';
+const BASELINE_COMMIT='710aa23aca990e4cf2405c4fffb9a942968e3934';
 const MANIFEST_PATH='tools/static-assets.json';
 const { assetSourcePath, sourcePathAtCommit } = require('./build/frontend-paths');
 

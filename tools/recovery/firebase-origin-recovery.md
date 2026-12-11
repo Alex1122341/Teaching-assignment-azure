@@ -7,7 +7,7 @@ Use this lane to recover the same deployed website after a temporary tunnel chan
 1. Verify the actual old API startup, narrow approved Windows identity, 31 write-gate values, Strict TLS SQL connectivity, and recoverable rollback through the University process before scheduling a host restart. Verify the new Quick Tunnel from its approved connector process and its loopback origin `http://127.0.0.1:18787`. Save the host-side receipt privately. A public health response and a valid-looking hostname cannot establish control of the connector.
 2. Independently review a PR adding `tools/recovery/approved-firebase-origin-recovery.json`. The reviewer must approve the actual PR head and independently read back the native Firebase version/release, confirm the serving build's provenance, and verify the host-side receipt. Commit the non-secret receipt values only. Preserve the private original receipts. The reviewed receipt shape is shown below. All Firebase/CI IDs are strings other than the PR number. SHA values are lowercase. Use UTC ISO times. The accepted maintenance window is at most four hours from the host observation.
 3. Wait for a successful ordinary Beta push build from the exact resulting main commit. Supply that run as `control_ci_run_id` to **Firebase Hosting Origin Recovery**. Leave `publish` off to use the read-only plan. The workflow checks that build, the independent PR review of the exact receipt, the successful historical main push run, and the historical CI receipt artifact ID and digest. The retained build receipt includes the original archive digest and a complete file inventory. The lane does not depend on the shorter-lived original ZIP. If the retained receipt itself has expired, recover it through an approved attestation path before using the lane.
-4. The runner reads the complete historical static inventory from Git and the retained SHA-256 manifest, confirms the effective protected API sources and build inputs match the pinned old API, and verifies the precise historical Firebase config. It checks all live website bytes, verifies the new origin's TLS, runtime and Trust Anchor fingerprints, SQL, anonymous 401 and exact CORS, and emits an immutable runner artifact with only the one reviewed origin literal changed. It stages Hosting files only.
+4. The runner reads the complete historical static inventory from Git and the retained SHA-256 manifest, confirms the effective protected API sources and build inputs match the pinned old API, and verifies the precise historical Firebase config. It checks all live website bytes against the historical CI inventory with exactly the independently reviewed `source.liveOrigin` literal overlaid on the CI `source.origin` literal. These may differ after a previous origin-only publication; no other byte drift is accepted. It verifies the new origin's TLS, runtime and Trust Anchor fingerprints, SQL, anonymous 401 and exact CORS, and emits an immutable runner artifact with only the one reviewed origin literal changed relative to Live. It stages Hosting files only.
 
 ```json
 {
@@ -20,7 +20,8 @@ Use this lane to recover the same deployed website after a temporary tunnel chan
     "artifactSha256": "<original build ZIP SHA256>",
     "buildReceiptId": "<retained CI receipt artifact ID>",
     "buildReceiptSha256": "<retained CI receipt ZIP SHA256>",
-    "origin": "<old bare HTTPS origin>",
+    "origin": "<bare HTTPS origin in the historical CI source>",
+    "liveOrigin": "<bare HTTPS origin in the current native Live version>",
     "hostingVersion": "<actual native version ID>",
     "hostingRelease": "<actual native release ID>",
     "hostingConfigSha256": "<verified serving config blob SHA256>"

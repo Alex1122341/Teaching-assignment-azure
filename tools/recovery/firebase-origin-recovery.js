@@ -50,8 +50,9 @@ function validatePolicy(policy, clock = new Date()) {
   check(source.hostingVersion, siteVersion, 'invalid native Hosting version');
   check(runtime.release, sha1, 'invalid pinned API release');
   strictOrigin(source.origin);
+  strictOrigin(source.liveOrigin);
   strictOrigin(tunnel.origin);
-  assert.ok(source.origin !== tunnel.origin, 'origin rotation still points to the old origin');
+  assert.ok(source.liveOrigin !== tunnel.origin, 'origin rotation still points to the old live origin');
   expected(tunnel.loopback, 'http://127.0.0.1:18787', 'unapproved loopback');
   const observed = Date.parse(tunnel.observedAt);
   const until = Date.parse(policy.expiresAt);
@@ -95,7 +96,8 @@ function deriveFiles(policy, files, checksums) {
   return replaceOrigin(policy, files);
 }
 
-function replaceOrigin(policy, files) {
+function replaceOrigin(policy, files, targetOrigin = policy.tunnel.origin) {
+  strictOrigin(targetOrigin);
   const bytes = files.get(originFile);
   assert.ok(Buffer.isBuffer(bytes), 'source origin file missing');
   const text = bytes.toString('utf8');
@@ -103,8 +105,13 @@ function replaceOrigin(policy, files) {
   const literal = "apiOrigin: '" + policy.source.origin + "'";
   expected(text.split(literal).length, 2, 'source must contain exactly the approved old origin field');
   const output = new Map(files);
-  output.set(originFile, Buffer.from(text.replace(literal, "apiOrigin: '" + policy.tunnel.origin + "'")));
+  output.set(originFile, Buffer.from(text.replace(literal, "apiOrigin: '" + targetOrigin + "'")));
   return output;
+}
+
+// Reconstruct the exact independently reviewed prior Live origin overlay.
+function expectedLiveFiles(policy, files) {
+  return replaceOrigin(policy, files, policy.source.liveOrigin);
 }
 
 function checkApprovals(records, dispatchers) {
@@ -278,7 +285,9 @@ function packageRecord(context, material, files) {
   return {
     policySha, originalCommit: policy.source.commit, originalArtifactSha256: policy.source.artifactSha256,
     originalBuildReceiptId: policy.source.buildReceiptId, apiRelease: policy.runtime.release,
-    gate: policy.runtime.gate, origin: policy.tunnel.origin, hostingConfigSha256: digest(material.config),
+    gate: policy.runtime.gate, origin: policy.tunnel.origin, priorLiveOrigin: policy.source.liveOrigin,
+    priorHostingVersion: policy.source.hostingVersion, priorHostingRelease: policy.source.hostingRelease,
+    hostingConfigSha256: digest(material.config),
     appSha256: Object.fromEntries([...files].map(([name, bytes]) => [name, digest(bytes)]))
   };
 }
@@ -300,12 +309,12 @@ function verifyBundle(directory, context, material) {
   return { files, record };
 }
 
-async function checkPublicFiles(files) {
+async function checkPublicFiles(files, fetcher = fetch) {
   const entries = [...files];
   const run = Date.now();
   for (let index = 0; index < entries.length; index += 8) {
     await Promise.all(entries.slice(index, index + 8).map(async ([name, bytes]) => {
-      const response = await fetch(siteUrl + '/' + encodeURIComponent(name) + '?originRecovery=' + run,
+      const response = await fetcher(siteUrl + '/' + encodeURIComponent(name) + '?originRecovery=' + run,
         { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000) });
       expected(response.status, 200, 'could not read live static asset ' + name);
       assert.ok(bytes.equals(Buffer.from(await response.arrayBuffer())), 'live static asset mismatch: ' + name);
@@ -348,7 +357,7 @@ async function main([command, first, second]) {
     attestBuild(policy, ...historicalProof(policy), build);
     const files = deriveFiles(policy, material.files, fs.readFileSync(path.join(first, 'files.sha256'), 'utf8'));
     await checkRecoveryOrigin(policy, anchor);
-    await checkPublicFiles(material.files);
+    await checkPublicFiles(expectedLiveFiles(policy, material.files));
     fs.mkdirSync(second);
     const app = path.join(second, '.firebase-production', 'app');
     fs.mkdirSync(app, { recursive: true });
@@ -364,7 +373,7 @@ async function main([command, first, second]) {
   const data = JSON.parse(fs.readFileSync(second));
   if (command === 'before') {
     assertPriorNativeRelease(data, policy.source);
-    await checkPublicFiles(material.files);
+    await checkPublicFiles(expectedLiveFiles(policy, material.files));
     await checkRecoveryOrigin(policy, anchor);
     return;
   }
@@ -385,4 +394,4 @@ if (require.main === module) main(process.argv.slice(2)).catch(error => {
 });
 
 module.exports = { validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin,
-  digest, verifyBundle, packageRecord, assertDeploymentProtection, assertPriorNativeRelease };
+  digest, verifyBundle, packageRecord, assertDeploymentProtection, assertPriorNativeRelease, expectedLiveFiles, checkPublicFiles };

@@ -7,7 +7,7 @@ const path = require('node:path');
 const os = require('node:os');
 const {
   validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin, digest, verifyBundle, packageRecord,
-  assertDeploymentProtection, assertPriorNativeRelease
+  assertDeploymentProtection, assertPriorNativeRelease, expectedLiveFiles, checkPublicFiles
 } = require('../tools/recovery/firebase-origin-recovery');
 
 const site = 'https://tester-teaching.web.app';
@@ -23,7 +23,7 @@ function fixture() {
   return {
     policyPr: 200, expiresAt: '2026-12-10T21:10:00Z',
     source: { commit: sha, runId: '10', artifactId: '20', artifactSha256: 'e'.repeat(64),
-      buildReceiptId: '21', buildReceiptSha256: 'f'.repeat(64), origin: oldOrigin,
+      buildReceiptId: '21', buildReceiptSha256: 'f'.repeat(64), origin: oldOrigin, liveOrigin: oldOrigin,
       hostingVersion: '9c3b830c760e02ab', hostingRelease: '1796409617841000',
       hostingConfigSha256: '7'.repeat(64) },
     runtime: { release: apiRelease, gate },
@@ -69,6 +69,28 @@ test('verifies the whole released Git inventory against immutable CI file receip
     checksumList(files) + '0'.repeat(64) + '  app/../index.html\n']) {
     assert.throws(() => deriveFiles(fixture(), files, bad));
   }
+});
+
+test('accepts exactly the reviewed prior live origin overlay, rejects drift, and derives the new origin from immutable CI bytes', async () => {
+  const policy = fixture();
+  const currentOrigin = 'https://paws-current-fixture.trycloudflare.com';
+  policy.source.liveOrigin = currentOrigin;
+  validatePolicy(policy, fakeTime);
+  const source = baseline();
+  const live = expectedLiveFiles(policy, source);
+  const patched = deriveFiles(policy, source, checksumList(source));
+  assert.deepEqual(live.get('paws-api-origin.js'), originFile(currentOrigin));
+  assert.deepEqual(patched.get('paws-api-origin.js'), originFile(newOrigin));
+  assert.deepEqual([...patched.keys()].filter(k => !patched.get(k).equals(live.get(k))), ['paws-api-origin.js']);
+  const serve = files => async url => new Response(files.get(decodeURIComponent(new URL(url).pathname.slice(1))));
+  await checkPublicFiles(live, serve(live));
+  await assert.rejects(checkPublicFiles(live, serve(source)), /live static asset mismatch/);
+  await assert.rejects(checkPublicFiles(live, serve(new Map([...live, ['index.html', Buffer.from('drift')]]))), /live static asset mismatch/);
+  await assert.rejects(checkPublicFiles(live, serve(new Map([...live, ['paws-api-origin.js', Buffer.from(originFile(currentOrigin).toString() + '// drift')]]))), /live static asset mismatch/);
+  policy.tunnel.origin = currentOrigin;
+  assert.throws(() => validatePolicy(policy, fakeTime), /origin/i);
+  delete policy.source.liveOrigin;
+  assert.throws(() => validatePolicy(policy, fakeTime), /origin/i);
 });
 
 test('binds historical main run, retained receipt artifact, and original CI package digest', () => {

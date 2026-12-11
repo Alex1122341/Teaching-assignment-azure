@@ -1,5 +1,8 @@
 # PAWS Beta — 25-task architecture and gap assessment
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-10-14 (America/Edmonton). Status: initial repository/source audit; product implementation has not started.
 Repository: Alex1122341/Teaching-assignment-azure. Exact main: 0d4b4d9ea2e658719e87f16ef5132b82544bc6c1.
 Working branch: docs/paws-directive-assessment-20261014, in the existing isolated worktree.

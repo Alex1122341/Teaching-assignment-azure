@@ -1,5 +1,8 @@
 # Calendar workspace freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Candidate only; not merged or published. Product `64477000a17ae885776f664a93480af0aaaf110f`, based on PR136 head `0baedfefc35dd35be4f146e49e3615351f35ebb7`. Prior immutable product remains `16027769c774367c65d5dd68fc1a8002a052589e` in historical evidence.
 
 Integration limitation verified 2026-10-23: main advanced independently to `8bb40c60370bcce3d0135efd4327d42fba657903` through PR137/138, with role-period frontend/API/SQL repairs and anchor `58daab3a2401af69c2298cc1f078d78aad069ea9`. The present anchor and API-unchanged claim are relative to PR136 only. This is an accurate isolated draft stack targeting PR136's branch, not a release candidate for current main. Preserve those repairs, reconcile the stack, create an integrated product commit and independently review a fresh governance promotion before any integration/release. Do not carry6447700 unchanged into main.

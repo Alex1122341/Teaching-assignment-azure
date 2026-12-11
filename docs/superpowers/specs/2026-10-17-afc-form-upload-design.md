@@ -1,5 +1,8 @@
 # Task12 — uploaded AFC forms
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Intent and current implementation
 
 Continue Beta Tasks12–14, then prepare the full outstanding acceptance inventory. Owner previously directed recommended decisions, sequential execution, and skipping genuinely human-only steps. Apply that instruction to design/plan checkpoints; preserve the selected inline implementation method and independent whole-branch review. This is an architectural extension to existing AFC document infrastructure, not a second absence workflow.

@@ -1,5 +1,8 @@
 # Rotation / other-working-activity placement acceptance
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product: `582645499bc56849c8b0d10d0b33227389757709`, based on published main `62dfa3c120467c1c7e23440c4f8500f444322382`.
 
 ## Reused implementation and boundaries

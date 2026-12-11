@@ -1,5 +1,8 @@
 # Calendar import timeout correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Goal:** Execute the already approved bounded source preview without the native SQL driver's15-second default cancellation.
 
 **Evidence:** The unchanged real Preview procedure succeeded inside a rollback with a90-second SqlClient budget; unchanged native mssql/msnodesqlv8 canceled at15008ms with `Query timeout expired`. Installed mssql11.0.1 reads `pool.config.requestTimeout` and ignores request.timeout. A native pool90-second rollback comparison is running. No business migration occurred.

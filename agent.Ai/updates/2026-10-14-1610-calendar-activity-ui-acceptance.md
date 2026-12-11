@@ -1,5 +1,8 @@
 # Agent Update — Calendar activity UI and acceptance checkpoint
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-14  
 **Repository:** Alex1122341/Teaching-assignment-azure  
 **Task status:** PARTIAL — Tasks1–6 complete; Task7 acceptance/review/release pending

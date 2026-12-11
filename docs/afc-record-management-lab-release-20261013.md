@@ -1,5 +1,8 @@
 # AFC record management and LAB detail release
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Product scope
 
 The Dashboard refreshes authenticated AFC creation/cancellation capabilities after sign-in. Faculty labels show names; internal keys remain in request values. Duplicate names use rank/stream for selection and ambiguous bulk names are rejected. The default AFC list contains active records, with archived records still accessible.

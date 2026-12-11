@@ -1,5 +1,8 @@
 # P3B4 — Approved AFC PDF Artifact
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** Owner-approved design and implementation plan; branch-only implementation in progress under Architect #5's delegated direction.
 **Repository:** Alex1122341/Teaching-assignment-azure
 **Base:** feature/p3b3-afc-frontend-api @ 1454934473d2e1431402f22c8b02d9584b8be4d0

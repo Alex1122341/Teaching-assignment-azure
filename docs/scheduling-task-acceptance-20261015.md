@@ -1,5 +1,8 @@
 # Scheduling Tasks acceptance — 2026-10-15
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: **candidate acceptance complete** at governance commit `a356df195c10f0b5464dfaceed2125985f40b8a1`, protecting product `a3dd9ca9e5324cc6889d09c7a0a1ad08993c8bca`. No merge, live SQL/data change, role/gate change or deployment has occurred. This document records the tested candidate; subsequent documentation-only checkpoints do not change its runtime/artifact identity.
 
 An initial independent-governance attempt stopped with a workspace-credit error. One retry succeeded and returned Ready with no findings; no billing/model/auth changes were needed. The separately reviewed governance promotion is committed and pushed. Preliminary progress was never used as approval.

@@ -1,5 +1,8 @@
 # PAWS Beta — Agent Startup and Handoff
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 ## Minimum startup (in order)
 
 1. Read the root [`AGENTS.md`](../AGENTS.md) for binding security, privacy, approvals, protected runtime and release gates.
@@ -17,7 +20,7 @@ Keep **Experimental / GitHub Pages Demo** separate from **Beta / University SQL*
 
 ## No-repeat and safety
 
-Before any repeat migration, reset, import, credential/role change, deployment or merge, consult the exact prior receipt in `updates/`/`PROJECT_STATE.md`, inspect the live target and obtain applicable authorization. Never replay an already accepted SQL migration because a session lacks context. Never bypass frozen runtime/baseline protections, release reviews, role/privacy boundaries, or required tests. Follow the root `AGENTS.md` and `PAWS_CONSTITUTION.md`.
+Before replaying a migration, reset, import or other operation with persistent effects, verify current target state and relevant prior evidence. The current Owner instruction already covers ordinary in-scope release steps; no repeated approval is needed. Preserve actual account permissions, product authorization, immutable runtime and required platform checks. Never replay an already accepted migration just because context is missing.
 
 ## End of substantive PR / checkpoint
 

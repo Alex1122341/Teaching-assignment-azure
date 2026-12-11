@@ -1,5 +1,8 @@
 # DOE List balance and policy presentation freeze
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product anchor: 51edeff6dd285a5062bb874117d24f4925889300. Promotes the entire immutable static/API runtime through this separately reviewed governance change.
 
 Within DOE is green, At DOE blue, Over DOE red. Remaining/overage values are retained; At DOE uses the existing two-decimal display precision. Incomplete/review worksheets retain an orange Needs Review state. A compact legend explains colors without relying on color alone.

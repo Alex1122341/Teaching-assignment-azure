@@ -1,5 +1,8 @@
 # BETA-R4D-11A — Dashboard UI parity + DOE evidence
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-09-28  
 Repository: `Alex1122341/Teaching-assignment-azure`  
 Branch: `feature/beta-r4d11a-dashboard-ui-doe-parity`  

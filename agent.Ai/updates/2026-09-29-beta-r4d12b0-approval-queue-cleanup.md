@@ -1,5 +1,8 @@
 # BETA-R4D-12B0 — Legacy Firestore Approval Queue Cleanup
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-29  
 **Starting main:** `5e5d947fd4c24b340185c1b8bb1a4bbe2c27d67d`  
 **Branch:** `feature/beta-r4d12b0-approval-queue-real-data-cleanup`  

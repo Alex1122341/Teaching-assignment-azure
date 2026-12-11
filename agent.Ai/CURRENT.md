@@ -1,23 +1,28 @@
 # PAWS Beta — Verified Source Checkpoint
 
+> **Release-first decision (2026-12-11):** Owner-directed release does not require duplicate internal approval or closure of ordinary defects. See [AGENTS.md](../AGENTS.md). This is a documentation-policy change, not an application or database deployment.
+
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 
 ## AFC PDF upload hyperlink sanitization
 
 The Owner authorized merging and releasing open Beta PRs after their normal gates pass. This proposed freeze for [PR #182](https://github.com/Alex1122341/Teaching-assignment-azure/pull/182) binds exact product `0deb8639ff76e33f8786dd499e9dc88806cd15ab`. The delta from the Availability anchor is two protected frontend assets and three existing AFC API modules. The protected inventories and prior review records are preserved.
 
-Require independent review of this exact product and governance, green PR and exact-main CI, and the approved University runtime release and rollback checks. Release the compatible API before the new Hosting client. Existing clients that omit `stripHyperlinks` retain their previous validation and upload bytes. Mixed browser assets prevent uploading until reload. Reverting to an API that lacks support for the flag requires closing AFC writes until a compatible API is restored and any pending upload idempotency keys can be reconciled. No AFC schema changes are required.
+At that historical checkpoint the requested steps included independent review of the exact product and governance, green PR and exact-main CI, and the approved University runtime release and rollback checks. Release the compatible API before the new Hosting client. Existing clients that omit `stripHyperlinks` retain their previous validation and upload bytes. Mixed browser assets prevent uploading until reload. Reverting to an API that lacks support for the flag requires closing AFC writes until a compatible API is restored and any pending upload idempotency keys can be reconciled. No AFC schema changes are required.
 
 ## 2026-12-05 Availability search disclosure
 
 The Owner requested Beta publication on 2026-12-05. The proposed freeze binds product `fd2b67ce342f37450cd4cc7abd839b85c9633114` and changes one protected frontend asset, `faculty-availability.js`. The prior Availability anchor and its review history remain intact. Desktop and mobile Chromium confirmed visible search, automatic expansion, retained manual picks and self-service scope with synthetic data.
 
-Live API release `281b421ade710e0824308aa986e6b2e7a0b31d93` matched its runtime fingerprint and returned HTTP 200 on both health checks. All 140 protected API inputs match the product. Separate review and exact PR/main CI precede the official static-only Hosting workflow. Preserve the existing API, SQL and gate fingerprint.
+Live API release `281b421ade710e0824308aa986e6b2e7a0b31d93` matched its runtime fingerprint and returned HTTP 200 on both health checks. All 140 protected API inputs match the product. At that checkpoint, separate review and exact PR/main CI were planned before the official static-only Hosting workflow. Preserve the existing API, SQL and gate fingerprint.
 
 ## 2026-12-03 Availability professional search freeze review
 
 The Owner requested release of [PR #180](https://github.com/Alex1122341/Teaching-assignment-azure/pull/180) on 2026-12-03. The governance commit binds the independently checked product head `6cd5d5e60bb8e690ffe874773cec9b848b16a199` and changes only one protected static asset, `faculty-availability.js`. The prior approved anchor `a33496ce650a4bbeb32ecbc3109cb176e58394ca` and its receipt remain in history. The product preserves all protected API and package bytes relative to its base.
 
-Independent review of the exact governance commit, required PR and exact-main CI, and applicable release controls remain necessary. The reported Live API release `f10f7eb2bec22447359627bf814b2b551512e108` differs in 17 API runtime paths and two server package inputs. The official static-only mode requires byte identity across all protected API inputs. SQL 078 stays pending coordinated Hosting readiness, with SQL 077 retained on Live. The request covers PR #180.
+At that checkpoint, independent governance review and the applicable PR/main CI and release controls were planned. The reported Live API release `f10f7eb2bec22447359627bf814b2b551512e108` differs in 17 API runtime paths and two server package inputs. The official static-only mode requires byte identity across all protected API inputs. SQL 078 stays pending coordinated Hosting readiness, with SQL 077 retained on Live. The request covers PR #180.
 
 ## 2026-12-03 Restricted Developer Support sessions
 
@@ -85,7 +90,7 @@ PR #165 merged as `869f2884a6432f9c860eb2f09a89ab3ccc896e38`. All three main pus
 
 - Documented Beta route: Firebase Hosting (`https://tester-teaching.web.app`) → Firebase Auth → temporary Cloudflare HTTPS ingress → University Node API → `ITAPPVETOPSDB01` / `VetMed-Ops` SQL. **No live health/deployment validation occurred during this review.**
 - SQL is the Beta business-data authority; do not infer Firestore business writes or deployed SQL migrations from code/PR status.
-- `AGENTS.md`, `PAWS_CONSTITUTION.md`, protected Git-object runtime freeze, role/privacy controls and all owner/review/CI/release approvals remain binding. A documentation-only merge is **not** a Hosting/API release.
+- `AGENTS.md`, `PAWS_CONSTITUTION.md`, protected Git-object runtime freeze, role/privacy controls and the then-applicable owner/review/CI/release steps described that historical checkpoint. A documentation-only merge is **not** a Hosting/API release.
 - Old Azure Static Web Apps deployment guidance and September Azure SQL lab-import counts are historical. Read `docs/azure-sql-migration.md` only for the **2026-09-24 lab** provenance, not current University SQL inventory.
 - The 2026-10-04 DOE/data-quality reports are **dated snapshots**. DOE Rule Book publication, Faculty-level parity with MASTER, roles, migration status and live gate values require fresh evidence; do not guess.
 

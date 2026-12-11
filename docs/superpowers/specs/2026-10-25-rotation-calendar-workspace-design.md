@@ -1,5 +1,8 @@
 # Rotation Calendar and other work placement
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 User requests a separate Rotation choice alongside Year1–4, with Rotation exclusively showing rotation activities; remove duplicated CCC/Rotation rows from Work recorded beyond teaching sessions, place remaining unallocated work in an independent Faculty Dashboard tab, and use08:30–16:30 when no explicit time exists. Update the original progress workbook, then clarify custom-report tasks23–25 before building those reports.
 
 Existing reuse: Calendar day/week/month/list, sanitized CalendarActivity API, identity/support/range/faculty cache, shared name formatter, Dashboard academic-year and self-mode access, activity date/evidence validation, selection/read-only guards, and existing static-only release process. No new database table, API, authorization or data import is required. MASTER Rotation role appointment eligibility is not an actual work schedule and is not expanded into daily sessions.

@@ -1,5 +1,8 @@
 # Firebase to Azure SQL mirror tools
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 These scripts create a typed JSON export of the Firestore collections used by the site and load it into `dbo.FirestoreDocument`. The JSON retains document paths, IDs, Firestore REST field types, timestamps, and a collection count manifest.
 
 The export contains private faculty and account data. Keep it outside the repository; this project ignores `firebase-export-private/` and `*.private.json`.

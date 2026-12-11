@@ -1,5 +1,8 @@
 # PAWS Azure Beta-R1 runtime candidate
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Beta-R1 is a read-only timetable data-source substitution. It does not migrate DOE, Published Timetable, P3.1 domains, or workflow writes.
 
 ## Runtime path

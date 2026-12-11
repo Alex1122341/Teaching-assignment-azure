@@ -1,5 +1,8 @@
 # ADFA SWAP preview — implementation and acceptance
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Scope and existing foundations
 
 Owner selected the Beta repository and requested the existing SWAP interface to show current DOE, projected DOE and Check availability in the reference table layout. The owner approved UI, authenticated API and actual SQL test seams. Later instruction: finish and verify this task, proceed directly to the next task, do not invoke grilling, and skip missing-input questions.

@@ -1,5 +1,8 @@
 # PAWS office workspace and integrated release design
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Owner direction and scope
 
 The owner requests direct continuous execution through merge/release readiness, with recommended routine choices made by the agent. Continue the chosen compact PAWS direction without another approval loop. Complete guarded shared navigation for Faculty Dashboard and Teaching Assignments, integrate latest main with UI phases1/2, and prove a coherent release candidate. Reports/Overview, new analytics, business workflows and the two credential/account-management routes are not redesigned in this slice; intentional existing URLs and controls remain valid.

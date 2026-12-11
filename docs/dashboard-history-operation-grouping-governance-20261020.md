@@ -1,5 +1,8 @@
 # PAWS Dashboard History: operation-level grouping and freeze promotion (2026-10-20)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product candidate: `fe1fa7002ef956f02e767053fbe2f6fea8daf748`. Prior immutable baseline: `846858a242cf2a96b0257822ac22d8ab6a770c94`.
 
 ## Scope and rationale

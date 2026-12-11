@@ -1,5 +1,8 @@
 # Firebase Hosting static-only release guard — 2026-10-19
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Problem and evidence
 
 The existing `.github/workflows/firebase-hosting-deploy.yml` requires `/api/health/runtime.releaseSha` to equal the latest static-only main commit and assumes DOE Admin, Publish and Recalculate gates are all disabled. A legitimate previously deployed university API can report its older release SHA, and actual gates may have been explicitly enabled since that initial workflow assumption. The October 14 AFC/LAB release documents a successful, audited Hosting-only CLI release when this obsolete workflow guard blocked without changing the runtime gates.

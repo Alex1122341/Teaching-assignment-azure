@@ -1,5 +1,8 @@
 # PAWS Beta
 
+> **Current release policy:** [AGENTS.md](AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 Faculty teaching assignment, timetable and workload administration for UCVM. This is the controlled Beta repository, not the Experimental track.
 
 ## Repository map

@@ -1,3 +1,5 @@
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
 > **HISTORICAL / SUPERSEDED — DO NOT IMPLEMENT**
 >
 > This document predates the Azure beta repository split (`Alex1122341/Teaching-assignment-azure`, frozen at `86bd5aa2c8a25259f3f708e49b322220ff43a147`). It is retained for history only.

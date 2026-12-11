@@ -1,5 +1,8 @@
 # PAWS Beta Domain Map — 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Scope:** controlled Beta main 0d4b4d9, last documented live API/Hosting ca465bf (2026-10-14). This supersedes old BETA-R1 descriptions of empty SQL profiles, Firestore-backed live business data, and DOE/Teaching Assignments being Experimental-only. Do not treat source implementation as proof of a live enabled write.
 
 | Domain | Canonical authority | Current Beta functionality / boundary |

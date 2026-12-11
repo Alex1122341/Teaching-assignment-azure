@@ -1,5 +1,8 @@
 # Task02 implementation plan ready
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-10-15. Repository: Alex1122341/Teaching-assignment-azure.
 
 Starting branch feat/scheduling-conflict-tasks-20261015 at6b11be1. Owner approved written design and ADFA-only review. Preserved earlier choice of native sequential implementation followed by fresh independent review; do not ask for execution method again. No grilling.

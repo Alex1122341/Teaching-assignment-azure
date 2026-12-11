@@ -1,5 +1,8 @@
 # PR133 integrated release checkpoint — 2026-10-23
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product anchor: `2946257c6c01e0201257d5745187e2648abcda50`. Integrates restored main `188451ebf824359cc2dfc2a93395c4f3de32fb21` into original PR133 `2fa23fc26974d986f16c337313a931f0dbc52b19` by normal merge. The repaired cultures-please-skirt-tba.trycloudflare.com origin is preserved in its organized source location.
 
 Public delta against restored main is exactly `paws-data-client.js` and `timetable.js` (the reviewed Azure terminology cleanup). All 85 public asset names remain; all other public content is unchanged after Git text line-ending normalization. Protected API runtime files, build definition, dependency inputs and database files are unchanged. No API upgrade is needed for PR133 alone.

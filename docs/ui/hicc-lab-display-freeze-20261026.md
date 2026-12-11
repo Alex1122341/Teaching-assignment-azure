@@ -1,5 +1,8 @@
 # HICC-CC and LAB Calendar display trust-anchor promotion (2026-10-26)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Previous Beta static/API trust anchor: `ef2d053ff9963aad972c22ec6c3fa8fc53bcb149`.
 - Reviewed product commit: `19d5042473917bc96434b141ab1f9a41f8e8eb1e`.
 - Product branch base: `e7d3ffec1609fef4b5b503ff92a21df6a8a4fafe`.

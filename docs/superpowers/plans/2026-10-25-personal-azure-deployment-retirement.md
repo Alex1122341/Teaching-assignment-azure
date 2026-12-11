@@ -1,5 +1,8 @@
 # Personal Azure deployment retirement — implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Implement and verify each task with test-first checks. This plan covers a conservative first PR; dependent API artifact migration requires its own protected baseline promotion.
 
 **Goal:** Remove active personal Azure ACA/ACR deployment capability and unnecessary container build, without changing Firebase Hosting, the Windows Node API, VetMed-Ops SQL, or deployed byte-level release rules.

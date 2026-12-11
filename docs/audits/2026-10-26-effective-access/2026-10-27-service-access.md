@@ -1,5 +1,8 @@
 # Existing Firebase service access correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 The owner retained Firebase Hosting/Auth and legacy collaboration storage until a later University hosting transition, and explicitly approved the concrete service-access change at action time on October27.
 
 The existing protected DPAPI credential authenticates as `paws-beta-firebase-verifier@tester-teaching.iam.gserviceaccount.com`. Parent-environment cleanup occurs after the API child receives the credential; the earlier ADC-only absence inference was incorrect. No new service identity, key or ADC file was created.

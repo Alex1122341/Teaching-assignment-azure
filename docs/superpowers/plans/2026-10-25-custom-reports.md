@@ -1,5 +1,8 @@
 # Custom Reports23–25 Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement sequentially. Native execution and final independent whole-branch review follow the owner's existing selection. Steps use checkbox syntax.
 
 **Goal:** Owner/admin can select report families, columns, typed filters and sorting, preview paginated results and download matching CSV/Excel.

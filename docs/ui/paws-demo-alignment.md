@@ -1,5 +1,8 @@
 # PAWS Demo alignment — living assessment
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Latest recovery: school RDC/API/SQL are restored, public TLS and27 gates accepted. Product486ea03/governancebb424dd changes only the temporary origin after Saturday rotation, retaining all office UI and search fixes; current generated bundle91files2338311bytes. Faculty/admin read-only candidate acceptance repeated successfully (Calendar home, self1/admin119, roles198, queue1 and Faculty other403). Published frontend still uses the old origin until controlled release; final exact-head artifact and actual-origin smoke remain. All prior offline statements below are historical. See the Saturday recovery update and current PR140 evidence.
 
 Supplemental acceptance: productfcc3623/governance8133ecd makes Teaching Summary/Roles search match the shared formatted label, retaining source aliases and role filters. Actual generated desktop/mobile search and drill-down checks pass; focused57/governance4 pass; independent supplemental review has no findings. The preceding d441daf full CI passed, but all older product/CI/artifact references in the phase receipt below are historical for this correction. Use the current PR and supplemental update for fresh-candidate verification. No additional request, dependency or backend change; bundle grows70bytes. Release remains blocked by school RDC/API availability.

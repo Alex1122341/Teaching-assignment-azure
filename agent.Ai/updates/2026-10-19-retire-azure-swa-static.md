@@ -1,5 +1,8 @@
 # Agent Update — Retire unused Azure Static Web Apps static hosting
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## 1. Task and authority
 
 - **Owner instruction:** Simplify Beta codebase; no longer intends to use Azure Static Web Apps static publishing.

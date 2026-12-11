@@ -1,5 +1,8 @@
 # Faculty Availability coordination
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 ## Existing functionality
 
 The Faculty Dashboard already contains Availability and serves the single-faculty Agenda through `GET /api/v1/faculty/:facultyId/availability` and `paws_api.ListFacultyAvailability`. The SQL projection includes teaching assignments, committed Calendar Activity, AFC, pending requests and role windows. Migration 068 excludes Available Special Leave from the blocking AFC projection. The new tab uses the same scope and source rules. Legacy callers retain their route, date modes, filters, DTO and SQL procedure.

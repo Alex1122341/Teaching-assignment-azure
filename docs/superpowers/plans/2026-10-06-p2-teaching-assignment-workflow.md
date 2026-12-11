@@ -1,5 +1,8 @@
 # P2 Teaching Assignment Workflow Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **Execution:** Inline in the current session under `superpowers:executing-plans`; Architect#6 explicitly directs one continuous end-to-end delivery.
 
 **Goal:** Deliver a SQL-authoritative Teaching Assignment work queue, scoped HICC/VISC review, ADFAD final assignment, explicit immutable publication, and Faculty published view in the Firebase Beta.

@@ -1,5 +1,8 @@
 # PAWS DOE/FTE + AFC + Edit Completion Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Implement one reviewed feature branch from exact main `340f599e13de98847b2e41a057be32517e79fee7`, with groups for role/source copy, DOE/FTE, rule reference, AFC reconciliation/multi-input, and session editing. Every behavior change follows test-first; migrations and live imports remain separate from local code verification and require inspected prestate, deterministic identities, dry-run evidence, transaction boundaries, and post-write aggregate verification.
 
 ## Task 1 — Establish implementation ledger and source contracts

@@ -1,5 +1,8 @@
 # Manual DOE adjustment release
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner confirmed manual signed additive DOE entries, canonical existing scope suggestions, negative notes, and separate helper entry. Product anchor: 33f1742a938702643cdec946352db05875641929. Previous anchor: 0e6f7a20dae9f0ba86f4157aabefda0a1fa8fb5f.
 
 Separate governance promotion protects 60 shipped static assets (+faculty-admin-doe-manual.js),60 API runtime files (+sql-manual-doe-repository.js and manual-doe-service.js), and the unchanged build/package inputs (63 API protected paths). No drift exceptions.

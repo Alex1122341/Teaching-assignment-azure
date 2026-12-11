@@ -1,5 +1,8 @@
 # 2026-10-31 — PR154 DOE reserve review and promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - PR154 source head was `94bd25325a28a3e228e0598ba2ae44b7c09f2a6a`, base `cbd5fa9e9e832e99d35f456fc9bb42d53ab889e7`.
 - Independent review found a reserve regression and 35 GitHub CI failures caused by protected API freeze drift.
 - Isolated worktree: `Teaching-assignment-azure-worktrees/pr154-doe-review`.

@@ -1,5 +1,8 @@
 # DOE rule reference encoding repair — 2026-10-11
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Cause and scope
 
 The snapshot importer read BOM-less UTF-8 JSON with Windows PowerShell's default ANSI decoding. The server source already contained correct U+2013 range dashes; the three active 2026–27 DoeRuleSeed records instead contained U+00E2 U+20AC U+201C. The Lookup API reads these SQL records directly.

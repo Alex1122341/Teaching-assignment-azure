@@ -1,5 +1,8 @@
 # Integrated SWAP and approval workspace
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Authority and inspected reference
 
 The Owner explicitly asks to fuse the prior approval flow from `UCVM-Teaching-Assignment/Teaching-assignment` into the current Beta SWAP. Reference HEAD inspected: `cc7cd33120275d3ac18da84310bc968d1fa32d74`, especially `web/js/approvals/{approval-routing,approval-lifecycle,approval-office-view,approval-workflow}.js`. Reference code is a source for behavior and presentation, not permission to restore Firestore business writes or its obsolete deployment setup.

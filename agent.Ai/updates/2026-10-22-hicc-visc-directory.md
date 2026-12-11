@@ -1,5 +1,8 @@
 # Agent Update — Teaching Schedule HICC–CC / VISC directory
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## 1. Goal
 Replace the Teaching Schedule Course List with HICC–CC List and VISC List (read-only, minimal projection), test, govern, and prepare release. Owner brief 2026-10-22.
 

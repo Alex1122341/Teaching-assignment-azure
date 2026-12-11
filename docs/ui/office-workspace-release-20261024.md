@@ -1,5 +1,8 @@
 # PR140 release preparation — 2026-10-24
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Current restart recovery candidate
 
 RDC and the existing API are recovered: API main8bb/trust58, SQL healthok and27 unchanged gates. Existing admin-owned output files remain untouched; new owned PID/log paths are recorded with before/atomic recovery backups, without ACL changes. New public HTTPS origin gibson-strand-telecharger-governor.trycloudflare.com passes runtime/gates checks. Product486ea03 changes only paws-api-origin.js relative to884; separate governancebb424dd protects91static/115API+3inputs. Focused58/governance5, combined build/all4freezes and supplemental independent repo review pass. Faculty/admin normal login, Calendar home, own/other403 and Dashboard/Assignments reads pass through the private GET-only bridge. No actual Hosting publication yet: original recovery PublishedOrigin intentionally stays aligned with the old served frontend until deployment. Earlier product/CI/artifact receipts below are historical; final exact-head checks and actual served-origin smoke are required. See the new Saturday runtime recovery update for precise server operations and remaining unattended-recovery limits.

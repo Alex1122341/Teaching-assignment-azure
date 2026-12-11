@@ -1,5 +1,8 @@
 # SWAP DOE columns freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product894090c5204f8df97671b0dc4588f661534bad32 follows previous d7e4887cb413667fef0d992105148defb19f856c. Independent whole-product review returned Ready with no actionable findings; reviewer ran19 UI/client/dialog tests and17 API/workflow/override tests. Executor fullserver704total701pass3environment skips0fail.
 
 Bounded owner request:outgoing Current DOE,Course DOE,Projected DOE(after SWAP);replacement Faculty,Availability,Contract DOE,Current DOE,Remaining DOE,Projected DOE. Course DOE explicitly refers to the exact saved assignment credit. Remaining uses the current pre-SWAP worksheet; projected values retain authoritative server calculation including reserve behavior. Raw contract comes from contractTeachingDoe and never falls back to an override/effective target. Missing values remain missing;zero remains0.

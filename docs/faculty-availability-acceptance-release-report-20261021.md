@@ -1,5 +1,8 @@
 # PAWS FACULTY AVAILABILITY — FINAL ACCEPTANCE & RELEASE REPORT
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Latest cloud follow-up reports Node22, complete Git objects, PowerShell, Java and Docker now available, root964pass/0fail/52skip and static build/freeze pass. One server recovery test remains unresolved; SQL image, emulator and GitHub access remain blocked. These are user-reported cloud results. The pasted SHA is still39 characters; verified local target remains32f3dd0fc06ba07aaa875f2e65838d7cf14b1931. See the cloud-return sections below.
 
 Date: 2026-10-21 (America/Edmonton). This is a blocked-release evidence record; it is not a deployment receipt.

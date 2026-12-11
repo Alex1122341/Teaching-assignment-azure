@@ -1,5 +1,8 @@
 # BETA-R4D-10A — Dashboard Azure SQL read API foundation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Branch:** `feature/beta-r4d10a-dashboard-api-read`
 **Base:** `main` @ `7c0d857ed48ca5864aea78e58502066b568004d1` (post R4D-9J2 merge)
 **Scope:** backend only. The Dashboard frontend is **not** switched in this change.

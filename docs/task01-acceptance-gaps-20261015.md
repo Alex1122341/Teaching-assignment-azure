@@ -1,5 +1,8 @@
 # Task01 acceptance evidence audit
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Independent read-only audit /root/audit_task01_acceptance at fcb2bda: full Task01 remains partial. Existing released SWAP foundation and accepted PR99 ADFA enhancement do not establish the whole faculty/multi-office workflow. No code, SQL or live state was changed by the audit.
 
 ## Established evidence

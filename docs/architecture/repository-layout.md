@@ -1,5 +1,8 @@
 # Repository organization and simplification
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 > **Historical PR #133 work journal (October 2026):** Its original unchecked implementation tasks are not current work orders. Inspect the present source tree and current `SETUP.md` before treating these items as unfinished.
 
 
@@ -28,7 +31,7 @@ Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller 
 3. Static and combined builds have the same public contents and URLs. Only allowlisted assets are packaged.
 4. Missing/duplicate/traversal input and unsafe output paths fail closed; invalid input must not delete a previous good static bundle.
 5. Root, API and Firebase Emulator regression suites; source and built-artifact freezes; exact-PR CI.
-6. No database, live API, Firebase project, production deployment, permission or write-gate changes. No merge is authorized by this cleanup.
+6. This historical repository-layout cleanup did not authorize database, live API, Firebase, production deployment, permission or write-gate changes. New work follows current Owner scope and root AGENTS.md.
 
 ## Existing protections
 At the 2026-10-29 pre-PR151 main checkpoint, the reviewed runtime anchor is `2c87d5c6121284db36ade094b0652de6f2c3f91c`; `19d5042473917bc96434b141ab1f9a41f8e8eb1e` and `f78b10a…` were older checkpoints. Check the actual current `tools/beta-freeze.js` and `tools/beta-baseline.json` before claiming an anchor is live/current. `tools/beta-freeze.js` reads working assets from organized source but still compares every byte to immutable Git blobs. The previous product/governance receipt is checked against its historical accepted checkpoint, and new layout tests separately prove current source equivalence. Do not update reporting hashes to hide drift.

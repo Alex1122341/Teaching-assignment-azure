@@ -1,5 +1,8 @@
 # History search, CCC template and record-linked AFC originals
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Intent and authorization
 
 The user requests compact, searchable academic-year history, a downloadable usable CCC template, optional original-PDF archival inside manual AFC creation, per-record downloads/N/A and faculty access to their own originals. The follow-up prioritizes scanning many history entries and Lookup-style keyword search with a Search/Enter action. Earlier standing instructions authorize sequential implementation without repetitive approval questions, tests, reviewed PRs and release of accepted changes. Existing Beta repository/school identity remain authorized.

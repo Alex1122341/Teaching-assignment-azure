@@ -1,5 +1,8 @@
 # PR139–144 integration breakpoint — 2026-10-25
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner requests the six PRs reach merge/publication standard. PR139 is closed as delivered through PR140 (head138fdc1 is a verified ancestor of published c2c1de4). PR140 and PR143 were already published; no stale stacked merge is needed. PR144 reviewed fixes5a2e292 passed exact-head full Build40221355164, then merged as c7ca3d9. Current executable Azure publishers are retired; compatibility artifacts remain protected.
 
 PR141 and PR142 histories are integrated on `review/pr141-integrated-release-20261025`. Product90b8c2f includes current main, published SWAP and the reviewed Calendar cancellation fix. Three new regressions first failed, then Calendar/History/SWAP focused suite80/80 passed. Independent product Standards and Spec re-review both report no remaining blockers.

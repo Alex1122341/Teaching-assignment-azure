@@ -1,5 +1,8 @@
 # PAWS Beta Workflows — current 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 Source state: Beta main 0d4b4d9, documented deployed API/Hosting ca465bf (Oct14). Historical BETA-R1 workflows are not the current runtime.
 
 ## 1. Authenticate and authorize a business read/write
@@ -103,7 +106,7 @@ Up to 12 inclusive, nonoverlapping appointment periods per role; null end means 
 
 Source workbook -> hash/validate/source lineage -> bounded stage/preview -> exact identity reconciliation -> reviewed SQL transaction -> recovery receipt -> separately authorized activation. The original empty-DB import was completed earlier and must **not** be rerun. Proposed Calendar working activity/AFC source deletion in unmerged #98 requires a narrow service identity and separate destructive-data authorization, not just a PR.
 
-Release: feature branch -> independent review -> protected product/governance freeze promotion -> PR CI -> authorized merge -> exact-main CI -> reviewed SQL/API cutover -> Firebase Hosting-only deploy -> authenticated browser+API+SQL acceptance -> dated agent.Ai update. CI PASS never means deployed. Never move owner-approved enabled DOE gates to false simply to satisfy a stale Hosting workflow.
+Release: feature branch -> relevant technical and integrity checks -> Owner-authorized merge -> supported API/SQL/Hosting release -> verify deployed behavior and record known issues. Independent review is optional unless actually externally required. CI PASS never means deployed. Preserve actual application permissions and correctly enabled domain gates.
 
 ## 10. Future integrations, not implemented
 

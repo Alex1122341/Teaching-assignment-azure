@@ -1,5 +1,8 @@
 # Future Faculty activation and Add New Faculty — Beta PR #155
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Verified existing-code gaps
 The current Faculty Lookup has edit, deactivate and restore, but not create. The Dashboard API accepts PATCH on an existing faculty ID and status actions; it does not accept POST on the Faculty collection. SQL023/024 has UpdateFaculty, DeactivateFaculty and RestoreFaculty only. The current course assignment SQL checks the administrative Active bit, not a start date.
 

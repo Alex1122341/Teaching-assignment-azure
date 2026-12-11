@@ -1,5 +1,8 @@
 # Agent Update — BETA-R4D-10A Dashboard Azure SQL read API foundation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-27
 **Repository:** `Alex1122341/Teaching-assignment-azure`
 **Task status:** IMPLEMENTED ON BRANCH / TESTS GREEN / PR PENDING

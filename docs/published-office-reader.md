@@ -1,0 +1,23 @@
+# Published Other Office (draft)
+
+This candidate implements an isolated role, `published_office_reader`, labeled Other Office. It is not an alias of `other_office`, Faculty, HICC, VISC, ADC/LAB or an administrative role. A Firebase UID must match a SQL profile exactly; active, no Faculty link, no forced credential change, and exact access version are required. The central API boundary permits only GET /api/v1/me, /api/v1/access/self, /api/v1/published-office/years and /api/v1/published-office/timetable?academicYear=YYYY-YY. Everything else is denied before legacy dispatch, including support mode. Existing roles retain their existing route authorities.
+
+## Data authority
+
+The only timetable source is the current release for each academic year in TeachingAssignmentPublicationState joined to TeachingAssignmentPublicationRelease, TeachingAssignmentPublishedSession and TeachingAssignmentPublishedInstructor. No working Session, assignment, DOE, draft, Faculty Directory or historical superseded release is used. Returned fields are a narrow display projection without IDs, notes, email or DOE.
+
+Leadership lists must come from an independently established, explicitly approved publication receipt for the exact release. Migration 079 defines an empty release-bound snapshot table and two restricted read procedures. It does not populate the table, change any existing role/profile, grant runtime membership or modify the publication operation. A missing snapshot is represented explicitly as unavailable; the ordinary leadership-directory route reads mutable RoleAssignment and must never be used for this role. Snapshot ingestion/publication and provenance verification are a separate outstanding implementation and acceptance item; no historical snapshot is inferred.
+
+## Verified source inventory (2026-12-11)
+
+The production SQL catalog contains a current publication state for 2026-27, one publication release and one published session/instructor; the working Session table contains 1,951 sessions for 2026-27. No published HICC/CC or VISC snapshot table was present. Do not republish, reclassify or backfill those working rows for this feature. The requested real account is intentionally absent and not part of this public repository.
+
+## Required release checks
+
+- Synthetic two-year API and SQL fixtures, then browser acceptance with signed-in synthetic identity and route/method denial matrix.
+- Verify the authoritative release-bound directory publication mechanism and real data availability; never copy current working rows into old snapshots.
+- Verify actual Firebase deployed rules deny all business reads/writes to the new account without a compatibility profile. Verify secure provisioning and revocation, including no legacy-account reactivation.
+- Verify exact product/base runtime compatibility, immutable freeze promotion, SQL rollback and authorized runtime identity binding; then PR CI, exact-main CI, controlled SQL/API/Hosting release, real permitted read and denied operations. Existing Live and main must be reconciled without silently shipping unrelated changes.
+- Only after release and acceptance, recheck the requested email in Firebase and SQL. Provision a single non-Faculty profile and secure password setup (no password in chat, Git, logs or command history). Never overwrite existing accounts. Initial credential workflow must be verified in private; do not bypass an enforced password-change gate.
+
+This is a draft and does not authorize publication or account creation.

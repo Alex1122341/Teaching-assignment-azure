@@ -95,5 +95,8 @@
   "schedule-filter-view.js",
   "workspace-navigation.js",
   "office-workspace.js",
-  "faculty-route-access.js"
+  "faculty-route-access.js",
+  "published-office-timetable.html",
+  "published-office-timetable.css",
+  "published-office-timetable.js"
 ]

@@ -1,0 +1,66 @@
+name: Published Other Office synthetic acceptance
+on:
+  pull_request:
+    paths:
+      - 'server/src/published-office/**'
+      - 'server/src/data/sql-published-office-repository.js'
+      - 'server/src/runtime/swa-sql-runtime.js'
+      - 'database/azure-sql/079_*'
+      - 'database/azure-sql/rollback_079_*'
+      - 'server/test/published-office-reader.test.js'
+      - 'server/test/fixtures/published-office-synthetic-*'
+      - 'frontend/**/published-office-timetable.*'
+      - 'tests/published-office-browser.test.js'
+      - '.github/workflows/published-office-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic_api_browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test server/test/published-office-reader.test.js
+      - run: npm install --prefix "$RUNNER_TEMP/paws-office-browser" --no-save --package-lock=false playwright@1.56.1
+      - name: Browser acceptance (synthetic identity and data only)
+        env:
+          PAWS_UI_PLAYWRIGHT_MODULE: ${{ runner.temp }}/paws-office-browser/node_modules/playwright
+          PAWS_OFFICE_SCREENSHOT_DIR: ${{ runner.temp }}/paws-office-screenshots
+        run: node --test tests/published-office-browser.test.js
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: published-office-synthetic-screenshots
+          path: ${{ runner.temp }}/paws-office-screenshots/
+          if-no-files-found: error
+  synthetic_sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test migration in disposable SQL only
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=paws-published-office-079-fixture
+          password="Synthetic-$(cat /proc/sys/kernel/random/uuid)!Aa1"
+          echo "::add-mask::$password"
+          docker run --name "$name" --label paws.published-office-test=1 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -d mcr.microsoft.com/mssql/server:2022-latest@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718
+          cleanup(){ if [ "$(docker inspect --format '{{index .Config.Labels "paws.published-office-test"}}' "$name" 2>/dev/null || true)" = "1" ]; then docker rm -f "$name" >/dev/null; fi; }
+          trap cleanup EXIT
+          sql(){ docker exec -e "SQLCMDPASSWORD=$password" -i "$name" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b "$@"; }
+          ready=0
+          for i in $(seq 1 60); do
+            if sql -d master -Q 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          sql -d master -Q 'CREATE DATABASE [VetMed-Ops]'
+          sql -d VetMed-Ops -i /dev/stdin < server/test/fixtures/published-office-synthetic-schema.sql
+          sql -d VetMed-Ops -i /dev/stdin < database/azure-sql/079_published_office_reader.sql
+          sql -d VetMed-Ops -i /dev/stdin < server/test/fixtures/published-office-synthetic-acceptance.sql | tee "$RUNNER_TEMP/published-office-sql.txt"
+          grep -F 'PUBLISHED_OFFICE_SQL_079_TWO_YEARS_BOUND_NO_WORKING_NO_WRITES' "$RUNNER_TEMP/published-office-sql.txt"

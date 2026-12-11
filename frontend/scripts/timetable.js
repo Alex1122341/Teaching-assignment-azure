@@ -2245,6 +2245,11 @@
             return;
           }
           window.UCVMSessionGuard?.clearNotice?.(window.sessionStorage, window.document);
+          // Published Office never bootstraps the working timetable or its optional modules.
+          if(profile.role==='published_office_reader'){
+            setLoginProgress('', false);settleInteractiveLogin(true);
+            location.replace('published-office-timetable.html');return;
+          }
           profile.facultyId=sqlFacultyId;
           setLoginProgress('Loading your timetable...', true, 'timetable');
           const name = window.PAWS_FACULTY_NAME.format(profile.name || user.displayName || (email ? email.split('@')[0] : phone) || 'UCVM User');

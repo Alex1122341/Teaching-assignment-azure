@@ -8,6 +8,10 @@ const sessions=[
  {id:'lab-fixture',academicYear:'2026-27',curriculumYear:2,courseCode:'306',courseName:'Fixture course',topic:'Canonical lab',sessionType:'LAB',date:'2026-12-09',startTime:'09:00',endTime:'11:00',room:'Fixture room',instructorNames:'Instructor, Sample'},
  {id:'next-year',academicYear:'2027-28',curriculumYear:2,courseCode:'306',courseName:'Fixture course',topic:'Next academic year',sessionType:'LEC',date:'2027-09-01',startTime:'09:00',endTime:'11:00',room:'Fixture room',instructorNames:'Instructor, Sample'}
 ];
+sessions.push(
+ {...sessions[0],id:'fall-end',date:'2026-12-14',topic:'Fall closing lecture'},
+ {...sessions[0],id:'winter-start',date:'2027-01-04',topic:'Winter opening lecture'}
+);
 const sdk="(()=>{if(window.firebase)return;const user={uid:'office-index-fixture',email:'synthetic@ucalgary.ca',getIdToken:async()=> 'synthetic-only-token'};const listeners=new Set();const auth={currentUser:user,setPersistence:async()=>{},onAuthStateChanged(cb){listeners.add(cb);queueMicrotask(()=>cb(auth.currentUser));return()=>listeners.delete(cb);},async signOut(){this.currentUser=null;for(const cb of listeners)cb(null);}};const db={enablePersistence:async()=>{},collection(){return {doc(){return {onSnapshot(_next,error){queueMicrotask(()=>error?.({code:'permission-denied'}));return()=>{};}};}};}};const authFn=Object.assign(()=>auth,{Auth:{Persistence:{LOCAL:'local'}}});window.firebase={apps:[{}],auth:authFn,firestore:()=>db,initializeApp(){}};})();";
 test('Other Office logs into the actual index, shares Calendar and leadership components, and never loads forbidden modules',{skip:!modulePath},async t=>{
  const {chromium}=require(modulePath),browser=await chromium.launch({channel:process.env.PAWS_UI_BROWSER_CHANNEL||'chrome',headless:true});t.after(()=>browser.close());
@@ -55,6 +59,25 @@ test('Other Office logs into the actual index, shares Calendar and leadership co
  await page.locator('#cal-list-btn').click();await page.locator('#calendar-body').getByText('Canonical lecture').first().waitFor();
  await page.locator('#list-academic-year').selectOption('2027-28');await page.locator('#calendar-body').getByText('Next academic year').waitFor();
  await page.locator('#cal-week-btn').click();await page.locator('.tg-block').filter({hasText:'Canonical lecture'}).waitFor();
+ for(const width of [1440,390]){
+  await page.setViewportSize({width,height:900});
+  const next=page.locator('#cal-next'),prev=page.locator('#cal-prev');
+  const lecture=topic=>page.locator('.tg-block').filter({hasText:topic}).waitFor({timeout:4000});
+  await next.click();
+  await lecture('Fall closing lecture');
+  await next.click();
+  await lecture('Winter opening lecture');
+  assert.match(await page.locator('#cal-label').innerText(),/Winter Week 1 .*Jan.*4/);
+  assert.equal(await page.locator('[data-semester].active').getAttribute('data-semester'),'winter');
+  assert.equal(await page.locator('#week-mobile-select').inputValue(),'1');
+  await prev.click();
+  await lecture('Fall closing lecture');
+  assert.match(await page.locator('#cal-label').innerText(),/Fall Week 17 .*Dec.*14/);
+  assert.equal(await page.locator('[data-week][aria-pressed=true]').getAttribute('data-week'),'17');
+  await prev.click();
+  await lecture('Canonical lecture');
+ }
+ await page.setViewportSize({width:1440,height:1000});
  assert.ok(calls.some(([m,p])=>m==='GET'&&p==='/api/v1/sessions'));assert.ok(calls.some(([,p])=>p==='/api/v1/dashboard/leadership-directory'));
  assert.ok(calls.every(([m,p])=>m==='GET'&&['/api/v1/me','/api/v1/access/self','/api/v1/sessions','/api/v1/dashboard/leadership-directory'].includes(p)),JSON.stringify(calls));assert.deepEqual(denied,[]);assert.deepEqual(errors,[]);
  if(process.env.PAWS_OFFICE_SCREENSHOT_DIR){fs.mkdirSync(process.env.PAWS_OFFICE_SCREENSHOT_DIR,{recursive:true});await page.screenshot({path:path.join(process.env.PAWS_OFFICE_SCREENSHOT_DIR,'other-office-index-desktop.png')});await page.setViewportSize({width:390,height:844});await page.screenshot({path:path.join(process.env.PAWS_OFFICE_SCREENSHOT_DIR,'other-office-index-mobile.png')});}

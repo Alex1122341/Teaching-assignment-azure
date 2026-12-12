@@ -1,3 +1,4 @@
+const {historicalClient,historicalIndex}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -8,7 +9,7 @@ const root=repositoryPath(__dirname,'..');
 const read=name=>fs.readFileSync(repositoryPath(root,name),'utf8');
 
 test('maintenance helpers replace and remove sessions without losing faculty IDs',()=>{
- const api=require(repositoryPath(root,'index-maintenance.js'));
+ const api=historicalIndex('index-maintenance.js');
  const next={id:'s2',assignments:[{ucid:'1002'},{facultyId:'1001'}]};
  const replaced=api.replaceSession([{id:'s1'},{id:'s2',assignments:[]}],next);
  assert.deepEqual(replaced.find(x=>x.id==='s2').facultyIds,['1001','1002']);
@@ -16,7 +17,7 @@ test('maintenance helpers replace and remove sessions without losing faculty IDs
 });
 
 test('Beta session entry points fail closed instead of creating Firestore session writes',()=>{
- const index=read('timetable.js'),admin=read('faculty-admin.js'),approval=read('approval-workflow.js');
+ const index=read('timetable.js'),admin=read('faculty-admin.js'),approval=historicalClient('approval-workflow.js');
  assert.doesNotMatch(index,/db\.batch\(\)/);
  assert.match(index,/Session changes must use the PAWS University API/);
  assert.equal(admin.includes('UCVM_INDEX_MAINTENANCE'),false,'the read-only Dashboard has no session-write path');
@@ -25,7 +26,7 @@ test('Beta session entry points fail closed instead of creating Firestore sessio
 });
 
 test('derived settings are not loaded as a Beta session mutation dependency',()=>{
- const index=read('timetable.js'),approval=read('approval-workflow.js'),admin=read('faculty-admin.js'),maintenance=read('index-maintenance.js');
+ const index=read('timetable.js'),approval=historicalClient('approval-workflow.js'),admin=read('faculty-admin.js'),maintenance=historicalClient('index-maintenance.js');
  assert.doesNotMatch(read('index.html'),/index-maintenance\.js/);
  assert.doesNotMatch(index,/updateDerivedIndexes/);
  assert.doesNotMatch(approval,/updateDerivedIndexes/);
@@ -40,7 +41,7 @@ test('derived settings writes are denied to all browser roles',()=>{
 });
 
 test('session deltas update totals, courses, faculty counts, and assigned DOE',()=>{
- const api=require(repositoryPath(root,'index-maintenance.js'));
+ const api=historicalIndex('index-maintenance.js');
  const facultyIndex={entries:[
   {id:'1001',name:'Alex',sessionCount:1,assignedTeachingDOE:5},
   {id:'1002',name:'Blair',sessionCount:0,assignedTeachingDOE:10}
@@ -58,7 +59,7 @@ test('session deltas update totals, courses, faculty counts, and assigned DOE',(
 });
 
 test('create and delete session deltas are reversible and empty changes are idempotent',()=>{
- const api=require(repositoryPath(root,'index-maintenance.js'));
+ const api=historicalIndex('index-maintenance.js');
  const index={entries:[{id:'1001',sessionCount:0,assignedTeachingDOE:7}]},stats={sessionCount:0,assignedFacultyCount:0,courseCounts:{}};
  const session={id:'s1',course:'300',assignments:[{facultyId:'1001',doeCredit:1.25}]};
  const added=api.applySessionChanges(index,stats,[{before:null,after:session}]);
@@ -74,7 +75,7 @@ function fakeSettingsDb(docs){
 }
 
 function fullVerifierFixture(){
- const api=require(repositoryPath(root,'index-maintenance.js'));
+ const api=historicalIndex('index-maintenance.js');
  const dataIndex=require(repositoryPath(root,'data-index.js'));
  const faculty=[
   {__id:'1001',preferredFullName:'Alex',active:true,doe:{teaching:20}},
@@ -167,7 +168,7 @@ function fakeBatchDb(initial={}){
 }
 
 test('writeDerivedIndexes commits all four settings documents in one batch',async()=>{
- const api=require(repositoryPath(root,'index-maintenance.js'));
+ const api=historicalIndex('index-maintenance.js');
  const db=fakeBatchDb({
   faculty_swap_map:{schemaVersion:'ucvm-faculty-swap-map-v1',entries:[{key:'stable',facultyId:'1001'}]},
   faculty_swap_index:{schemaVersion:'ucvm-faculty-swap-index-v1',entries:[{key:'stable',name:'Alex',aliases:['Alex'],unavailableRanges:[]}]}

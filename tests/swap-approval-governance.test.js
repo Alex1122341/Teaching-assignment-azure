@@ -9,7 +9,7 @@ test('historical integrated SWAP approval governance pins its reviewed product w
  assert.equal(JSON.parse(git('show',receipt+':tools/beta-baseline.json')).sourceCommit,PRODUCT);
  git('merge-base','--is-ancestor',PREVIOUS,PRODUCT);git('merge-base','--is-ancestor',PRODUCT,'HEAD');
  const before=freeze.readBaselineManifest({root,baselineCommit:PREVIOUS}),after=freeze.readBaselineManifest({root,baselineCommit:PRODUCT});assert.deepEqual(after,before);assert.equal(after.length,91);assert.equal(freeze.protectedPaths({root,baselineCommit:PRODUCT,readManifest:()=>['index.html']}).length,91);
- for(const file of after)assert.ok(freeze.protectedPaths({root}).includes(file),file);
+ require('./helpers/reviewed-static-retirements').assertOnlyReviewedAssetsRetired(after,freeze.protectedPaths({root}));
  assert.deepEqual(git('diff','--name-only',PREVIOUS,PRODUCT,'--','frontend').split('\n'),['frontend/pages/index.html','frontend/scripts/adfa-swap-panel.js','frontend/scripts/swap-workflow-sql.js','frontend/styles/swap-workflow-sql.css']);
  assert.equal(freeze.verifyFreeze({root}).ok,true);
 });

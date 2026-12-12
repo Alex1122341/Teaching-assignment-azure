@@ -1,4 +1,5 @@
 'use strict';
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const root=repositoryPath(__dirname,'..');
@@ -49,10 +50,10 @@ test('UI-specific name sinks format without changing request/storage contracts',
   'teaching-assignments.js':['displayFaculty(a.facultyName'],
   'user-management.js':['person(row.displayName)','root.PAWS_FACULTY_NAME.format(value)'],
   'workspace-tasks.js':['showFaculty(task.displayName'],
-  'approval-workflow.js':['displayFacultyList(assignedArray(s)'],
   'afc-workflow-sql.js':['showFaculty(request.facultyName)']
  };
  for(const [file,patterns] of Object.entries(expected))for(const text of patterns)assert.ok(read(file).includes(text),file+' missing '+text);
+ assert.ok(historicalClient('approval-workflow.js').includes('displayFacultyList(assignedArray(s)'));
  const user=read('user-management.js');
  assert.ok(!/name:\s*person\(/.test(user),'formatted names never become a permission edit field');
  const timetable=read('timetable.js');

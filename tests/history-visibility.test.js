@@ -15,11 +15,11 @@ test('only ADFA administrators can see everyone history', () => {
   assert.equal(historyAll({role:'faculty'}), false);
 });
 
-test('self-only history queries filter every collection by actor uid', () => {
-  const source = read('faculty-access.js');
-  assert.match(source, /historyAll/);
-  assert.match(source, /where\('changedBy','==',user\.uid\)/);
-  assert.match(source, /account_audit/);
+test('history uses the API scope without direct browser audit reads or a legacy identity subscription', () => {
+  assert.doesNotMatch(read('faculty-access.js'), /onSnapshot|\.collection\(|account_audit|session_change_log|faculty_change_log/);
+  const source = read('change-history.js');
+  assert.match(source, /scope='mine'/);
+  assert.match(source, /api\.changeHistory\(\{\.\.\.filters,scope\}\)/);
 });
 
 test('Firestore history rules distinguish ADFA administrators from Other Office', () => {

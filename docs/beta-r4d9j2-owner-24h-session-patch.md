@@ -1,5 +1,7 @@
 # BETA-R4D-9J2 — owner-provided 24-hour session-time patch
 
+The Azure Lab operator scripts referenced here have been retired. Commands in this historical record are not runnable from the current Beta checkout and must not be replayed on University SQL. Inspect their last source at [Git revision `4cff1327`](https://github.com/Alex1122341/Teaching-assignment-azure/tree/4cff1327224dadc4fa8787fbc9dea0644f45d9a8) only when historical evidence is required.
+
 > **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
 
 

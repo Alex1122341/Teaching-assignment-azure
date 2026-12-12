@@ -1,4 +1,5 @@
 'use strict';
+const {historicalClient}=require('./helpers/historical-firestore-client');
 
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
@@ -53,7 +54,7 @@ test('named canonical writers contain no direct Firestore session, AFC, or Facul
   ['user-management.js',/batch\.(?:set|update|delete)\(db\.doc\(`faculty\//],
   ['user-management.js',/db\.collection\(['"]faculty_change_log['"]\)\.doc\(\)/]
  ];
- for(const [file,pattern] of checks){const source=read(file);assert.ok(!pattern.test(source),`${file} retains a direct SQL-canonical Firestore mutation: ${pattern}`)}
+ for(const [file,pattern] of checks){const source=file==='approval-workflow.js'?historicalClient(file):read(file);assert.ok(!pattern.test(source),`${file} retains a direct SQL-canonical Firestore mutation: ${pattern}`)}
  assert.match(read('timetable.js'),/\$\('session-form'\)\.onsubmit\s*=\s*event\s*=>/,'the fail-closed editor handler must bind through the DOM helper so the browser script remains parseable');
 });
 

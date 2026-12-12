@@ -1,4 +1,8 @@
-> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+# PAWS Beta decision history
+
+These are dated decisions, not an approval checklist. [Current release policy](../AGENTS.md) supersedes historical task holds and freeze pins. For previous task authorizations and interim baselines see the [Historical DECISIONS snapshot](https://github.com/Alex1122341/Teaching-assignment-azure/blob/4cff1327224dadc4fa8787fbc9dea0644f45d9a8/agent.Ai/DECISIONS.md).
+
+The September DOE and write restrictions applied to initial connection only. Later approved operations retain their own product permissions and SQL controls. Beta uses University SQL Server; Azure lab identifiers in older records do not describe the current host.
 
 ## Owner-approved current MASTER DOE alignment — 2026-10-30
 
@@ -24,10 +28,6 @@ Keep the same PR. Organize browser files into clear folders, consolidate duplica
 
 The owner clarified that Microsoft Azure is retired for PAWS frontend and API deployment; Microsoft SQL Server / Azure-related **database** support may remain. The supported browser path is Firebase Hosting + Firebase Authentication, with the University-hosted Node API and \`VetMed-Ops\` SQL database. Do not design new ACA/ACR dependencies or provision paid Azure Testing infrastructure from the unmerged PR #125. The separate PR #133 removes legacy Azure browser naming only; it does not retire historical SQL migrations, the protected University API or its approved frozen artifact contract. Non-DB Azure workflow/container retirement requires a separate, verified API/build deployment migration with no Production interruption.
 
-## Owner-authorized local acceptance for Availability PR124 — 2026-10-21
-
-Owner explicitly authorizes local acceptance, then merge and publication because GitHub CI usage is exhausted. For this task, local exact-source/full-history Node22 root/server/emulator/build/artifact evidence replaces mandatory Actions/exact-main CI provenance. Preserve independent product/governance review, Git-object freezes, real authentication/scope, exact-main local artifact attestations, unchanged27 gates/business fingerprints and coordinated University API then Firebase Hosting-only publication. Do not alter workflows, fabricate green runs/artifact IDs or weaken authorization. See docs/faculty-availability-local-release-authorization-20261021.md.
-
 ## Owner decision — restore historical grouped Dashboard History (supersedes 2026-10-20 display reset)
 
 Restore current Dashboard History visibility for all records in the protected October 5 onward SQL audit archive, grouped by recorded user operation instead of raw field row. Old 6,000+ visual entries and 9,175 derived field differences are not new SQL audit events; the originals remain 1,792 events at archive capture. Preserve all SQL source audits, business tables and authorization, existing 27 gates and no import/replay. Dashboard alone defaults to all academic years and reads from server-enforced SQL date bounds. My History and Calendar Changes are unchanged. The earlier reset floor 2026-10-20T21:13:42.660Z was owner-reversed only as a Dashboard presentation rule, not as a data-deletion instruction. See `docs/dashboard-history-archive-restoration-20261020.md`.
@@ -36,55 +36,24 @@ Restore current Dashboard History visibility for all records in the protected Oc
 
 Owner explicitly selected hiding all old Dashboard History entries, establishing one fixed current-state display baseline `2026-10-20T21:13:42.660Z`, showing only later changes and preserving all original SQL audits. This decision changes **presentation scope only**, not business data or immutable audit sources. My Change History and Calendar Changes remain unchanged. A client cannot override the server's UTC reset boundary. Real-data rollout requires exact reviewed freeze/CI and coordinated University API / Firebase Hosting acceptance. See `docs/dashboard-history-reset-baseline-20261020.md`.
 
-# PAWS Locked Decisions
+
 
 ## Owner-approved retirement of unused Azure Static Web Apps frontend hosting — 2026-10-19
 
-Owner directed the removal of Azure static-host deployment code in Beta to simplify the repository. The only supported browser hosting path is Firebase Hosting (`tester-teaching.web.app`). Retire the two SWA static deployment workflows, standalone Azure SWA PowerShell deployer and SWA-only route configuration, and update the shared build/test/docs to stop requiring SWA artifacts. This **does not** authorize removal of the still-required `swa-api/` and `server/src/runtime/swa-*` Node API modules, Azure SQL, ACR/ACA API provisioning tools, frozen artifact protections, or any cloud/SQL resource. Deployment is separately authorized and not implied by a code cleanup.
+Owner directed the removal of Azure static-host deployment code in Beta to simplify the repository. The only supported browser hosting path is Firebase Hosting (`tester-teaching.web.app`). Retire the two SWA static deployment workflows, standalone Azure SWA PowerShell deployer and SWA-only route configuration, and update the shared build/test/docs to stop requiring SWA artifacts. This decision covered static hosting only, not the API, database or cloud resource deletion.
 
 
-## Owner directs acceptance then release with existing Beta identity — 2026-10-15
+## Selected export, scheduling and preview decisions — 2026-10-14 to 2026-10-15
 
-Latest explicit instructions: all current development proceeds without requiring a new dedicated University runtime account; publish once acceptance passes, and focus acceptance now. This supersedes the dedicated-account prerequisite for this controlled Beta milestone in earlier decisions/release notes. Use the existing authorized environment; do not claim least privilege was verified or change account credentials/authority. Future production identity hardening remains debt. Exact integrated-main CI/artifact, coherent API/Hosting cutover, live acceptance, independent domain gates and rollback remain required. The owner has already authorized merge/publication of accepted scope; no repeat permission question is needed. Fresh source-bound Calendar/AFC import and permanent counterpart deletion remain a separate operation requiring exact preview/recovery acceptance. PR103 stays separate. Do not advance Task04 during this acceptance/release phase.
+- Export: read-only multi-course/session selection in the existing modal, exact public-field preview, chronological CSV and “Not provided” for unavailable VISC. Preserve API-resolved scope, privacy, formula safety and edit restrictions.
+- Scheduling: a transaction-bound SessionAssignment trigger maintains only retained assignment-version metadata, including empty → assigned → empty, unresolved changes and supported Undo. It does not modify business fields, DOE, grants or the support-capture registry.
+- ADFA preview: authenticated read-only server DOE projection and SQL availability. No browser workload calculation, invented specialty data or extra apply authority.
+- Calendar migration: before permanent deletion, revalidate the complete current AFC target set under locks and show category context. Preserve least privilege, restricted recovery storage, a fresh live preview and specific source-operation authorization. No db_owner exception.
 
-## Acceptance and conditional release scope — 2026-10-15
 
-Owner authorized accepting currently reviewable items then publishing, then explicitly confirmed the dedicated least-privilege University service account is not prepared and selected independent acceptance first. No db_owner exception is implied. Frontend server migration only is deferred; existing Firebase UI may still be accepted/published once prerequisites hold. Task03 technical candidate is accepted; actual user/live publication remains pending. Full Task01 cannot be marked complete because its narrow ADFA extension passed. Task22 status uses merged docs101/102 and prior handoff/separate103 candidate; do not modify unrelated DOE UI or publish/recalculate policy. Keep account/source-migration prerequisites and stack integration visible.
-
-## Task03 bounded design approved; small-stage stopping point — 2026-10-15
-
-Owner approved read-only multi-course/session selection in the existing export modal, exact selected public-field preview, chronological CSV, unavailable VISC marked Not provided, and the proposed TDD seams. Preserve API-resolved scope and existing edit restrictions. Later the owner corrected the stopping scope to the current small stage, then resumed; complete responsive layout/interaction verification and record the breakpoint, without automatically advancing full Task03 acceptance or Task04. No new merge/live-operation authorization.
-
-## Task02 candidate accepted and continuation — 2026-10-15
-
-Independent freeze review resumed successfully on one retry, with no account/billing/model/auth changes, and returned Ready without findings. Separate governance a356df1 protects product a3dd9ca; exact-candidate full Build38806801078/SQL38806807330 and downloaded artifact12006518723 accepted. PR100 remains draft/stacked/unmerged. Continue Task03 selected course/session schedule export using existing authorized reads/selection/CSV flow, preserving disabled batch edits, privacy projection and formula safety; no implementation before its bounded design approval. Dedicated runtime identity and directed release authorization remain separate prerequisites.
-
-## Scheduling review recreation and governance hold — 2026-10-15
-
-Owner approved a targeted amendment to the Task02 no-trigger plan: one transaction-bound SessionAssignment trigger maintains only retained assignment-version metadata. It covers empty→assigned→empty, unresolved changes and supported Undo, without changing business fields, DOE, grants or the support-capture registry. Product a3dd9ca passed actual SQL38771955259, browser/real-adapter9/9 and server610pass/3environment skips after four independent Important findings were reproduced and fixed. Separate immutable-freeze review failed on workspace credits before a final report; its preliminary progress is not acceptance. Keep the local governance promotion uncommitted until independent review completes. No new merge/live operation authorization.
-
-## ADFA preview acceptance and automatic continuation — 2026-10-15
-
-ADFA uses authenticated read-only server DOE projection and SQL availability; no browser workload calculation or new apply authority. Candidate name search uses existing fields; missing specialty data is not invented. Product0f81c3e and independent governancec6dab5d accepted after synthetic UI/API/SQL checks. Continue sequentially to Task02; owner now permits essential questions but forbids grilling. Existing review/preparation-only release boundary and least-privilege account prerequisite remain in effect.
-
-## Calendar candidate review accepted; preparation-only boundary — 2026-10-14
-
-Owner confirmed dedicated Windows service account is not prepared and directed review/release preparation first. Accepted product7526e86 includes complete-current AFC target-set revalidation under locks and category context before permanent-delete confirmation. Separate reviewed governance protects immutable7526e86 with74 static/73 API runtime paths (76 API protected inputs), no exceptions or removed paths; deployment assertion9202ad0 follows that same anchor. Candidate CI and synthetic SQL/rollback acceptance are complete. Dedicated least-privilege runtime identity, restricted recovery storage, fresh live preview and explicit future release/source authorizations remain mandatory; no db_owner exception is authorized for this expansion. Formula-row quarantine vs workbook rejection and Reset defaults remain disclosed deferred minors. Task7 is not complete until release/source operation acceptance; retain workspace/rulings.
 ## Approved Calendar working-activity design and sequential plan — 2026-10-14
 
 Owner approved PR97 design and the seven-task plan, choosing root sequential execution with one final independent whole-branch review. Preserve actual inclusive dates, no guessed course/year/clock/weekdays. OPA/leave/travel remain AFC; exact known work counterparts move atomically with receipt and restricted recovery. Missing per-day work timing yields Needs Review and blocks automatic SWAP apply even for Owner/Developer, including combined known conflicts. Departed-source exclusions remain hash/row-bound; no new identity is fabricated. Source deletion, live permission/gate activation and coordinated release require fresh concrete acceptance/approval after implementation. Current source of work remains Teaching-assignment-azure / Beta.
-
-## Status reconciliation — 2026-10-15 (documentation only; no new owner decision)
-
-Read older headings below as decisions **within their dated milestone**. The later owner-approved work, current implementation, and dated deployment receipts supersede old descriptions of what was still prohibited or unimplemented:
-
-- September BETA-R1's "DOE stays in Experimental" and "session writes disabled" were restrictions for that initial connection milestone; by October 8-12 DOE Worksheet, manual adjustment, annual rulebook lifecycle, and approved Faculty/SWAP/session domains were implemented and selectively gated in Beta. Their expansion does not waive per-operation authorization, data provenance or freeze rules.
-- The 2026-10-06 P1 bullets excluding Faculty/DOE/role administration are superseded **only for later specifically approved and released operations**, per the existing 2026-10-09 owner-directed decision at the end of this file. Not a blanket grant to enable all gates.
-- The 2026-10-13 AFC cancellation and LAB decision was released in the 2026-10-14 ca465bf API/Hosting cutover. Delete is soft cancellation with SQL audit and version checks, not permanent data removal.
-- Firebase Hosting + Auth -> temporary Cloudflare ingress -> University Node API -> ITAPPVETOPSDB01 / VetMed-Ops is the documented active Beta; old Azure SWA/Firestore and initial Azure SQL laboratory descriptions are historical. The backend database is university-hosted SQL Server; do not label it Azure SQL solely from the repository name.
-- No new merge, deployment, import, destructive migration or DOE policy publication is authorized by this continuity reconciliation. Open Draft PRs #97-#100 remain candidate-only. No Outlook/D2L Graph/Brightspace integration has been accepted.
-- Immutable product/trust anchor, deployed SHA, PR HEADs, runtime identity/gates and SQL counts are time-varying; historical frozen baseline numbers below apply to their dated release, not all future releases.
-
 
 ## Owner-approved AFC cancellation and LAB layout — 2026-10-13
 
@@ -129,29 +98,9 @@ Only change this file when the owner/architect explicitly changes a decision.
 **LOCKED**
 
 - `Teaching-assignment` = Experimental / feature-forward / Firebase demo track.
-- `Teaching-assignment-azure` = controlled/stability-sensitive Azure Beta track.
+- `Teaching-assignment-azure` = University SQL Beta track.
 - no automatic repository synchronization.
 - mature behavior is deliberately ported.
-
-## Immediate Azure priority
-
-**LOCKED 2026-09-26**
-
-First priority is to connect the Azure Beta frontend to the existing Azure SQL database and make that Beta path run.
-
-Do not block this with future DOE/P3.1 work.
-
-## DOE
-
-**LOCKED 2026-09-26**
-
-- DOE algorithm and engine remain in Experimental/Demo for now.
-- do not migrate DOE to Azure now.
-- do not redesign DOE now.
-- do not create a new DOE engine.
-- DOE is out of scope for BETA-R1/R2/R3 unless owner explicitly reopens it.
-
-This supersedes earlier plans that placed DOE SQL work on the immediate Azure migration path.
 
 ## Authentication
 
@@ -161,7 +110,7 @@ Current Beta direction:
 - Firestore business persistence and Firebase Authentication are separate decisions.
 - do not remove Firebase Auth merely because the Beta starts reading Azure SQL.
 
-## Azure SQL baseline
+## Initial SQL baseline
 
 **LOCKED**
 
@@ -200,14 +149,6 @@ Do not call it “76 missing Firestore sessions” without reconciliation.
 - session writes are disabled/fail-closed.
 - timetable UI is not being redesigned.
 - this is data-source substitution.
-
-## PR #4
-
-**LOCKED**
-
-HOLD / do not merge as-is.
-
-May be mined for implementation ideas only.
 
 ## ADFAD / assignment truth
 
@@ -259,39 +200,6 @@ Retain historical imported AFC separate from live AFC workflow.
 Future approved document should be immutable; SQL binary storage is preferred at the observed artifact size unless later evidence requires another mechanism.
 
 Not part of BETA-R1.
-
-## Beta deployment
-
-- CI success != deployment.
-- no merge/deploy/live mutation without explicit owner authorization.
-- exact-SHA evidence required.
-- update continuity memory after a live activation.
-
-## Frozen Beta runtime baseline (BETA-R4D-9E/F Governance Commit F)
-
-**LOCKED**
-
-- the frozen runtime trust anchor is Runtime Commit I `2b10aca5b9ab26ffecdffb685bddd33ae4de70f5`.
-- previous baseline `6eeb1a4ac8c9565a4afbf479277a7e2f543f9e26` is historical evidence only.
-- the protected path set remains monotonic at 45 paths; Runtime Commit I preserves the complete prior set and adds only the approved admin timetable access behavior.
-- Git commit objects remain the immutable trust anchor; `tools/beta-baseline.json` stays non-authoritative.
-- zero protected runtime drift is allowed on BOTH `pull_request` and `push` to `main`.
-- the candidate drift whitelist is removed: no special-case exception exists.
-- promotion is governance-only; it does not deploy. The promoted baseline is NOT YET DEPLOYED.
-- Governance Commit D does not authorize a PR #16 merge; merge remains a separate architect/owner decision after CI review.
-
-## Superseded assumptions
-
-Do not reuse these without re-verification:
-
-- “Azure-hosted means Azure SQL-backed” — false.
-- “PR #3 database is still empty” — historical prose, false for current loaded checkpoint.
-- “faculty_groups is TeachingAssignmentGroup” — false.
-- “DOE short repository keys prove a second short-name physical collection generation” — false; repository aliases must be inspected.
-- “all future P3.1/DOE domains must be completed before first SQL-backed Beta read” — superseded by current owner priority.
-- “the Beta-R1 candidate may report intentional protected runtime drift for `index.html` / `paws-data-client.js` / `timetable.js`” — superseded by the BETA-R3A-3 baseline promotion; zero drift is now required on every event.
-- “strict frozen-main freeze runs on the PR candidate” — false; that step is push-only and is SKIPPED on `pull_request`.
-
 
 ## 2026-10-08 — Manual DOE release complete
 - Owner-confirmed signed additive DOE and editable Course / Subject / Scope published via PR76. Live source e1005a909eca0c18df19f3a8f23b722d01084896; runtime anchor33f1742a938702643cdec946352db05875641929.

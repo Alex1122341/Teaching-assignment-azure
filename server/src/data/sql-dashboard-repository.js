@@ -21,7 +21,6 @@ const { facultyDisplayNameSql } = require('./faculty-display-name');
 
 const {
   DEFAULT_ACADEMIC_YEAR,
-  canonicalAcademicYear,
   resolveAcademicYear
 } = require('./academic-year');
 const {
@@ -274,6 +273,47 @@ function effectiveDoeSum(storedDoe, calculatedDoe, resolvedCount, lineCount) {
   if (lineCount === 0) return 0;
   if (resolvedCount === 0) return null;
   return (storedDoe || 0) + (calculatedDoe || 0);
+}
+
+function dashboardRole(row, identity) {
+  const role = {
+    ...identity,
+    roleAssignmentId: row.roleAssignmentId,
+    validityPeriods: row.validityPeriodsJson == null ? null : JSON.parse(row.validityPeriodsJson),
+    scheduleVersion: toText(row.scheduleVersion),
+    facultyResolutionStatus: toText(row.facultyResolutionStatus),
+    academicYear: toText(row.academicYear),
+    roleCategory: toText(row.roleCategory),
+    roleType: toText(row.roleType),
+    courseOrSubjectOrRotation: toText(row.courseOrSubjectOrRotation),
+    courseName: toText(row.courseName),
+    details: toText(row.details),
+    effectiveDate: toText(row.effectiveDate),
+    expirationDate: toText(row.expirationDate),
+    sourceAllocationStatus: toText(row.sourceAllocationStatus),
+    doeMappedValue: toNumber(row.doeMappedValue),
+    doeOverrideValue: toNumber(row.doeOverrideValue),
+    doeOverrideReason: toText(row.doeOverrideReason),
+    specialNotes: toText(row.specialNotes)
+  };
+  const doe = role.facultyResolutionStatus === 'manual_adjustment'
+    ? { calculatedDoe: null, effectiveDoe: role.doeMappedValue, status: 'manual', source: 'manual_adjustment' }
+    : resolveRoleDoe(role);
+  return {
+    ...role,
+    calculatedDoe: doe.calculatedDoe,
+    effectiveDoe: doe.effectiveDoe,
+    doeCalculationStatus: doe.status,
+    doeReviewReason: doe.reviewReason,
+    doeRuleCode: doe.ruleCode || null,
+    doeCalculatorSource: doe.calculatorSource || null,
+    doeSource: doe.source,
+    doeCandidates: doe.candidates || null,
+    doeCandidateBasis: doe.candidateBasis || null,
+    doeCourseUnits: doe.courseUnits ?? null,
+    doeHiccDevelopmentApplicable: doe.hiccDevelopmentApplicable ?? null,
+    doeCourseEvidenceSource: doe.courseEvidenceSource || null
+  };
 }
 
 function createSqlDashboardRepository(db) {
@@ -896,55 +936,16 @@ function createSqlDashboardRepository(db) {
           expiryDate: toText(row.expiryDate),
           notes: toText(row.notes)
         })),
-        roles: roleRows.map(row => {
-          const role = {
-            roleAssignmentId: row.roleAssignmentId,
-            validityPeriods: row.validityPeriodsJson == null ? null : JSON.parse(row.validityPeriodsJson),
-            scheduleVersion: toText(row.scheduleVersion),
-            facultyResolutionStatus: toText(row.facultyResolutionStatus),
-            academicYear: toText(row.academicYear),
-            roleCategory: toText(row.roleCategory),
-            roleType: toText(row.roleType),
-            courseOrSubjectOrRotation: toText(row.courseOrSubjectOrRotation),
-            courseName: toText(row.courseName),
-            details: toText(row.details),
-            effectiveDate: toText(row.effectiveDate),
-            expirationDate: toText(row.expirationDate),
-            sourceAllocationStatus: toText(row.sourceAllocationStatus),
-            doeMappedValue: toNumber(row.doeMappedValue),
-            doeOverrideValue: toNumber(row.doeOverrideValue),
-            doeOverrideReason: toText(row.doeOverrideReason),
-            specialNotes: toText(row.specialNotes)
-          };
-          const doe = role.facultyResolutionStatus === 'manual_adjustment'
-            ? { calculatedDoe: null, effectiveDoe: role.doeMappedValue, status: 'manual', source: 'manual_adjustment' }
-            : resolveRoleDoe(role);
-          return {
-            ...role,
-            calculatedDoe: doe.calculatedDoe,
-            effectiveDoe: doe.effectiveDoe,
-            doeCalculationStatus: doe.status,
-            doeReviewReason: doe.reviewReason,
-            doeRuleCode: doe.ruleCode || null,
-            doeCalculatorSource: doe.calculatorSource || null,
-            doeSource: doe.source,
-            doeCandidates: doe.candidates || null,
-            doeCandidateBasis: doe.candidateBasis || null,
-            doeCourseUnits: doe.courseUnits ?? null,
-            doeHiccDevelopmentApplicable: doe.hiccDevelopmentApplicable ?? null,
-            doeCourseEvidenceSource: doe.courseEvidenceSource || null
-          };
-        }),
+        roles: roleRows.map(row => dashboardRole(row)),
         afcRecords: afcRows.map(row => ({
           afcRecordId: row.afcRecordId,
           startDate: toText(row.startDate),
           endDate: toText(row.endDate),
           reasonCode: toText(row.reasonCode),
-          purpose: toText(row.purpose),
+          purpose: toText(row.legacyPurpose || row.reason),
           reason: toText(row.reason),
           notes: toText(row.notes),
           legacyPurpose: toText(row.legacyPurpose),
-          purpose: toText(row.legacyPurpose || row.reason),
           active: toBool(row.active),
           sourceKind: toText(row.sourceKind),
           createdAtUtc: row.createdAtUtc || null,
@@ -1165,47 +1166,10 @@ function createSqlDashboardRepository(db) {
           ORDER BY displayName, roleType, roleAssignmentId`,
         { academicYear: resolvedYear }
       );
-      return rows.map(row => {
-        const role = {
-          facultyId: row.facultyId,
-          displayName: toText(row.displayName),
-          roleAssignmentId: row.roleAssignmentId,
-          validityPeriods: row.validityPeriodsJson == null ? null : JSON.parse(row.validityPeriodsJson),
-          scheduleVersion: toText(row.scheduleVersion),
-          facultyResolutionStatus: toText(row.facultyResolutionStatus),
-          academicYear: toText(row.academicYear),
-          roleCategory: toText(row.roleCategory),
-          roleType: toText(row.roleType),
-          courseOrSubjectOrRotation: toText(row.courseOrSubjectOrRotation),
-          courseName: toText(row.courseName),
-          details: toText(row.details),
-          effectiveDate: toText(row.effectiveDate),
-          expirationDate: toText(row.expirationDate),
-          sourceAllocationStatus: toText(row.sourceAllocationStatus),
-            doeMappedValue: toNumber(row.doeMappedValue),
-          doeOverrideValue: toNumber(row.doeOverrideValue),
-          doeOverrideReason: toText(row.doeOverrideReason),
-          specialNotes: toText(row.specialNotes)
-        };
-        const doe = role.facultyResolutionStatus === 'manual_adjustment'
-          ? { calculatedDoe: null, effectiveDoe: role.doeMappedValue, status: 'manual', source: 'manual_adjustment' }
-          : resolveRoleDoe(role);
-        return {
-          ...role,
-          calculatedDoe: doe.calculatedDoe,
-          effectiveDoe: doe.effectiveDoe,
-          doeCalculationStatus: doe.status,
-          doeReviewReason: doe.reviewReason,
-          doeRuleCode: doe.ruleCode || null,
-          doeCalculatorSource: doe.calculatorSource || null,
-          doeSource: doe.source,
-          doeCandidates: doe.candidates || null,
-          doeCandidateBasis: doe.candidateBasis || null,
-          doeCourseUnits: doe.courseUnits ?? null,
-          doeHiccDevelopmentApplicable: doe.hiccDevelopmentApplicable ?? null,
-          doeCourseEvidenceSource: doe.courseEvidenceSource || null
-        };
-      });
+      return rows.map(row => dashboardRole(row, {
+        facultyId: row.facultyId,
+        displayName: toText(row.displayName)
+      }));
     },
 
     // ---------------------------------------------------------- DOE overview

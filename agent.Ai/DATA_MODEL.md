@@ -82,7 +82,7 @@ See server/src/data/sql-doe-* repositories and server/src/doe/* services for exa
 - Working Session != Published teaching-assignment release. TA finalization != publication; SWAP request/approval != a HICC/VISC package review.
 - Recorded DOE != calculated candidate preview. Draft version != Active policy. Target DOE != actual assigned DOE.
 - AFC binary availability != AFC reason. Soft cancellation != hard database deletion. LAB metadata != student roster; unknown group/rotation remains absent.
-- 2026-10-15 Draft PR #98 adds proposed Calendar working activities with staging and exact AFC source counterpart migration; **not yet part of main or applied to the live SQL database**.
+- Calendar activity SQL scripts 038–041 do not prove live application or authorize deletion of AFC source counterparts.
 
 ## 8. Source migration trail
 

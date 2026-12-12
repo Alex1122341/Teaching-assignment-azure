@@ -13,7 +13,7 @@ const freeze=require('../tools/beta-freeze.js');
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
 const BASELINE_COMMIT='fc32ad11db8d0a384dc4297d0deb0dd6d311de91';
-const PROTECTED_STATIC_COUNT=97;
+const PROTECTED_STATIC_COUNT=87;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
 const DOE_RULEBOOK_LOOKUP_PRODUCT_COMMIT='6b1d2fe200b756f08049ae6cb30d1ba0194a18d5';
@@ -53,6 +53,16 @@ function baselineJson(ref){
 }
 const historicalStaticPaths=commit=>freeze.protectedPaths({root,baselineCommit:commit,readManifest:()=>baselineJson(commit)});
 const historicalApiPaths=commit=>require('../tools/beta-api-freeze.js').baselineRuntimeFiles({root,baselineCommit:commit});
+
+const currentRetirement=require('./helpers/reviewed-static-retirements');
+const assertOnlyReviewedAssetsRetired=historical=>currentRetirement.assertOnlyReviewedAssetsRetired(historical,manifest());
+
+test('only the ten retired browser assets left the pre-retirement static inventory',()=>{
+ const before=baselineJson('4cff1327224dadc4fa8787fbc9dea0644f45d9a8');
+ assert.equal(before.length,97);
+ assert.deepEqual([...currentRetirement.retired].filter(file=>!before.includes(file)),[]);
+ assertOnlyReviewedAssetsRetired(before);
+});
 
 test('Availability professional search changes one protected static asset and preserves all protected API bytes',()=>{
  const previous='a33496ce650a4bbeb32ecbc3109cb176e58394ca', receipt='31747b1124ffe28cc540bd858f45a31951929a43', product='6cd5d5e60bb8e690ffe874773cec9b848b16a199';
@@ -97,7 +107,7 @@ test('historical Away classification freeze protects only its reviewed two stati
  const previous='0be7e75c483b497cc566c24a3d9366ad32827f8c',product='3d983cf317147a20415e8e5cfd0d3f17532af27f';
  const historical=execFileSync('git',['show','9287d91b1d97cf484e6952dc67688d07f1edcf59:tools/beta-freeze.js'],{cwd:root,encoding:'utf8'});assert.ok(historical.includes(`const BASELINE_COMMIT='${product}'`));
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(product),oldApi=historicalApiPaths(previous),newApi=historicalApiPaths(product);
- assert.equal(after.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));
+ assert.equal(after.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);
  const apiFreeze=require('../tools/beta-api-freeze.js'),protectedApi=[...new Set([...newApi,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();
  assert.equal(newApi.length,76);assert.equal(protectedApi.length,79);assert.deepEqual(newApi,oldApi);
  const changed=execFileSync('git',['diff','--name-only',previous,product],{cwd:root,encoding:'utf8'}).trim().split(/\r?\n/);
@@ -114,7 +124,7 @@ test('historical Calendar import timeout freeze changes only three reviewed API 
  const report=JSON.parse(execFileSync('git',['show',`${governance}:tools/beta-baseline.json`],{cwd:root,encoding:'utf8'}));
  assert.ok(source.includes(`const BASELINE_COMMIT='${full}'`));assert.equal(report.sourceCommit,full);
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(full),api=historicalApiPaths(full),apiFreeze=require('../tools/beta-api-freeze.js');
- assert.equal(after.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));assert.deepEqual(api,historicalApiPaths(previous));
+ assert.equal(after.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);assert.deepEqual(api,historicalApiPaths(previous));
  const protectedApi=[...new Set([...api,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();assert.equal(api.length,76);assert.equal(protectedApi.length,79);
  const changed=execFileSync('git',['diff','--name-only',previous,full],{cwd:root,encoding:'utf8'}).trim().split(/\r?\n/);
  assert.deepEqual(changed.filter(file=>after.includes(file)),[]);
@@ -129,7 +139,7 @@ test('historical working activity type filter freeze protects its reviewed four-
  const report=JSON.parse(execFileSync('git',['show',`${governance}:tools/beta-baseline.json`],{cwd:root,encoding:'utf8'}));
  assert.ok(source.includes(`const BASELINE_COMMIT='${product}'`));assert.equal(report.sourceCommit,product);
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(product),oldApi=historicalApiPaths(previous),newApi=historicalApiPaths(product);
- assert.equal(before.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));
+ assert.equal(before.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);
  const apiFreeze=require('../tools/beta-api-freeze.js'),protectedApi=[...new Set([...newApi,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();
  assert.equal(newApi.length,76);assert.equal(protectedApi.length,79);assert.deepEqual(newApi,oldApi);
  const changed=execFileSync('git',['diff','--name-only',previous,product],{cwd:root,encoding:'utf8'}).trim().split(/\r?\n/);
@@ -146,7 +156,7 @@ test('historical AFC confirmation recovery freeze protects only its reviewed thr
  const report=JSON.parse(execFileSync('git',['show',`${governance}:tools/beta-baseline.json`],{cwd:root,encoding:'utf8'}));
  assert.ok(source.includes(`const BASELINE_COMMIT='${product}'`));assert.equal(report.sourceCommit,product);
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(product),oldApi=historicalApiPaths(previous),newApi=historicalApiPaths(product);
- assert.equal(before.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));
+ assert.equal(before.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);
  assert.equal(oldApi.length,76);assert.deepEqual(newApi,oldApi);
  const apiFreeze=require('../tools/beta-api-freeze.js');
  const apiProtected=[...new Set([...newApi,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();
@@ -165,7 +175,7 @@ test('historical DOE Lookup summary layout freeze preserves its reviewed single-
  const historicalReport=JSON.parse(execFileSync('git',['show',`${governance}:tools/beta-baseline.json`],{cwd:root,encoding:'utf8'}));
  assert.ok(historicalSource.includes(`const BASELINE_COMMIT='${product}'`));assert.equal(historicalReport.sourceCommit,product);
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(product),oldApi=historicalApiPaths(previous),newApi=historicalApiPaths(product);
- assert.equal(before.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));
+ assert.equal(before.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);
  assert.equal(oldApi.length,76);assert.deepEqual(newApi,oldApi);
  const apiFreeze=require('../tools/beta-api-freeze.js');
  const apiProtected=[...new Set([...newApi,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();
@@ -187,7 +197,7 @@ test('historical DOE Rule Book / Faculty Lookup freeze preserves its exact revie
  execFileSync('git',['merge-base','--is-ancestor','85d0cb9202e34724882c02ece01f33c5910fe91d',product],{cwd:root});
  execFileSync('git',['merge-base','--is-ancestor','d8b2109dbf07f2b2500bb1be79ad06572683af66',product],{cwd:root});
  const before=historicalStaticPaths(previous),after=historicalStaticPaths(product),oldApi=historicalApiPaths(previous),newApi=historicalApiPaths(product);
- assert.equal(before.length,75);assert.deepEqual(after,before);for(const file of after)assert.ok(manifest().includes(file));
+ assert.equal(before.length,75);assert.deepEqual(after,before);assertOnlyReviewedAssetsRetired(after);
  assert.equal(oldApi.length,76);assert.deepEqual(newApi,oldApi);
  const apiFreeze=require('../tools/beta-api-freeze.js');
  const apiProtected=[...new Set([...newApi,...apiFreeze.BUILD_DEFINITION_FILES,...apiFreeze.REPOSITORY_INPUT_FILES])].sort();
@@ -506,7 +516,7 @@ test('freeze protects every shipped file named by the static asset manifest',()=
   for(const name of shipped)assert.ok(protectedFiles.includes(name),`${name} must be protected`);
   const legacy=['index.html','timetable.js','timetable.css','faculty-admin.html','faculty-admin.js'];
   for(const name of legacy)assert.ok(protectedFiles.includes(name),`${name} must remain protected`);
-  for(const name of ['approval-workflow.js','scheduling-core.js'])assert.ok(protectedFiles.includes(name),`${name} must be protected`);
+  for(const name of ['approval-scheduling.js','scheduling-core.js'])assert.ok(protectedFiles.includes(name),`${name} must be protected`);
 });
 
 test('all current protected files are byte-identical to the immutable accepted product blobs',()=>{
@@ -783,14 +793,17 @@ test('the P3B3 static manifest preserves the frozen P2A-to-P3B2 manifest',()=>{
   ),true);
 });
 
-test('every P2A protected path is still protected under the P3B4 baseline',()=>{
+test('P3B4 protected every P2A path; only reviewed retirements may leave current protection',()=>{
   const previous=baselineJson(PREVIOUS_STATIC_BASELINE_COMMIT);
+  const p3b4=historicalStaticPaths(P3B4_BASELINE_COMMIT);
+  for(const name of previous)assert.ok(p3b4.includes(name),name+' missing from P3B4');
+  assertOnlyReviewedAssetsRetired(previous);
   const protectedFiles=freeze.protectedPaths({root});
-  for(const name of previous)assert.ok(protectedFiles.includes(name),name+' must remain protected');
+  for(const name of manifest())assert.ok(protectedFiles.includes(name),name+' must remain protected');
 });
 
 test('B0 runtime candidate files are protected and byte-identical to the promoted baseline',()=>{
-  for(const name of ['asset-loader.js','approval-workflow.js','afc-workflow.js']){
+  for(const name of ['asset-loader.js','approval-scheduling.js','afc-workflow.js']){
     assert.ok(freeze.protectedPaths({root}).includes(name),`${name} must be protected`);
     assert.equal(freeze.bytesMatch(
       freeze.readBaselineFile({root,file:name}),
@@ -802,7 +815,7 @@ test('B0 runtime candidate files are protected and byte-identical to the promote
 // E. Mutable-manifest attack -------------------------------------------------
 test('removing a shipped file from the mutable manifest cannot drop it from the freeze',()=>{
   const protectedFiles=freeze.protectedPaths({root,readManifest:()=>['index.html']});
-  assert.ok(protectedFiles.includes('approval-workflow.js'));
+  assert.ok(protectedFiles.includes('approval-scheduling.js'));
   assert.ok(protectedFiles.includes('scheduling-core.js'));
   assert.ok(protectedFiles.includes('paws-data-client.js'));
   assert.ok(protectedFiles.includes('paws-auth-continuity.js'));
@@ -814,7 +827,7 @@ test('removing a shipped file from the mutable manifest cannot drop it from the 
 
 // F. Mutable-hash attack -----------------------------------------------------
 test('a runtime edit plus a matching beta-baseline.json edit cannot bypass the freeze',()=>{
-  const file='approval-workflow.js';
+  const file='approval-scheduling.js';
   const baselineObject=freeze.readBaselineFile({root,file});
   const tampered=Buffer.concat([baselineObject,Buffer.from('\n// tampered by an unauthorized change\n')]);
   // The coordinated edit updates the mutable manifest so it agrees with the tampered file.

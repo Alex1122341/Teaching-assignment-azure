@@ -71,7 +71,7 @@ Authorized current session and candidate discovery
   -> optionally request DOE recalculation from the independent DOE domain
 ~~~
 
-Released Oct09; browsing the form/inbox was accepted, **real live final approval/application not demonstrated**. Candidate authority and approval routes must not be guessed where actual ADC/LAB/VISC reviewer accounts are missing. Draft #99 adds administrative DOE + availability preview; not in main or live.
+Form and inbox checks do not demonstrate final approval or application. Verify actual ADC/LAB/VISC reviewer authority independently of administrative previews.
 
 ## 6. DOE lifecycle and Worksheet
 
@@ -99,12 +99,12 @@ Up to 12 inclusive, nonoverlapping appointment periods per role; null end means 
 ## 8. LAB grouping, tasks, developer support
 
 - LAB detail groups already-authorized LAB/SRL sessions by real course/date/year and displays unsegmented source time and instructor rows. Missing group rotation/roster remains unavailable.
-- Tasks published Oct09: scoped across all weeks, highlight unpositioned/quality schedule sessions and SWAP requests. Full collision detection is unmerged Draft #100.
+- Tasks span all weeks and cover schedule quality, SWAP requests and scoped scheduling conflicts (SQL 043).
 - Developer Support: actual developer identity -> 30-minute scoped target session, immutable capture/audit -> Undo only when unchanged afterimage matches. No credentials/account-management or PDF artifact actions; live write/Undo still untested.
 
 ## 9. Data migrations and releases
 
-Source workbook -> hash/validate/source lineage -> bounded stage/preview -> exact identity reconciliation -> reviewed SQL transaction -> recovery receipt -> separately authorized activation. The original empty-DB import was completed earlier and must **not** be rerun. Proposed Calendar working activity/AFC source deletion in unmerged #98 requires a narrow service identity and separate destructive-data authorization, not just a PR.
+Source workbook -> hash/validate/source lineage -> bounded stage/preview -> exact identity reconciliation -> reviewed SQL transaction -> recovery receipt -> separately authorized activation. The original empty-DB import was completed earlier and must **not** be rerun. Calendar working activity/AFC source deletion requires a narrow service identity and separate destructive-data authorization, not just a PR.
 
 Release: feature branch -> relevant technical and integrity checks -> Owner-authorized merge -> supported API/SQL/Hosting release -> verify deployed behavior and record known issues. Independent review is optional unless actually externally required. CI PASS never means deployed. Preserve actual application permissions and correctly enabled domain gates.
 

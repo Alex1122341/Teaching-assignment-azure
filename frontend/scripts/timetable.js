@@ -52,7 +52,6 @@
   };
   let authSettings = loadAuthSettings();
   let auth = null;
-  let db = null;
   let authInitialized = false;
   let recaptchaVerifier = null;
   let phoneConfirmation = null;
@@ -2204,7 +2203,6 @@
       if (typeof firebase === 'undefined') throw new Error('Firebase libraries did not load. Check your internet connection.');
       const shared=UCVM.init();
       auth = shared.auth;
-      db = shared.db;
       authInitialized = true;
       auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
       dot.classList.add('online');

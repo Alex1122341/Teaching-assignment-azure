@@ -9,14 +9,7 @@ on:
       - "tools/build_azure_sql_import.py"
       - "tools/reconcile_session_times.py"
       - "tools/build_session_time_reconciliation_workbook.mjs"
-      - "tools/repair_paws_session_times.ps1"
-      - "tools/plan_paws_azure_sql_reset.ps1"
-      - "tools/reset_paws_azure_sql_exact.ps1"
-      - "tools/load_paws_azure_sql_empty.ps1"
-      - "tests/python/test_azure_sql_*.py"
-      - "tests/python/test_reconcile_session_times_cli.py"
-      - "tests/python/test_session_time_*.py"
-      - "tests/powershell/**"
+      - "tests/python/test_*.py"
       - "tools/requirements-azure-sql-migration.txt"
       - "docs/azure-sql-migration.md"
       - "docs/superpowers/specs/2026-09-24-azure-sql-cutover-design.md"
@@ -30,14 +23,7 @@ on:
       - "tools/build_azure_sql_import.py"
       - "tools/reconcile_session_times.py"
       - "tools/build_session_time_reconciliation_workbook.mjs"
-      - "tools/repair_paws_session_times.ps1"
-      - "tools/plan_paws_azure_sql_reset.ps1"
-      - "tools/reset_paws_azure_sql_exact.ps1"
-      - "tools/load_paws_azure_sql_empty.ps1"
-      - "tests/python/test_azure_sql_*.py"
-      - "tests/python/test_reconcile_session_times_cli.py"
-      - "tests/python/test_session_time_*.py"
-      - "tests/powershell/**"
+      - "tests/python/test_*.py"
       - "tools/requirements-azure-sql-migration.txt"
       - "docs/azure-sql-migration.md"
       - "docs/superpowers/specs/2026-09-24-azure-sql-cutover-design.md"
@@ -56,33 +42,4 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r tools/requirements-azure-sql-migration.txt
-      - name: Parse PowerShell migration scripts
-        shell: pwsh
-        run: |
-          $parseErrors = @()
-          foreach ($path in @(
-            'tools/azure_sql_migration/sql_access.ps1',
-            'tools/plan_paws_azure_sql_reset.ps1',
-            'tools/reset_paws_azure_sql_exact.ps1',
-            'tools/load_paws_azure_sql_empty.ps1',
-            'tools/repair_paws_session_times.ps1'
-          )) {
-            $tokens = $null
-            $errors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile(
-              (Resolve-Path $path).Path,
-              [ref]$tokens,
-              [ref]$errors
-            )
-            if ($errors.Count -gt 0) {
-              $parseErrors += $errors | ForEach-Object { ([string]$path + ': ' + $_.Message) }
-            }
-          }
-          if ($parseErrors.Count -gt 0) {
-            $parseErrors | ForEach-Object { Write-Error $_ }
-            exit 1
-          }
       - run: python -m unittest discover -s tests/python -p "test_*.py" -v
-      - name: Run PowerShell loader helper regression test
-        shell: pwsh
-        run: ./tests/powershell/test_azure_sql_loader_helpers.ps1

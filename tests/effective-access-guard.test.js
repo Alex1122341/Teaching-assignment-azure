@@ -54,7 +54,7 @@ test('all API entry pages load the SQL revocation guard and shared helper starts
  const window={UCVM_EFFECTIVE_ACCESS:{guard:{},start:value=>{assert.equal(value,auth);starts++;}}};
  const context={window,document:{getElementById:()=>null},firebase:{apps:[{}],firestore:()=>db,auth:()=>auth},console};
  vm.runInNewContext(fs.readFileSync('frontend/scripts/faculty-access.js','utf8'),context);
- window.UCVM.init();const stop=window.UCVM.watch({uid:'person'},{});assert.equal(typeof stop,'function');assert.equal(starts,1);assert.equal(legacy,0);
+ window.UCVM.init();assert.equal(window.UCVM.watch,undefined);assert.equal(window.UCVM.logs,undefined);assert.equal(starts,1);assert.equal(legacy,0);
 });
 
 
@@ -190,4 +190,25 @@ test('a failed sign-out keeps the session and an unexpected auth loss still show
  assert.equal(h.guard.current(generation),false);
  assert.deepEqual(h.events,['changed']);
  assert.deepEqual(h.messages,['Your access has changed']);
+});
+
+test('User Management boots both guards without Firestore, password and maintenance still share persistence',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const auth={},starts=[],window={
+  UCVMSessionGuard:{start:user=>starts.push(user)},
+  UCVM_EFFECTIVE_ACCESS:{start:user=>starts.push(user)}
+ };
+ const firebase={apps:[{}],auth:()=>auth};
+ vm.runInNewContext(fs.readFileSync('frontend/scripts/faculty-access.js','utf8'),{window,firebase,console});
+ assert.equal(window.UCVM.init().auth,auth);
+ assert.deepEqual(starts,[auth,auth]);
+ assert.doesNotMatch(fs.readFileSync('frontend/pages/user-management.html','utf8'),/firebase-firestore/);
+ let calls=0;
+ const db={enablePersistence:async options=>{if(options.synchronizeTabs)calls++;}};
+ firebase.firestore=()=>db;
+ for(const name of ['password','index']){
+  assert.match(fs.readFileSync('frontend/pages/'+name+'.html','utf8'),/firebase-firestore/);
+  assert.equal(window.UCVM.init().db,db);
+ }
+ assert.equal(calls,1);
 });

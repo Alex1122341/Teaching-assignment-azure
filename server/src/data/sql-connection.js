@@ -1,7 +1,6 @@
 'use strict';
 const { AsyncLocalStorage } = require('node:async_hooks');
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ALLOWED_KEYS = new Map([
   ['server', 'server'],
   ['datasource', 'server'],
@@ -122,38 +121,12 @@ function buildSqlConnectionConfig({ connectionString, miClientId, driver, allowS
   if (allowSelfSigned && selectedDriver !== 'msnodesqlv8') {
     throw Error('PAWS_SQL_ALLOW_SELF_SIGNED is only valid in msnodesqlv8 test mode');
   }
-  if (selectedDriver === 'msnodesqlv8' && miClientId) {
-    throw Error('PAWS_SQL_DRIVER=msnodesqlv8 cannot be combined with PAWS_SQL_MI_CLIENT_ID');
+  if (miClientId) {
+    throw Error('PAWS_SQL_MI_CLIENT_ID is retired and cannot be combined with a supported SQL driver');
   }
-  if (selectedDriver === 'msnodesqlv8') {
-    return buildWindowsConnectionConfig({ connectionString, allowSelfSigned });
-  }
-  if (!miClientId) return connectionString;
-  if (!UUID.test(miClientId)) throw Error('PAWS_SQL_MI_CLIENT_ID must be a UUID');
-
-  const values = parseConnectionString(connectionString);
-  const serverValue = values.server;
-  const database = values.database;
-  if (!serverValue || !database) throw Error('Managed identity configuration requires server and database');
-  if (values.encrypt !== undefined && values.encrypt.toLowerCase() !== 'true') {
-    throw Error('Encrypt must be true in managed identity mode');
-  }
-  if (values.trustServerCertificate !== undefined && values.trustServerCertificate.toLowerCase() !== 'false') {
-    throw Error('TrustServerCertificate must be false in managed identity mode');
-  }
-
-  return {
-    ...parseServer(serverValue),
-    database,
-    authentication: {
-      type: 'azure-active-directory-default',
-      options: { clientId: miClientId }
-    },
-    options: {
-      encrypt: true,
-      trustServerCertificate: false
-    }
-  };
+  return selectedDriver === 'msnodesqlv8'
+    ? buildWindowsConnectionConfig({ connectionString, allowSelfSigned })
+    : connectionString;
 }
 
 function createSqlConnection({ connectionString, miClientId, driver, allowSelfSigned = false, config, sql, requestTimeoutMs }) {

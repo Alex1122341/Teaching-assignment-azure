@@ -1,0 +1,16 @@
+# Disposable timetable projection A/B (not a migration)
+
+Use the unmodified ac4f9c35e758b22fb351ffd555b5a0d04e278c4f checkout with server dependencies installed. From the checkout root:
+
+    node /tmp/paws-session-ab/bench.cjs
+    bash /tmp/paws-session-ab/run.sh > /tmp/paws-session-ab/results.jsonl
+
+The first command only captures the actual repository SQL and writes a parser input in this harness directory. Do NOT submit generated.sql to a server: it contains unbound parameters, not a migration. The second is for Docker on an isolated test machine only. It runs a digest-pinned disposable SQL 2022 instance on an ephemeral loopback port with generated credentials and a new SyntheticSessionAB DB. No production connection parameters, exports or credentials. No shared cache clears. Static checks do not count as runtime evidence.
+
+A is unmodified list(). B rewrites the broad shapes (office, year, report, basic), folding ordered instructor aggregation and the unresolved count when requested into one grouped subquery. The matched-contributor key set is DISTINCT so multiple labels for one assignment do not multiply the count. A matched contributor suppresses only the name, never the unresolved count. No direct Session access. The fallback view, sessional JSON, assignment JSON, filters and final ordering are unchanged. A grouped subquery does NOT promise one physical scan. Recheck actual plans, especially work done by the view, join strategy and spills.
+
+The second phase repeats A and B after adding a separate covering test index in the disposable database only. Compare A vs B without index, indexed A vs unindexed A, and indexed B vs indexed A independently. A real unique index with foreign-key dependencies must not be dropped/replaced without separate dependency review. The fixture uses 001, 002 and 066 table/view definitions excluding unrelated import and course parents, artificial IDs, 1,951 same-year + nine cross-year sessions, regular assignment fanout, nonunique assignment matches and unmatched contributors. Its clustered layout and data distribution are NOT production-equivalent.
+
+Every query executes under a fixture-only reader limited to referenced columns/view. Any raw or mapped row disagreement including JSON order, read-only flags, batch tokens or missing fixtures fails the run. In particular assignmentsJson currently has no explicit ORDER BY: reject an observed change rather than silently sorting. No changes to auth or SERIALIZABLE write paths. This smoke test does not exercise HTTP role decisions or concurrent edits; require the existing authorization, batch and SQL tests before any integration.
+
+Exclude warmups. For each shape and phase report paired median/range of logical reads and elapsed time, inspecting SQL messages for table reads, CPU and spills. wall is loopback client time including result transport, not Query Store duration; the driver differs from University Windows. Six measured executions per arm are a screening pass, not a reliable p95 or deployment verdict. Repeat with more years and skewed GUIDs, inspect plans and require reproducible broad improvement with no regressions to narrow date, faculty or snapshot reads. Before recommending an index measure extra write cost and storage separately. No test here authorizes live changes.

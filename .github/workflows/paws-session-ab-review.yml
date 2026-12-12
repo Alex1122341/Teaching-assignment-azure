@@ -1,0 +1,37 @@
+name: PAWS synthetic Timetable A/B
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/perf-review/session-ab/**'
+      - '.github/workflows/paws-session-ab-review.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-ab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ac4f9c35e758b22fb351ffd555b5a0d04e278c4f
+          path: baseline
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install reviewed baseline server dependencies
+        working-directory: baseline
+        run: npm ci --prefix server
+      - name: Run seven synthetic shapes in disposable SQL
+        working-directory: baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          output="$RUNNER_TEMP/paws-session-ab.jsonl"
+          bash ../tools/perf-review/session-ab/run.sh > "$output"
+          python ../tools/perf-review/session-ab/summarize.py "$output" >> "$GITHUB_STEP_SUMMARY"
+          python ../tools/perf-review/session-ab/summarize.py "$output"

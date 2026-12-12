@@ -9,17 +9,17 @@ IF DB_NAME()<>N'VetMed-Ops' OR OBJECT_ID(N'dbo.Synthetic080Only',N'U') IS NULL
 GO
 PRINT '080: group identity and replay';
 DECLARE @group nvarchar(max)=N'{"ownerUid":"Owner","name":"Sample","courseIds":["B","A"],"memberUids":["X","x","unresolved"]}';
-EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000001';
-EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000001';
-EXEC paws_collab.StageSnapshot 'group','g',N'{"ownerUid":"owner","name":"Second","courseIds":[],"memberUids":[]}','1.000000002';
+EXEC paws_collab.StageSnapshot 'group','G_-0',@group,'1700000000.000000001';
+EXEC paws_collab.StageSnapshot 'group','G_-0',@group,'1700000000.000000001';
+EXEC paws_collab.StageSnapshot 'group','g_-0',N'{"ownerUid":"owner","name":"Second","courseIds":[],"memberUids":[]}','1.000000002';
 IF (SELECT COUNT(*) FROM paws_collab.Document WHERE OwnerUid=N'Owner')<>1
- OR NOT EXISTS(SELECT 1 FROM paws_collab.Document WHERE DocumentId='G' AND VersionToken='1700000000.000000001'
+ OR NOT EXISTS(SELECT 1 FROM paws_collab.Document WHERE DocumentId='G_-0' AND VersionToken='1700000000.000000001'
   AND JSON_VALUE(PayloadJson,'$.memberUids[2]')=N'unresolved' AND JSON_VALUE(PayloadJson,'$.courseIds[0]')=N'B')
  THROW 58091,'Identity, ordering or replay mismatch.',1;
 PRINT '080: reject version-only drift';
 IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Unexpected transaction before drift test.',1;
 BEGIN TRY
- EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G',@Json=@group,@Version=N'1700000000.000000002';
+ EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G_-0',@Json=@group,@Version=N'1700000000.000000002';
  THROW 58092,'Source drift accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
 IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
@@ -27,10 +27,20 @@ PRINT '080: reject payload-only drift';
 DECLARE @changedGroup nvarchar(max)=JSON_MODIFY(@group,'$.name',N'Changed');
 IF ISJSON(@changedGroup)<>1 OR @changedGroup IS NULL THROW 58098,'Invalid drift fixture.',1;
 BEGIN TRY
- EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G',@Json=@changedGroup,@Version=N'1700000000.000000001';
+ EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G_-0',@Json=@changedGroup,@Version=N'1700000000.000000001';
  THROW 58092,'Conflicting replay accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
 IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
+PRINT '080: reject identifier punctuation';
+BEGIN TRY
+ EXEC paws_collab.StageSnapshot 'group','G_-.0',@group,'1.000000001';
+ THROW 58092,'Identifier punctuation accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 OR ERROR_STATE()<>2 THROW; END CATCH;
+PRINT '080: reject identifier trailing space';
+BEGIN TRY
+ EXEC paws_collab.StageSnapshot 'group','G_-0 ',@group,'1.000000001';
+ THROW 58092,'Trailing space accepted.',1;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 OR ERROR_STATE()<>2 THROW; END CATCH;
 PRINT '080: reject stored absence sentinel';
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[]}','none';

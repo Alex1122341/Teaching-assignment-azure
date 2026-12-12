@@ -59,7 +59,9 @@ BEGIN
   OR DATALENGTH(@Kind)<>2*LEN(@Kind)
   THROW 58001,'Invalid snapshot kind.',1;
  IF @Id IS NULL OR DATALENGTH(@Id) NOT BETWEEN 2 AND 256
-  OR @Id COLLATE Latin1_General_100_BIN2 LIKE N'%[^A-Za-z0-9_-]%' OR DATALENGTH(@Id)<>2*LEN(@Id)
+  OR DATALENGTH(@Id)<>2*LEN(@Id)
+  -- Validate a copy only: avoid LIKE bracket semantics for literal '_' and '-'.
+  OR REPLACE(REPLACE(@Id COLLATE Latin1_General_100_BIN2,N'_',N'0'),N'-',N'0') LIKE N'%[^A-Za-z0-9]%'
   THROW 58001,'Invalid snapshot identifier.',2;
  IF @Json IS NULL OR ISJSON(@Json)<>1 OR LEFT(LTRIM(@Json),1)<>N'{'
   THROW 58001,'Invalid snapshot JSON object.',3;

@@ -52,11 +52,17 @@ AS
 BEGIN
  SET NOCOUNT ON;
  SET XACT_ABORT ON;
- IF @@TRANCOUNT<>0 OR @Kind IS NULL OR @Kind COLLATE Latin1_General_100_BIN2 NOT IN(N'group',N'center',N'audit')
-  OR DATALENGTH(@Kind)<>2*LEN(@Kind) OR @Id IS NULL OR DATALENGTH(@Id) NOT BETWEEN 2 AND 256
+ -- Check transaction ownership separately from payload validation. The caller
+ -- must never mistake an ambient transaction for malformed snapshot data.
+ IF @@TRANCOUNT<>0 THROW 58006,'Snapshot staging requires its own transaction.',1;
+ IF @Kind IS NULL OR @Kind COLLATE Latin1_General_100_BIN2 NOT IN(N'group',N'center',N'audit')
+  OR DATALENGTH(@Kind)<>2*LEN(@Kind)
+  THROW 58001,'Invalid snapshot kind.',1;
+ IF @Id IS NULL OR DATALENGTH(@Id) NOT BETWEEN 2 AND 256
   OR @Id COLLATE Latin1_General_100_BIN2 LIKE N'%[^A-Za-z0-9_-]%' OR DATALENGTH(@Id)<>2*LEN(@Id)
-  OR @Json IS NULL OR ISJSON(@Json)<>1 OR LEFT(LTRIM(@Json),1)<>N'{'
-  THROW 58001,'Invalid snapshot envelope.',1;
+  THROW 58001,'Invalid snapshot identifier.',2;
+ IF @Json IS NULL OR ISJSON(@Json)<>1 OR LEFT(LTRIM(@Json),1)<>N'{'
+  THROW 58001,'Invalid snapshot JSON object.',3;
  DECLARE @key varchar(128)=CONVERT(varchar(128),@Id),@type varchar(6)=CONVERT(varchar(6),@Kind);
  IF EXISTS(SELECT 1 FROM OPENJSON(@Json) WHERE [key] IN ('id','version') OR (@type='audit' AND [key]='changedAt'))
   THROW 58001,'Document metadata must not shadow snapshot keys.',1;

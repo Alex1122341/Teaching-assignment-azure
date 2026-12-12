@@ -1,6 +1,7 @@
 :ON ERROR EXIT
 -- Only the disposable CI fixture creates this marker. No live identities or writes.
 SET NOCOUNT ON;
+SET IMPLICIT_TRANSACTIONS OFF;
 SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER ON;
 SET NUMERIC_ROUNDABORT OFF;
 IF DB_NAME()<>N'VetMed-Ops' OR OBJECT_ID(N'dbo.Synthetic080Only',N'U') IS NULL
@@ -15,27 +16,33 @@ IF (SELECT COUNT(*) FROM paws_collab.Document WHERE OwnerUid=N'Owner')<>1
  OR NOT EXISTS(SELECT 1 FROM paws_collab.Document WHERE DocumentId='G' AND VersionToken='1700000000.000000001'
   AND JSON_VALUE(PayloadJson,'$.memberUids[2]')=N'unresolved' AND JSON_VALUE(PayloadJson,'$.courseIds[0]')=N'B')
  THROW 58091,'Identity, ordering or replay mismatch.',1;
-PRINT '080: drift refusal and transaction cleanup';
+PRINT '080: reject version-only drift';
+IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Unexpected transaction before drift test.',1;
 BEGIN TRY
- EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000002';
+ EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G',@Json=@group,@Version=N'1700000000.000000002';
  THROW 58092,'Source drift accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
 IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
+PRINT '080: reject payload-only drift';
+DECLARE @changedGroup nvarchar(max)=JSON_MODIFY(@group,'$.name',N'Changed');
+IF ISJSON(@changedGroup)<>1 OR @changedGroup IS NULL THROW 58098,'Invalid drift fixture.',1;
 BEGIN TRY
- EXEC paws_collab.StageSnapshot 'group','G',N'{"ownerUid":"owner","name":"Sample","courseIds":[],"memberUids":[]}','1700000000.000000001';
+ EXEC paws_collab.StageSnapshot @Kind=N'group',@Id=N'G',@Json=@changedGroup,@Version=N'1700000000.000000001';
  THROW 58092,'Conflicting replay accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
 IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
-PRINT '080: announcement validation';
+PRINT '080: reject stored absence sentinel';
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[]}','none';
  THROW 58092,'Absence sentinel persisted.',1;
-END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 THROW; END CATCH;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 OR ERROR_MESSAGE()<>N'Invalid source version.' THROW; END CATCH;
+PRINT '080: reject oversized announcement list';
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[1,2,3,4,5,6,7,8,9,10,11]}','1.000000003';
  THROW 58092,'Oversized message list accepted.',1;
-END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 THROW; END CATCH;
+END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 OR ERROR_MESSAGE()<>N'Invalid center snapshot.' THROW; END CATCH;
 IF EXISTS(SELECT 1 FROM paws_collab.Document WHERE Kind='center') THROW 58093,'Failed stage left state.',1;
+PRINT '080: accept valid center';
 EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[]}','1.000000003';
 PRINT '080: audit ordering and exclusive cursor';
 EXEC paws_collab.StageSnapshot 'audit','A',N'{"action":"legacy"}',NULL,42,11;

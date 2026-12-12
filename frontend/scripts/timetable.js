@@ -604,7 +604,11 @@
     return { start:ymd(start), end:ymd(addDays(start, 4)) };
   }
 
-  async function subscribeSessions() {
+  function sessionRequestRange(range) {
+    return viewMode==='list'?{}:{start:range.start,end:ymd(addDays(parseYmd(range.end),1))};
+  }
+
+  async function subscribeSessions(initialRead) {
     if (!currentUser) return false;
     const range=visibleSessionRange(), key=`${viewMode}:${range.start}:${range.end}`;
     if(sessionUnsubscribe&&sessionRangeKey===key)return true;
@@ -613,9 +617,9 @@
     let cancelled=false;
     sessionUnsubscribe=()=>{cancelled=true};
     try{
-      const requestRange=viewMode==='list'?{}:{start:range.start,end:ymd(addDays(parseYmd(range.end),1))};
       const cachedAll=cachedSessionsForRange(currentUser,viewMode==='list'?null:range);
-      const rows=cachedAll||await fetchPawsSessions(requestRange);
+      const reuse=initialRead?.key===key&&initialRead.generation===allSessionsLoadGeneration&&initialRead.actor===currentUser;
+      const rows=cachedAll||await (reuse?initialRead.rows:fetchPawsSessions(sessionRequestRange(range)));
       if(cancelled)return false;
       sessions=rows;
       activityTypeFilter.setSessionTypes(rows.map(row=>row.type));
@@ -2271,17 +2275,24 @@
             profile
           };
           canonicalWriteFaculty=[];
+          viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
+          let initialRead;
           if (canEditExistingSqlSession()) {
+            // Share the in-flight access check. Keep rows private until capabilities settle.
+            const range=visibleSessionRange();
+            const rows=fetchPawsSessions(sessionRequestRange(range));
+            rows.catch(()=>{}); // A rejected read may be abandoned on revocation; subscribeSessions handles live errors.
+            initialRead={rows,key:`${viewMode}:${range.start}:${range.end}`,actor:currentUser,generation:allSessionsLoadGeneration};
             try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
             catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
           }
           if(!bootstrapStillCurrent(user))return;
+          if(initialRead&&initialRead.actor!==currentUser)return;
           publishPageData();
-          viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
           setViewButtons();
           myTimetableOnly = roleIsFaculty(currentUser);
           updateAuthUI();
-          const initialSessionLoad=subscribeSessions();
+          const initialSessionLoad=initialRead?subscribeSessions(initialRead):subscribeSessions();
           unsubscribeFacultyDirectory();
           markLoginStage('T6');
           render();

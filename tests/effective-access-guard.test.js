@@ -136,7 +136,7 @@ test('timetable stops its auth callback before touching replaced controls and cl
  const bootstrap=source.slice(source.indexOf('async function bootstrapForUser'),source.indexOf("window.addEventListener('paws-access-invalidated'"));
  assert.match(source,/bootstrapStillCurrent=user=>[^;]+Boolean\(\$\('auth-gate'\)\)/);
  assert.match(bootstrap,/await getRoleProfile\(user\);\s*if\(!bootstrapStillCurrent\(user\)\)return;/);
- assert.match(bootstrap,/if \(canEditExistingSqlSession\(\)\) \{\s*try \{ await window\.UCVM_PAWS_DATA\.refreshWriteCapabilities\(\);[\s\S]*?if\(!bootstrapStillCurrent\(user\)\)return;/);
+ assert.match(bootstrap,/if \(canEditExistingSqlSession\(\)\) \{\s*[^}]*?const rows=fetchPawsSessions\(sessionRequestRange\(range\)\);[\s\S]*?try \{ await window\.UCVM_PAWS_DATA\.refreshWriteCapabilities\(\);[\s\S]*?if\(!bootstrapStillCurrent\(user\)\)return;/);
 });
 
 test('actual cross-role API denial remains a terminal access change',()=>{

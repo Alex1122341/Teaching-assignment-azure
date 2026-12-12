@@ -34,7 +34,7 @@ These commands do not publish a release. Serve the generated static folder, not 
 
 ## Deployment boundary
 
-The active path is Firebase Hosting + Firebase Authentication -> University Windows Node API -> VetMed-Ops SQL Server. Firebase configuration stays at the root for CLI compatibility. Firestore is not the authority for teaching data. It still serves the legacy collaboration store (groups, Information Center announcements, and account audit), the maintenance banner, and the legacy first-password page. Those paths must keep their current behavior until their replacements are verified. The Azure retirement and directory cleanup do not authorize database changes, API upgrades or publishing.
+The active path is Firebase Hosting + Firebase Authentication -> University Windows Node API -> VetMed-Ops SQL Server. Firebase configuration stays at the root for CLI compatibility. Firestore is not the authority for teaching data. The legacy collaboration store (groups, Information Center announcements, and account audit) and first-password page still depend on Firestore. The maintenance banner still attempts a Firestore read that the tracked database rules deny; verify the deployed behavior before replacing it. The Azure retirement and directory cleanup do not authorize database changes, API upgrades or publishing.
 
 The old Azure Functions wrapper and Docker build are retired. CI keeps the historical artifact name and `.azure-production` outer layout for existing consumers and rollback. The `api/server/` workspace is a native, locked University Node application. See [SETUP.md](SETUP.md), [AGENTS.md](AGENTS.md), and [the Azure audit](docs/azure-frontend-retirement-audit-20261022.md).
 

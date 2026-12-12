@@ -101,7 +101,14 @@
   if(current&&!choices.some(row=>row.facultyId===current))choices.push({facultyId:current,displayName:group.ownerName||'Name unavailable',available:false});
   return {choices,selectedId:current||'',placeholder:group?.id&&!current?'Current owner needs review':'Select HICC owner'};
  }
- return {createUserManagement,leadershipPreviewRows,collaborationOwnerModel};
+ const activityLabels=Object.freeze({
+  account_created:'Account created',account_linked:'Account linked',account_updated:'Account access changed',
+  account_provisioned:'Account provisioned',password_reset:'Password reset required',password_changed:'Password changed',
+  group_saved:'Group changed',group_created:'Group created',group_updated:'Group changed',group_deleted:'Group deleted',
+  group_members_updated:'Group membership changed',announcement_published:'Announcement published'
+ });
+ const activityLabel=action=>Object.hasOwn(activityLabels,action)?activityLabels[action]:action;
+ return {createUserManagement,leadershipPreviewRows,collaborationOwnerModel,activityLabel};
 });
 
 (function(root){
@@ -215,7 +222,7 @@
  }
  function renderHistory(){
   const history=state.history;if(history){$('history-body').innerHTML=history.rows.map(row=>'<tr><td>'+esc(time(row.createdAtUtc))+'</td><td>'+esc(person(row.targetName))+'</td><td>'+esc(scopeLabel(row.before))+' → '+esc(scopeLabel(row.after))+'</td><td>'+esc(row.reason)+'</td><td>'+esc(person(row.actorName))+'</td></tr>').join('')||'<tr><td colspan="5">No saved permission changes.</td></tr>';$('history-count').textContent=history.total+' saved changes';$('history-prev').disabled=state.loading||history.offset===0;$('history-next').disabled=state.loading||history.offset+50>=history.total;}else{$('history-body').innerHTML='<tr><td colspan="5">Load history to review saved permission changes.</td></tr>';}
-  const legacy=state.legacy;if(legacy){$('legacy-body').innerHTML=legacy.rows.map(row=>'<p><strong>'+esc(time(row.changedAt))+'</strong> · '+esc(person(row.actorName))+' · '+esc(row.action)+' · '+esc(person(row.targetName))+' <span class="muted">'+esc(row.source==='legacy_compatibility'?'Legacy compatibility evidence':'SQL-authorized collaboration')+'</span></p>').join('')||'<p>No activity in this page.</p>';$('legacy-next').hidden=!legacy.nextCursor;}
+  const legacy=state.legacy;if(legacy){$('legacy-body').innerHTML=legacy.rows.map(row=>'<p><strong>'+esc(time(row.changedAt))+'</strong> · '+esc(person(row.actorName))+' · '+esc(root.PAWS_USER_MANAGEMENT.activityLabel(row.action))+' · '+esc(person(row.targetName))+' <span class="muted">'+esc(row.source==='legacy_compatibility'?'Legacy compatibility evidence':'SQL-authorized collaboration')+'</span></p>').join('')||'<p>No activity in this page.</p>';$('legacy-next').hidden=!legacy.nextCursor;}
  }
  $('account-search-form').onsubmit=event=>{event.preventDefault();run(()=>controller.load({search:$('account-search').value.trim()}));};
  $('account-reset').onclick=()=>{$('account-search').value='';run(()=>controller.load());};

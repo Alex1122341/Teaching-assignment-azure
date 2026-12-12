@@ -1,3 +1,4 @@
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -20,7 +21,7 @@ test('signature chooser supports typed, drawn, and uploaded signatures with evid
 });
 
 test('AFC queue requires the SQL API and the disabled legacy approval module contains no browser request writer',()=>{
- const queue=read('approval-workflow.js'),lookup=read('availability-lookup.js'),admin=read('faculty-admin.html');
+ const queue=historicalClient('approval-workflow.js'),lookup=read('availability-lookup.js'),admin=read('faculty-admin.html');
  assert.match(queue,/approval application is disabled/);
  assert.doesNotMatch(read('faculty-access.js'),/approval-workflow\.js/);
  assert.match(queue,/db\.collection\(['"]afc_requests['"]\)/,'legacy source is retained but is no longer loaded by a Beta page');

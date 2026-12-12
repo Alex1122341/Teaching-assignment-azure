@@ -46,7 +46,7 @@ Azure SWA-specific `staticwebapp.config.json` is not required. The only faculty-
 5. Confirm Firebase public bytes, SQL/API health, 401 authorization, CORS and unchanged live write gates. CI green and merge **do not automatically deploy**.
 6. Use the supported Hosting-only CLI equivalent `firebase deploy --only hosting --project tester-teaching` when authorized and when it meets applicable artifact and platform requirements; never deploy Firestore rules, indexes, Functions or SQL incidentally.
 
-Personal Azure ACA/ACR publishing and deployment workflows have been retired. The University API runs on the school Windows server; retaining `deploy/aca/Dockerfile` as a frozen packaging input does not authorize or perform an Azure deployment. `.github/workflows/azure-sql-migration-test.yml` and the other SQL acceptance workflows remain for isolated database verification.
+Personal Azure ACA/ACR publishing and deployment workflows have been retired. The University API runs on the school Windows server; the native CI API artifact uses its `api/server/` directory and no Azure Functions host or Docker image. `.github/workflows/azure-sql-migration-test.yml` and the other SQL acceptance workflows remain for isolated database verification.
 
 The `azure-beta-build.yml` name and `swa-api` source tree remain to avoid breaking the active combined build and University Node API runtime. **Do not delete them during static-host retirement.**
 

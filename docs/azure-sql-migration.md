@@ -1,5 +1,7 @@
 # PAWS Azure SQL authoritative workbook migration
 
+The Azure Lab operator scripts referenced here have been retired. Commands in this historical record are not runnable from the current Beta checkout and must not be replayed on University SQL. Inspect their last source at [Git revision `4cff1327`](https://github.com/Alex1122341/Teaching-assignment-azure/tree/4cff1327224dadc4fa8787fbc9dea0644f45d9a8) only when historical evidence is required.
+
 > **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
 
 
@@ -142,7 +144,7 @@ This is the SHA-256 of the canonical empty inventory `[]`.
 
 ## 3. Guarded empty-database preview
 
-The current loader is `tools/load_paws_azure_sql_empty.ps1`.
+The lab loader used in this record was `tools/load_paws_azure_sql_empty.ps1`.
 
 It is intentionally not a reset tool. It contains no application-object removal path and refuses to continue unless:
 

@@ -65,5 +65,6 @@ test('the retired change-history panel is gone from the Dashboard and its theme 
  assert.equal(html.includes('faculty-audit'),false);
  assert.match(css,/\.history-panel\s*\{[^}]*width:\s*100%/s);
  assert.match(css,/#faculty-audit table\{[^}]*table-layout:fixed/s);
- assert.match(access,/class="audit-table"/);
+ assert.doesNotMatch(access,/class="audit-table"/);
+ assert.match(read('change-history.js'),/class="history-table-scroll"/);
 });

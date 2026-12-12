@@ -12,7 +12,7 @@ If recent PAWS context is unavailable, begin with this `AGENTS.md`, then `agent.
 
 The `agent.Ai/` directory is non-runtime continuity evidence. Never treat a dated note as a live SQL, CI or deployment receipt.
 
-Provide **one concise handoff per substantive PR or major checkpoint**, not a new freeze/promotion/handoff note after every small commit. Update `agent.Ai/CURRENT.md` when verified repository status materially changes. Preserve chronological records rather than rewriting history; create a new `agent.Ai/updates/` entry using `UPDATE_TEMPLATE.md` when a substantial task actually needs a handoff.
+Provide **one concise handoff per substantive PR or major checkpoint**, not a new freeze/promotion/handoff note after every small commit. Update `agent.Ai/CURRENT.md` when verified repository status materially changes. Keep prior operation evidence traceable. A PR summary can serve as the handoff; `agent.Ai/UPDATE_TEMPLATE.md` is optional.
 For mutable facts such as PR heads, CI, live SQL counts, Azure configuration and deployed runtime, verify current evidence before acting.
 
 ## Repository and deployment source of truth
@@ -20,9 +20,9 @@ For mutable facts such as PR heads, CI, live SQL counts, Azure configuration and
 - Beta repository: `Alex1122341/Teaching-assignment-azure`.
 - This is the controlled PAWS Beta line. Use the supported, Owner-authorized release path and its actually enforced platform and artifact requirements; no separate Markdown-only release gate is imposed.
 - At the 2026-10-04 stabilization start, `main` was `783777f2dd0693cbc521ebc625817872514c2ada`; do not merge or automatically synchronize the Experimental/Demo repository.
-- Current controlled Beta URL is Firebase Hosting: `https://tester-teaching.web.app`. Legacy Azure Static Web Apps deployment workflows/scripts and routing config have been deleted from the current tree; their dated evidence remains in Git history. Do not revive SWA static deployment. The historical `swa-api/` and `server/src/runtime/swa-*` names still denote live University API dependencies and must not be removed by SWA-static cleanup.
+- Current controlled Beta URL is Firebase Hosting: `https://tester-teaching.web.app`. Legacy Azure Static Web Apps deployment workflows/scripts and routing config have been deleted from the current tree; their dated evidence remains in Git history. Do not revive SWA static deployment. The Azure Functions wrapper in `swa-api/` is retired; the similarly named modules under `server/src/runtime/swa-*` still implement live University API behavior and must not be removed on name alone.
 - Do not commit feature work directly to `main`; use a feature branch / worktree and open a PR.
-- Build the static bundle with `node tools/build-static.js`. `node tools/build-beta-release.js` still creates the combined `.azure-production/app` + `.azure-production/api` CI artifact consumed by Firebase Hosting and the University Windows API release tooling. Its historical Azure naming and frozen Dockerfile remain for artifact compatibility; ACA/ACR publishing workflows are retired. The Azure Static Web App routing config is no longer staged.
+- Build the static bundle with `node tools/build-static.js`. `node tools/build-beta-release.js` still creates the combined `.azure-production/app` + `.azure-production/api` CI artifact consumed by Firebase Hosting and the University Windows API release tooling. The historical artifact name and outer paths are retained for download and rollback compatibility. The API bundle uses `api/server/package.json`, the corresponding lockfile and `api/server/src`, not an Azure Functions host. ACA/ACR publishing and the Azure-specific Dockerfile are retired.
 - A normal push never releases Firebase Hosting. Execute the authorized Hosting-only release through a supported path with its actual CI/artifact requirements. Do not deploy Firestore rules, indexes, or Functions incidentally.
 
 ## Release-first operating rule (Owner decision, 2026-12-11)

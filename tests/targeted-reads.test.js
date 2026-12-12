@@ -1,3 +1,4 @@
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -22,7 +23,7 @@ test('the Dashboard no longer loads full Firestore datasets',()=>{
 });
 
 test('approval workflow fetches only sessions referenced by requests',()=>{
- const source=read('approval-workflow.js');
+ const source=historicalClient('approval-workflow.js');
  assert.match(source,/function ensureRequestSessions\(requestRows\)/);
  assert.match(source,/db\.doc\(`\$\{SESSIONS\}\/\$\{id\}`\)\.get\(\)/);
  assert.match(source,/where\('date','==',date\)\.get\(force\?\{source:'server'\}:undefined\)/);
@@ -35,12 +36,14 @@ test('approval workflow fetches only sessions referenced by requests',()=>{
 });
 
 test('replacement accounts and change-history pages load only when requested',()=>{
- const workflow=read('approval-workflow.js'),access=read('faculty-access.js');
+ const workflow=historicalClient('approval-workflow.js'),access=read('faculty-access.js');
  assert.match(workflow,/function ensureReplacementPeople/);
  assert.match(workflow,/where\('role','in',\['faculty','hicc','visc'\]\)\.get\(\)/);
  assert.doesNotMatch(workflow,/listenPeople\(\)/);
- assert.match(access,/const PAGE_SIZE=20/);
- assert.match(access,/\.limit\(PAGE_SIZE\)/);
+ assert.doesNotMatch(access,/db\.collection\(/);
+ const history=read('change-history.js');
+ assert.match(history,/pageSize:100/);
+ assert.match(history,/api\.changeHistoryPage\(snapshot,offset\)/);
 });
 
 test('User Management uses bounded SQL account pages and canonical choices without a legacy faculty index read',()=>{

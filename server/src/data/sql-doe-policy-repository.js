@@ -27,6 +27,25 @@ function object(value) {
   try { return JSON.parse(value); } catch (_) { return {}; }
 }
 
+function assignmentFacts(source) {
+  const facts = {
+    academicYear: text(source.academicYear), category: text(source.category), roleType: nullable(source.roleType),
+    teachingRole: nullable(source.roleType), activityType: nullable(source.activityType), courseCode: nullable(source.courseCode),
+    subjectKey: nullable(source.subjectKey), facultyId: text(source.facultyId), sessionId: nullable(source.sessionId),
+    assignmentId: text(source.assignmentFactId), sourceEntityType: text(source.sourceEntityType),
+    sourceEntityId: text(source.sourceEntityId), scopeText: nullable(source.scopeText)
+  };
+  for (const input of object(source.inputsJson)) {
+    const name = text(input?.inputName);
+    if (!name) continue;
+    const type = text(input.valueType).toLowerCase();
+    if (type === 'number') facts[name] = Number(input.valueNumber);
+    else if (type === 'boolean') facts[name] = text(input.valueText).toLowerCase() === 'true';
+    else facts[name] = input.valueText;
+  }
+  return facts;
+}
+
 function createSqlDoePolicyRepository(db) {
   if (!db || typeof db.query !== 'function') throw new TypeError('A SQL query adapter is required.');
 
@@ -229,17 +248,7 @@ function createSqlDoePolicyRepository(db) {
       const affectedFaculty = new Set();
       let assignmentsChanged = 0, needsReview = 0, mappingGaps = 0, totalDelta = 0;
       for (const source of sources) {
-        const facts = {
-          academicYear: text(source.academicYear), category: text(source.category), roleType: nullable(source.roleType),
-          teachingRole: nullable(source.roleType), activityType: nullable(source.activityType), courseCode: nullable(source.courseCode),
-          subjectKey: nullable(source.subjectKey), facultyId: text(source.facultyId), sessionId: nullable(source.sessionId),
-          assignmentId: text(source.assignmentFactId), sourceEntityType: text(source.sourceEntityType),
-          sourceEntityId: text(source.sourceEntityId), scopeText: nullable(source.scopeText)
-        };
-        for (const input of object(source.inputsJson)) {
-          if (!input || !text(input.inputName)) continue;
-          facts[text(input.inputName)] = text(input.valueType).toLowerCase() === 'number' ? Number(input.valueNumber) : text(input.valueType).toLowerCase() === 'boolean' ? text(input.valueText).toLowerCase() === 'true' : input.valueText;
-        }
+        const facts = assignmentFacts(source);
         try {
           const projection = await calculate(facts);
           const oldDoe = source.oldDoe === null ? null : Number(source.oldDoe);
@@ -409,17 +418,7 @@ function createSqlDoePolicyRepository(db) {
       const records = [];
       let needsReview = 0;
       for (const source of sources) {
-        const facts = {
-          academicYear: text(source.academicYear), category: text(source.category), roleType: nullable(source.roleType),
-          teachingRole: nullable(source.roleType), activityType: nullable(source.activityType), courseCode: nullable(source.courseCode),
-          subjectKey: nullable(source.subjectKey), facultyId: text(source.facultyId), sessionId: nullable(source.sessionId),
-          assignmentId: text(source.assignmentFactId), sourceEntityType: text(source.sourceEntityType),
-          sourceEntityId: text(source.sourceEntityId), scopeText: nullable(source.scopeText)
-        };
-        for (const input of object(source.inputsJson)) {
-          if (!input || !text(input.inputName)) continue;
-          facts[text(input.inputName)] = text(input.valueType).toLowerCase() === 'number' ? Number(input.valueNumber) : text(input.valueType).toLowerCase() === 'boolean' ? text(input.valueText).toLowerCase() === 'true' : input.valueText;
-        }
+        const facts = assignmentFacts(source);
         try {
           const result = await calculate(facts);
           records.push({

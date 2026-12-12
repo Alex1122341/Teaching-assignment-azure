@@ -49,6 +49,68 @@ jobs:
       - run: node tools/build-static.js
       - run: npx --no-install firebase emulators:exec --only hosting --project demo-paws-audit "node tools/test-hosting-response-headers.cjs"
 
+  native_windows_bundle:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tools/build-beta-release.js
+      - run: node tools/beta-api-freeze.js --artifact .azure-production/api
+      - name: Install the locked University API package on Windows
+        working-directory: .azure-production/api/server
+        run: |
+          npm ci --omit=dev
+          if ($LASTEXITCODE -ne 0) { throw 'Native API install failed' }
+          node -e "require('mssql/msnodesqlv8')"
+          if ($LASTEXITCODE -ne 0) { throw 'Windows SQL driver cannot load' }
+      - name: Start the packaged Node entry point on loopback without a real SQL connection
+        working-directory: .azure-production/api/server
+        shell: pwsh
+        env:
+          FIREBASE_PROJECT_ID: demo-paws-beta-package
+          PAWS_API_HOST: 127.0.0.1
+          PAWS_API_ALLOWED_ORIGINS: https://package.test
+          PAWS_SQL_CONNECTION_STRING: 'Server=127.0.0.1,1;Database=IsolatedDemo;User Id=fixture;Password=unused-fixture;Encrypt=true'
+          PAWS_RELEASE_SHA: ${{ github.sha }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $env:PAWS_RUNTIME_TRUST_ANCHOR = node -p "require('../../../tools/beta-freeze').BASELINE_COMMIT"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot resolve trust anchor' }
+          $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
+          $listener.Start()
+          $env:PAWS_API_PORT = $listener.LocalEndpoint.Port
+          $listener.Stop()
+          $uri = "http://127.0.0.1:$env:PAWS_API_PORT"
+          $stdout = Join-Path $env:RUNNER_TEMP 'paws-api.stdout'
+          $stderr = Join-Path $env:RUNNER_TEMP 'paws-api.stderr'
+          $process = Start-Process node -ArgumentList 'src/runtime/university-api.js' -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+          try {
+            $reply = $null
+            for ($i = 0; $i -lt 30 -and -not $process.HasExited; $i++) {
+              try {
+                $reply = Invoke-RestMethod "$uri/api/health/runtime" -TimeoutSec 2
+                break
+              } catch { Start-Sleep -Milliseconds 500 }
+            }
+            if ($reply.status -ne 'ok') { throw 'Packaged runtime failed to start' }
+            if ((Invoke-WebRequest "$uri/api/v1/me" -SkipHttpErrorCheck).StatusCode -ne 401) {
+              throw 'Packaged runtime unexpectedly accepted an anonymous request'
+            }
+            $preflight = Invoke-WebRequest "$uri/api/v1/sessions" -Method Options -Headers @{
+              Origin = 'https://package.test'
+              'Access-Control-Request-Method' = 'GET'
+            } -SkipHttpErrorCheck
+            if ($preflight.StatusCode -ne 204) { throw 'Packaged runtime did not handle CORS preflight' }
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id }
+            Get-Content $stdout, $stderr
+          }
+
   test_and_build:
     runs-on: ubuntu-latest
     timeout-minutes: 25

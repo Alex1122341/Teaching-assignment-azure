@@ -24,7 +24,7 @@ Faculty teaching assignment, timetable and workload administration for UCVM. Thi
 
 ## Development
 
-Use Node.js 22. Install locked dependencies with `npm ci`, `npm ci --prefix server` and `npm ci --prefix swa-api`. Run `npm test`; `npm run test:emulator` includes Auth/Firestore security tests.
+Use Node.js 22. Install locked dependencies with `npm ci` and `npm ci --prefix server`. Run `npm test`; `npm run test:emulator` includes Auth/Firestore security tests.
 
 - `npm run build`: the Firebase static application in `.deploy-static/`.
 - `npm run build:release`: the existing combined CI artifact.
@@ -34,8 +34,8 @@ These commands do not publish a release. Serve the generated static folder, not 
 
 ## Deployment boundary
 
-The active path is Firebase Hosting + Firebase Authentication -> University Windows Node API -> VetMed-Ops SQL Server. Firebase configuration stays at the root for CLI compatibility. The Azure retirement and directory cleanup do not authorize database changes, API upgrades or publishing.
+The active path is Firebase Hosting + Firebase Authentication -> University Windows Node API -> VetMed-Ops SQL Server. Firebase configuration stays at the root for CLI compatibility. Firestore is not the authority for teaching data. The legacy collaboration store (groups, Information Center announcements, and account audit) and first-password page still depend on Firestore. The maintenance banner still attempts a Firestore read that the tracked database rules deny; verify the deployed behavior before replacing it. The Azure retirement and directory cleanup do not authorize database changes, API upgrades or publishing.
 
-The historical `swa-api/`, `deploy/aca/` and `.azure-production` build contract remains pending a separate non-DB Azure deployment migration; it is not a recommendation to deploy new Azure services. See [SETUP.md](SETUP.md), [AGENTS.md](AGENTS.md), and [the Azure audit](docs/azure-frontend-retirement-audit-20261022.md).
+The old Azure Functions wrapper and Docker build are retired. CI keeps the historical artifact name and `.azure-production` outer layout for existing consumers and rollback. The `api/server/` workspace is a native, locked University Node application. See [SETUP.md](SETUP.md), [AGENTS.md](AGENTS.md), and [the Azure audit](docs/azure-frontend-retirement-audit-20261022.md).
 
 The current allowlist in `tools/static-assets.json` contains 96 public paths. The builder keeps their flat published URLs when resolving source under `frontend/`. The PR133 relocation evidence records the count for its own checkpoint.

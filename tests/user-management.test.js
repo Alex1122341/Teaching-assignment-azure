@@ -49,7 +49,12 @@ test('account role choices come from the trusted supported-role catalog rather t
 });
 
 test('provisioned accounts receive a readable Change History action label',()=>{
- assert.match(read('faculty-access.js'),/account_provisioned:'Account provisioned'/);
+ const {activityLabel}=require('../frontend/scripts/user-management');
+ assert.equal(activityLabel('account_provisioned'),'Account provisioned');
+ assert.equal(activityLabel('group_members_updated'),'Group membership changed');
+ assert.equal(activityLabel('other_event'),'other_event');
+ assert.equal(activityLabel('constructor'),'constructor');
+ assert.match(read('user-management.js'),/esc\(root\.PAWS_USER_MANAGEMENT\.activityLabel\(row\.action\)\)/);
 });
 
 test('setup guide distinguishes the SQL-backed Beta from legacy Firebase/Firestore setup',()=>{

@@ -53,7 +53,3 @@ No automatic Microsoft Graph or Brightspace/D2L synchronization module is proven
 - AGENTS.md; agent.Ai/{README,AGENT,ARCHITECTURE,DOMAINS,DATA_MODEL,WORKFLOWS,ALGORITHMS,TEST_RELEASE,PROJECT_STATE,TASK_CHAIN,DECISIONS}.md; agent.Ai/updates/*.
 - docs/current-doe-rulebook-import-20261011.md; docs/doe-source-rationalization-20261011.md; docs/afc-record-management-lab-release-20261013.md; docs/PAWS-UCalgary-IT-Production-Hardening-Requests.md.
 - Tests: tests/* browser/domain regression, server/test/* SQL/API/DOE/SWAP/TA, database/azure-sql/* acceptance and GitHub Actions CI. Code in open PRs is **not** part of main.
-
-## 5. Unmerged branches to inspect independently
-
-As of the 2026-10-15 review, Draft #97 architecture/design, #98 Calendar working activities/AFC source migration, #99 admin DOE/availability SWAP preview (stacked on #98), #100 scoped scheduling conflicts/Tasks (stacked on #99/#98) were unmerged. HEAD now contains the 038–043 source range covering the #98–#100 scope; merge attribution and live / SQL-applied status still need separate verification. Never use one PR's implementation as evidence of a deployed feature.

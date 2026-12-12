@@ -5,6 +5,32 @@ const { canonicalAcademicYear } = require('./academic-year');
 const names = require('../domain/person-name');
 const { createHash } = require('node:crypto');
 
+// Shared name fallback; display formatting and edit tokens stay in the row mapper.
+const assignmentNameSql = `COALESCE(NULLIF(${facultyDisplayNameSql()},N''),LTRIM(RTRIM(REPLACE(sn.SourceFacultyName,N',',N' '))))`;
+const scopedInstructorNames = `(SELECT STRING_AGG(CONVERT(nvarchar(max),
+              ${assignmentNameSql}), N'; ')
+              WITHIN GROUP (ORDER BY sn.SessionAssignmentId) FROM paws.SessionAssignment sn
+              LEFT JOIN paws.Faculty f ON f.FacultyId = sn.FacultyId
+              WHERE sn.SessionId=c.SessionId AND NOT EXISTS(SELECT 1 FROM paws.SessionalAssignment matched WHERE matched.SessionId=sn.SessionId AND matched.SessionAssignmentId=sn.SessionAssignmentId))`;
+const scopedUnresolvedCount = '(SELECT COUNT_BIG(*) FROM paws.SessionAssignment unresolved WHERE unresolved.SessionId = c.SessionId AND unresolved.FacultyId IS NULL)';
+
+// Multiple contributors may point at one assignment. Deduplicate only their match
+// keys, suppress only the matched name, and count every unresolved assignment.
+const broadAssignmentJoin = `
+ LEFT JOIN (
+   SELECT sn.SessionId,
+    STRING_AGG(CASE WHEN matched.SessionAssignmentId IS NULL THEN CONVERT(nvarchar(max),
+     ${assignmentNameSql}) END,N'; ')
+     WITHIN GROUP (ORDER BY sn.SessionAssignmentId) AS InstructorNames,
+    COUNT_BIG(CASE WHEN sn.FacultyId IS NULL THEN 1 END) AS UnresolvedCount
+   FROM paws.SessionAssignment sn
+   LEFT JOIN paws.Faculty f ON f.FacultyId=sn.FacultyId
+   LEFT JOIN (SELECT DISTINCT SessionId,SessionAssignmentId FROM paws.SessionalAssignment
+              WHERE SessionAssignmentId IS NOT NULL) matched
+     ON matched.SessionId=sn.SessionId AND matched.SessionAssignmentId=sn.SessionAssignmentId
+   GROUP BY sn.SessionId
+ ) projected ON projected.SessionId=c.SessionId`;
+
 function snapshotArray(value) {
   let rows;
   try { rows=JSON.parse(value||'[]'); } catch (_) { throw Error('Invalid canonical assignment projection'); }
@@ -53,13 +79,15 @@ function createSqlSessionRepository(db) {
       }
 
       const where = predicates.length ? ' WHERE ' + predicates.join(' AND ') : '';
+      // Preserve selective reads, including the serializable batch snapshot path.
+      const broad = !sessionId && !facultyId && !start && !end;
       const assignmentProjection = includeAssignmentTargets
         ? `COALESCE((SELECT sa.FacultyId AS facultyId, sa.TeachingRole AS teachingRole, ${includeUnresolvedAssignmentLabels?'f.DisplayName AS displayName, sa.SourceFacultyName AS sourceFacultyName':facultyDisplayNameSql()+' AS displayName'}, f.Active AS active
                        FROM paws.SessionAssignment sa
                        LEFT JOIN paws.Faculty f ON f.FacultyId = sa.FacultyId
                       WHERE sa.SessionId = c.SessionId${includeUnresolvedAssignmentLabels?'':' AND sa.FacultyId IS NOT NULL'}
                       FOR JSON PATH, INCLUDE_NULL_VALUES), N'[]') AS assignmentsJson,
-            (SELECT COUNT_BIG(*) FROM paws.SessionAssignment unresolved WHERE unresolved.SessionId = c.SessionId AND unresolved.FacultyId IS NULL) AS unresolvedAssignmentCount`
+            ${broad ? 'COALESCE(projected.UnresolvedCount,CONVERT(bigint,0))' : scopedUnresolvedCount} AS unresolvedAssignmentCount`
         : `CAST(N'[]' AS nvarchar(max)) AS assignmentsJson, CAST(0 AS bigint) AS unresolvedAssignmentCount`;
       const rows = await db.query(
         `SELECT
@@ -74,15 +102,11 @@ function createSqlSessionRepository(db) {
             CONVERT(varchar(8), c.StartTime, 108) AS startTime,
             CONVERT(varchar(8), c.EndTime, 108) AS endTime,
             c.Room AS room,
-            COALESCE((SELECT STRING_AGG(CONVERT(nvarchar(max),
-              COALESCE(NULLIF(${facultyDisplayNameSql()},N''),LTRIM(RTRIM(REPLACE(sn.SourceFacultyName,N',',N' '))))), N'; ')
-              WITHIN GROUP (ORDER BY sn.SessionAssignmentId) FROM paws.SessionAssignment sn
-              LEFT JOIN paws.Faculty f ON f.FacultyId = sn.FacultyId
-              WHERE sn.SessionId=c.SessionId AND NOT EXISTS(SELECT 1 FROM paws.SessionalAssignment matched WHERE matched.SessionId=sn.SessionId AND matched.SessionAssignmentId=sn.SessionAssignmentId)),
+            COALESCE(${broad ? 'projected.InstructorNames' : scopedInstructorNames},
               CASE WHEN EXISTS(SELECT 1 FROM paws.SessionalAssignment contributor WHERE contributor.SessionId=c.SessionId) THEN N'' ELSE REPLACE(c.InstructorNames,N',',N' ') END) AS instructorNames,
             (SELECT contributor.ContributorName AS name, contributor.ContributorLabel AS label, contributor.SessionAssignmentId AS assignmentId FROM paws.SessionalAssignment contributor WHERE contributor.SessionId=c.SessionId ORDER BY contributor.ContributorName FOR JSON PATH) AS sessionalContributorsJson,
             ${assignmentProjection}
-         FROM paws.vCalendarSession c${where}
+         FROM paws.vCalendarSession c${broad ? broadAssignmentJoin : ''}${where}
          ORDER BY c.SessionDate, c.StartTime, c.SessionId`,
         params
       );

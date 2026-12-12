@@ -26,7 +26,7 @@ test('effective access promotion covers all96 static files and preserves the his
  assert.deepEqual(after.filter(file=>!before.includes(file)),['effective-access-guard.js']);
  assert.deepEqual(before.filter(file=>!after.includes(file)),[]);
  assert.deepEqual(changed(after),['availability-lookup.js','effective-access-guard.js','faculty-access.js','faculty-admin.html','faculty-admin.js','index.html','information-center.js','paws-data-client.js','teaching-assignments.html','teaching-assignments.js','timetable.js','user-management.css','user-management.html','user-management.js']);
- assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,97);
+ assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,87);
  assert.equal(freeze.verifyFreeze({root}).ok,true);
 });
 test('effective access promotion covers127 API runtime files plus the unchanged three package/build inputs',()=>{
@@ -37,7 +37,7 @@ test('effective access promotion covers127 API runtime files plus the unchanged 
  assert.deepEqual(changed(after),['server/src/access/account-access-api.js','server/src/access/account-access-policy.js','server/src/access/collaboration-api.js','server/src/access/legacy-access-store.js','server/src/data/sql-account-access-repository.js','server/src/data/write-gates.js','server/src/runtime/swa-account-access-functions.js','server/src/runtime/swa-report-functions.js','server/src/runtime/swa-sql-runtime.js','swa-api/index.js']);
  assert.deepEqual(changed([...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES]),[]);
  const result=api.verifyFreeze({root});
- assert.equal(result.protected,145);
+ assert.equal(result.protected,142);
  assert.equal(result.ok,true);
  const existing=git('ls-tree','-r','--name-only',previous,'database/azure-sql').split('\n');
  assert.deepEqual(changed(existing),[]);

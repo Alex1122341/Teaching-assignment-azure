@@ -1,4 +1,5 @@
 'use strict';
+const { execFileSync } = require('node:child_process');
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -9,7 +10,7 @@ const root = path.resolve(__dirname, '..');
 const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
 
 test('ACA Dockerfile uses the official Node 22 Functions image and deterministic artifact', () => {
-  const dockerfile = read('deploy/aca/Dockerfile');
+  const dockerfile = execFileSync('git', ['show', '4cff1327224dadc4fa8787fbc9dea0644f45d9a8:deploy/aca/Dockerfile'], {cwd:root, encoding:'utf8'});
   assert.match(dockerfile, /^FROM mcr\.microsoft\.com\/azure-functions\/node:4-node22/m);
   assert.doesNotMatch(dockerfile, /node:4-node22-appservice/);
   assert.match(dockerfile, /COPY \.azure-production\/api\//);

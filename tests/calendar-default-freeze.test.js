@@ -27,7 +27,7 @@ test('Calendar default promotion retains the effective-access receipt and change
  assert.deepEqual(after,before);
  assert.equal(after.length,96);
  assert.deepEqual(changed(after),['calendar-activities.js','timetable.js']);
- assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,97);
+ assert.equal(freeze.protectedPaths({root,readManifest:()=>['index.html']}).length,87);
  assert.equal(freeze.verifyFreeze({root}).ok,true);
 });
 test('Calendar default promotion preserves all127 API files and three package/build inputs byte-for-byte',()=>{
@@ -36,7 +36,7 @@ test('Calendar default promotion preserves all127 API files and three package/bu
  assert.deepEqual(after,before);
  assert.equal(after.length,127);
  assert.deepEqual(changed([...after,...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES]),[]);
- assert.equal(api.verifyFreeze({root}).protected,145);
+ assert.equal(api.verifyFreeze({root}).protected,142);
  assert.equal(api.verifyFreeze({root}).ok,true);
  assert.equal(git('diff','--name-only',previous,product,'--','database','firestore.rules','firestore.indexes.json','package.json','package-lock.json','tools/static-assets.json'), '');
 });

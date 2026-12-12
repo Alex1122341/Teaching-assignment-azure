@@ -10,7 +10,7 @@ test('historical integrated office governance pins the exact accepted product an
  git('merge-base','--is-ancestor',MAIN,PRODUCT);git('merge-base','--is-ancestor',PRODUCT,'HEAD');
  const before=freeze.readBaselineManifest({root,baselineCommit:MAIN}),after=freeze.readBaselineManifest({root,baselineCommit:PRODUCT});
  assert.equal(after.length,91);assert.deepEqual(before.filter(f=>!after.includes(f)),[]);
- for(const file of after)assert.ok(freeze.protectedPaths({root}).includes(file),file);assert.equal(freeze.verifyFreeze({root}).ok,true);
+ require('./helpers/reviewed-static-retirements').assertOnlyReviewedAssetsRetired(after,freeze.protectedPaths({root}));assert.equal(freeze.verifyFreeze({root}).ok,true);
  assert.equal(freeze.protectedPaths({root,baselineCommit:PRODUCT,readManifest:()=>['index.html']}).length,91);
 });
 test('integrated office static promotion leaves every API dependency SQL and permission byte unchanged',()=>{

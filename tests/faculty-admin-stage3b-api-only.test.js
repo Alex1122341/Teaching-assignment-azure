@@ -386,7 +386,7 @@ test('65 / 67. the Dashboard controller contains zero Firestore implementation',
 });
 
 test('66. faculty-access.js retains safe identity exports without its retired writer loader', () => {
-  assert.match(ACCESS_SOURCE, /return \{config,role,admin,general,historyAll,canOpenFacultyDashboard,canOpenTeachingAssignments,label,esc,number,init,ready,enrichFacultyIdentity,watch,logs\}/);
+  assert.match(ACCESS_SOURCE, /return \{config,role,admin,general,canOpenFacultyDashboard,canOpenTeachingAssignments,label,esc,number,init,ready,enrichFacultyIdentity\}/);
   assert.match(ACCESS_SOURCE, /enablePersistence\(\{synchronizeTabs:true\}\)/);
   assert.doesNotMatch(ACCESS_SOURCE, /faculty-admin-enhancements\.js|approval-workflow\.js/);
 });

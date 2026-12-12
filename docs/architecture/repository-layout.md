@@ -23,7 +23,7 @@ Removed: duplicate static-file copying/manifest-validation implementation in the
 
 Retained deliberately: runtime authorization and fail-closed legacy interfaces, frozen historical acceptance receipts, SQL migrations, shared `swa-*` University API modules, and deployed business functions. A small or apparently inactive module is not proven dead solely by its name. Deleting legacy approval guards, import recovery, role compatibility or security tests would require a separate dependency/behavior audit.
 
-Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller business modules. Removal of non-database Azure deployment infrastructure is partly done: the ACA/ACR deployment workflows have been removed from active CI; `deploy/aca/Dockerfile`, the `swa-api` compatibility package and the `.azure-production` layout are retained pending a separate migration. Combining those changes with physical relocation would obscure review and regressions. Their current features and security gates remain intact.
+Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller business modules. The Azure Functions wrapper and ACA Dockerfile are archived in Git history. The native locked workspace is staged at `.azure-production/api/server/`; keep the outer layout for Hosting, downloads and rollback. Their current features and security gates remain intact.
 
 ## Verification contract
 1. All four new layout tests fail on the pre-refactor tree (observed: 0 pass / 4 fail).

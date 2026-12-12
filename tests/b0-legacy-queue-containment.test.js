@@ -1,3 +1,4 @@
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -92,7 +93,7 @@ function approvalBoundaryScenario(client) {
   };
   if (client !== undefined) context.UCVM_PAWS_DATA = client;
   context.window = context;
-  assert.doesNotThrow(() => vm.runInNewContext(read('approval-workflow.js'), context));
+  assert.doesNotThrow(() => vm.runInNewContext(historicalClient('approval-workflow.js'), context));
   return { context, nodes, initCalls, firestoreTouches, domTouches, listenerCalls };
 }
 
@@ -177,7 +178,7 @@ test('approval-workflow fails closed before UCVM or Firestore initialization on 
   };
   context.window = context;
 
-  assert.doesNotThrow(() => vm.runInNewContext(read('approval-workflow.js'), context));
+  assert.doesNotThrow(() => vm.runInNewContext(historicalClient('approval-workflow.js'), context));
   assert.equal(initCalls, 0);
   assert.equal(firestoreTouches, 0);
   assert.equal(createdNodes, 0);

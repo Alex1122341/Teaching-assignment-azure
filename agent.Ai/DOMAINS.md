@@ -22,7 +22,7 @@
 | DOE policy | SQL DoePolicyVersion, DoePolicyRule, mappings, exceptions and audit | Draft/validate/impact/publish/recalculate lifecycle with roles/gates; a Draft is never implicitly Active |
 | DOE faculty calculation | SQL worksheet source rows, session/role facts, supervision source, DoeFacultyTarget, DoeCalculationRecord and recorded allocations | DOE Overview/List/Worksheet, target override, per-source provenance, reserve, Needs Review, signed manual DOE, academic-year scope |
 | Role effective periods | SQL RoleAppointmentSchedule | Active/Inactive as-of date, up to 12 nonoverlapping periods and optimistic concurrency; dates do not auto-prorate DOE |
-| Tasks | SQL-backed scoped timetable projection + SWAP queue | Published all-year quality Tasks; full SQL overlap/conflict feature still only draft PR #100 |
+| Tasks | SQL-backed scoped timetable projection + SWAP queue | All-year quality Tasks and scheduling conflicts (SQL 043) |
 | Developer Support | SQL SupportContext/Operation/Change capture | Real Developer-only 30-minute audited delegation and guarded Undo; excludes credential/unsupported artifact writes |
 | Notifications/Outlook/D2L | Not yet a production integrated authority | CSV/ICS export exists; Graph and Brightspace sync are future explicitly scoped integrations |
 
@@ -48,4 +48,4 @@
 
 2026-10-14 documented release: SQL036/037 AFC cancel and rowversion encoding, 803 active imported AFC, 0 manual and cancellation audits in post-release read, approved API/Hosting build ca465bf, live AFC create/cancel controls and grouped LAB visible. Actual UI create/cancel was not performed; earlier SWAP final apply and Developer support Undo were not live-mutated. Do not extrapolate these counts as immutable future truth.
 
-Open Draft PRs #97–100 were **not** merged at the 2026-10-15 checkpoint. HEAD now contains the 038–043 source range covering the #98–#100 scope; PR #98's proposed destructive source migration still must not be assumed run against live SQL. Never silently adopt their schema/behavior as live.
+SQL scripts 038–043 establish source coverage only. Verify applied state independently, especially before any destructive source migration.

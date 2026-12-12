@@ -10,7 +10,7 @@ test('historical history context governance pins the reviewed product without re
  git('merge-base','--is-ancestor',MAIN,PRODUCT);git('merge-base','--is-ancestor',PRODUCT,'HEAD');
  const before=freeze.readBaselineManifest({root,baselineCommit:MAIN}),after=freeze.readBaselineManifest({root,baselineCommit:PRODUCT});
  assert.deepEqual(after,before);assert.equal(after.length,91);
- for(const file of after)assert.ok(freeze.protectedPaths({root}).includes(file),file);
+ require('./helpers/reviewed-static-retirements').assertOnlyReviewedAssetsRetired(after,freeze.protectedPaths({root}));
  assert.equal(freeze.protectedPaths({root,baselineCommit:PRODUCT,readManifest:()=>['index.html']}).length,91);
  assert.equal(freeze.verifyFreeze({root}).ok,true);
  assert.equal(git('diff','--name-only',MAIN,PRODUCT,'--','frontend'),'frontend/scripts/change-history.js');

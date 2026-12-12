@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='2677db2578a7eff9332b4c87723194b7ba32d507';
+const BASELINE_COMMIT='c9e77c1d106180d00b70791b0d59d08e4d9f1d27';
 const PROTECTED_STATIC_COUNT=97;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1183,5 +1183,16 @@ test('audit runtime promotion protects the exact eight API changes and preserves
   assert.deepEqual(newPaths,[...oldPaths,'server/src/doe/doe-mapping-facts.js','server/src/domain/session-time.js'].sort());
   assert.equal(execFileSync('git',['diff','--name-only',previous,product,'--','frontend','tools/static-assets.json'],
     {cwd:root,encoding:'utf8'}).trim(),'');
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+});
+
+test('HTTP promotion changes only the four response adapters and keeps static inputs',()=>{
+  const previous='2677db2578a7eff9332b4c87723194b7ba32d507';
+  const product='c9e77c1d106180d00b70791b0d59d08e4d9f1d27';
+  const files=execFileSync('git',['diff','--name-only',previous,product,'--','server/src','swa-api','frontend','tools/static-assets.json'],{cwd:root,encoding:'utf8'});
+  assert.deepEqual(files.trim().split(/\r?\n/),[
+    'server/src/runtime/http-route.js','server/src/runtime/swa-afc-artifact-functions.js',
+    'server/src/runtime/swa-afc-request-functions.js','server/src/runtime/swa-dashboard-functions.js',
+  ]);
   execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
 });

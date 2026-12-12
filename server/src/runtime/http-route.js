@@ -37,6 +37,13 @@ function methodNotAllowed(allow, message = `${allow} required.`) {
   };
 }
 
+function serviceUnavailable() {
+  return {
+    status: 503,
+    jsonBody: { error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' } }
+  };
+}
+
 function invalidJson(message = 'Request JSON is invalid.') {
   return { status: 400, jsonBody: { error: { code: 'INVALID_JSON', message } } };
 }
@@ -55,4 +62,4 @@ async function getApiResponse(request, api, token, searchParams, [action, ...key
   return apiResponse(await api[action](token, ...args));
 }
 
-module.exports = { apiResponse, bearer, getApiResponse, invalidJson, methodNotAllowed, readByAcademicYear, readJson };
+module.exports = { apiResponse, bearer, getApiResponse, invalidJson, methodNotAllowed, readByAcademicYear, readJson, serviceUnavailable };

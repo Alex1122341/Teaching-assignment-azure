@@ -1,5 +1,5 @@
 'use strict';
-const { apiResponse, bearer, getApiResponse, invalidJson, methodNotAllowed } = require('./http-route');
+const { apiResponse, bearer, getApiResponse, invalidJson, methodNotAllowed, serviceUnavailable } = require('./http-route');
 
 // BETA-R4D-10A — Dashboard HTTP surface.
 //
@@ -95,7 +95,7 @@ function createDashboardFunctions({ api,traineeApi }) {
       const facultyAction = /^\/api\/v1\/dashboard\/faculty\/([^/]+)\/(restore|deactivate)$/.exec(pathname);
       const rolePeriods = /^\/api\/v1\/dashboard\/roles\/([^/]+)\/periods$/.exec(pathname);
       if (rolePeriods) {
-        if (request.method !== 'PUT') return {status:405,headers:{Allow:'PUT'},jsonBody:{error:{code:'METHOD_NOT_ALLOWED',message:'PUT required.'}}};
+        if (request.method !== 'PUT') return methodNotAllowed('PUT');
         let payload; try {payload=await request.json();} catch {return {status:400,jsonBody:{error:{code:'INVALID_JSON',message:'Invalid JSON.'}}};}
         const response=await api.updateRolePeriods(bearer(request),rolePeriods[1],payload);return {status:response.status,jsonBody:response.body};
       }
@@ -103,15 +103,9 @@ function createDashboardFunctions({ api,traineeApi }) {
       const isFacultyWrite = isFacultyCreate || (!!facultyAction && request.method === 'POST') || (!!facultyUpdate && request.method === 'PATCH');
       if ((facultyAction && request.method !== 'POST') || (facultyUpdate && !['GET', 'PATCH'].includes(request.method))) {
         const allow = facultyAction ? 'POST' : 'GET, PATCH';
-        return { status: 405, headers: { Allow: allow }, jsonBody: { error: { code: 'METHOD_NOT_ALLOWED', message: `${allow} required.` } } };
+        return methodNotAllowed(allow);
       }
-      if (isAfcBatch && request.method !== 'POST') {
-        return {
-          status: 405,
-          headers: { Allow: 'POST' },
-          jsonBody: { error: { code: 'METHOD_NOT_ALLOWED', message: 'POST required.' } }
-        };
-      }
+      if (isAfcBatch && request.method !== 'POST') return methodNotAllowed('POST');
       if (request.method !== 'GET' && !(isAfcRecords && request.method === 'POST') && !(isAfcBatch && request.method === 'POST') && !isFacultyWrite) {
         return {
           status: 405,
@@ -181,10 +175,7 @@ function createDashboardFunctions({ api,traineeApi }) {
 
       return { status: 404, jsonBody: { error: { code: 'NOT_FOUND', message: 'Route not found.' } } };
     } catch (_) {
-      return {
-        status: 503,
-        jsonBody: { error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' } }
-      };
+      return serviceUnavailable();
     }
   };
 }

@@ -1030,11 +1030,7 @@
     });
     $('semester-btn-row').addEventListener('click', e => {
       const b = e.target.closest('[data-semester]'); if (!b) return;
-      selectedSemester = b.dataset.semester;
-      document.querySelectorAll('[data-semester]').forEach(x => x.classList.toggle('active', x === b));
-      $('filter-month').value = 'all';
-      renderWeekControls();
-      refreshSessionScope();
+      selectSemester(b.dataset.semester, selectedWeek);
     });
     $('week-mobile-select').addEventListener('change', e => { selectedWeek = Number(e.target.value); syncWeekUI(); refreshSessionScope(); });
     $('filter-month').addEventListener('change', e => {
@@ -1169,6 +1165,15 @@
     $('cal-prev').disabled=viewMode==='list'; $('cal-next').disabled=viewMode==='list';
   }
 
+  function selectSemester(semester, week) {
+    selectedSemester = semester;
+    selectedWeek = week;
+    document.querySelectorAll('[data-semester]').forEach(x => x.classList.toggle('active', x.dataset.semester === semester));
+    $('filter-month').value = 'all';
+    renderWeekControls();
+    refreshSessionScope();
+  }
+
   function moveCalendar(delta){
     if(viewMode==='list')return;
     if(viewMode==='day'){
@@ -1177,6 +1182,13 @@
       const position=academicPositionForDate(date); selectedSemester=position.semester; selectedWeek=Math.max(1,Math.min(WEEK_COUNT,position.week)); selectedDayIndex=date.getDay()-1;
       document.querySelectorAll('[data-semester]').forEach(x=>x.classList.toggle('active',x.dataset.semester===selectedSemester));
       renderWeekControls();syncWeekUI();refreshSessionScope();return;
+    }
+    const nextTerm = selectedSemester === 'fall' && selectedWeek === WEEK_COUNT && delta === 1;
+    const previousTerm = selectedSemester === 'winter' && selectedWeek === 1 && delta === -1;
+    if (viewMode === 'week' && (nextTerm || previousTerm)
+        && FALL_BASE_MONDAY && WINTER_BASE_MONDAY && FALL_BASE_MONDAY < WINTER_BASE_MONDAY
+        && sqlAcademicYearForDate(ymd(FALL_BASE_MONDAY)) === sqlAcademicYearForDate(ymd(WINTER_BASE_MONDAY))) {
+      return nextTerm ? selectSemester('winter', 1) : selectSemester('fall', WEEK_COUNT);
     }
     selectedWeek=Math.max(1,Math.min(WEEK_COUNT,selectedWeek+delta));syncWeekUI();refreshSessionScope();
   }

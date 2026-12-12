@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "bab2a5568599527649af01a435f226e9f03576a5",
+  "sourceCommit": "b423b271837d8e01d4efa25ca9743b25bcb343c6",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -82,7 +82,7 @@
     "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "0d4ea294ae60d751c6ead41d3e520e804d4ec27b868e978812cb9db786f1f8fd",
-    "timetable.js": "7d8ebd8f2037b2855b96b0bd6c0d6f777b5e6d30dc0f9f62408f12188cdc388a",
+    "timetable.js": "ddf03bb64e5330a53d2834f4760730a407ec8cbd9ca0b363b471ecc3ff161e59",
     "user-management.css": "200ab53fe4350f6a86fb9951e794551b3208ce55aa2dee436ef9dd5a4b24fde4",
     "user-management.html": "6ea9ac6c5303b5f05f8116d7f2dc7ec63987a09c04470abf5f411614f593004c",
     "user-management.js": "ee13371b43243b55ef304e4dacb9f863692279222a11e94bba0cd609793eac73",

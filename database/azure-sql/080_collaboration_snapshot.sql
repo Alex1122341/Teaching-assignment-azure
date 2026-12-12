@@ -88,23 +88,31 @@ BEGIN
  IF EXISTS(SELECT 1 FROM OPENJSON(@Json) GROUP BY [key] HAVING COUNT(*)>1)
   THROW 58001,'Ambiguous snapshot keys.',1;
  DECLARE @prior nvarchar(max),@priorVersion varchar(22),@priorSeconds bigint,@priorNanos int;
- BEGIN TRANSACTION;
- IF @type='audit'
- BEGIN
-  SELECT @prior=PayloadJson,@priorSeconds=ChangedSeconds,@priorNanos=ChangedNanos
-   FROM paws_collab.Audit WITH(UPDLOCK,HOLDLOCK) WHERE AuditId=@key;
-  IF @prior IS NULL INSERT paws_collab.Audit(AuditId,ChangedSeconds,ChangedNanos,PayloadJson) VALUES(@key,@Seconds,@Nanos,@Json);
- END
- ELSE
- BEGIN
-  SELECT @prior=PayloadJson,@priorVersion=VersionToken
-   FROM paws_collab.Document WITH(UPDLOCK,HOLDLOCK) WHERE Kind=@type AND DocumentId=@key;
-  IF @prior IS NULL INSERT paws_collab.Document(Kind,DocumentId,VersionToken,PayloadJson) VALUES(@type,@key,@Version,@Json);
- END;
- IF @prior IS NOT NULL AND (DATALENGTH(@prior)<>DATALENGTH(@Json) OR CONVERT(varbinary(max),@prior)<>CONVERT(varbinary(max),@Json)
-  OR @priorVersion<>@Version OR @priorSeconds<>@Seconds OR @priorNanos<>@Nanos)
-  THROW 58002,'Snapshot changed; reconcile source before continuing.',1;
- COMMIT TRANSACTION;
+ -- The caller may catch a replay conflict and continue in this session.
+ -- Roll back our own transaction before returning any error to that caller.
+ BEGIN TRY
+  BEGIN TRANSACTION;
+  IF @type='audit'
+  BEGIN
+   SELECT @prior=PayloadJson,@priorSeconds=ChangedSeconds,@priorNanos=ChangedNanos
+    FROM paws_collab.Audit WITH(UPDLOCK,HOLDLOCK) WHERE AuditId=@key;
+   IF @prior IS NULL INSERT paws_collab.Audit(AuditId,ChangedSeconds,ChangedNanos,PayloadJson) VALUES(@key,@Seconds,@Nanos,@Json);
+  END
+  ELSE
+  BEGIN
+   SELECT @prior=PayloadJson,@priorVersion=VersionToken
+    FROM paws_collab.Document WITH(UPDLOCK,HOLDLOCK) WHERE Kind=@type AND DocumentId=@key;
+   IF @prior IS NULL INSERT paws_collab.Document(Kind,DocumentId,VersionToken,PayloadJson) VALUES(@type,@key,@Version,@Json);
+  END;
+  IF @prior IS NOT NULL AND (DATALENGTH(@prior)<>DATALENGTH(@Json) OR CONVERT(varbinary(max),@prior)<>CONVERT(varbinary(max),@Json)
+   OR @priorVersion<>@Version OR @priorSeconds<>@Seconds OR @priorNanos<>@Nanos)
+   THROW 58002,'Snapshot changed; reconcile source before continuing.',1;
+  COMMIT TRANSACTION;
+ END TRY
+ BEGIN CATCH
+  IF XACT_STATE()<>0 ROLLBACK TRANSACTION;
+  THROW;
+ END CATCH;
 END;
 GO
 COMMIT TRANSACTION;

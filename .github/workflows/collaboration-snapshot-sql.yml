@@ -34,15 +34,23 @@ jobs:
           sql -d master -Q 'CREATE DATABASE [VetMed-Ops]'
           sql -d VetMed-Ops -Q 'CREATE TABLE dbo.Synthetic080Only (Id int NOT NULL)'
           cd database/azure-sql
-          apply(){ sql -d VetMed-Ops -i /dev/stdin < "$1"; }
+          apply(){ echo "080: applying $1"; sql -d VetMed-Ops -i /dev/stdin < "$1"; }
           rejects(){
-            if apply "$1" > "$RUNNER_TEMP/refusal.log" 2>&1; then exit 1; fi
+            echo "080: expecting $2 from $1"
+            if apply "$1" 2>&1 | tee "$RUNNER_TEMP/refusal.log"; then
+              echo "Unexpected success: $1"
+              exit 1
+            fi
             grep -F "$2" "$RUNNER_TEMP/refusal.log"
           }
           apply 080_collaboration_snapshot.sql
           rejects 080_collaboration_snapshot.sql '58000'
+          echo '080: empty rollback and reapply'
           apply rollback_080_collaboration_snapshot.sql
           apply 080_collaboration_snapshot.sql
-          apply 080_collaboration_snapshot_acceptance.sql | grep -F '080_SYNTHETIC_PASS'
+          echo '080: validating synthetic contracts'
+          apply 080_collaboration_snapshot_acceptance.sql 2>&1 | tee "$RUNNER_TEMP/acceptance.log"
+          grep -F '080_SYNTHETIC_PASS' "$RUNNER_TEMP/acceptance.log"
           rejects rollback_080_collaboration_snapshot.sql '58005'
+          echo '080: checking preservation after populated rollback refusal'
           sql -d VetMed-Ops -Q "IF (SELECT COUNT(*) FROM paws_collab.Audit)<>3 OR (SELECT COUNT(*) FROM paws_collab.Document)<>3 THROW 58097,'Rollback lost data.',1;"

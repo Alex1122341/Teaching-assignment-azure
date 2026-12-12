@@ -6,6 +6,7 @@ SET NUMERIC_ROUNDABORT OFF;
 IF DB_NAME()<>N'VetMed-Ops' OR OBJECT_ID(N'dbo.Synthetic080Only',N'U') IS NULL
  THROW 58090,'Synthetic 080 database required.',1;
 GO
+PRINT '080: group identity and replay';
 DECLARE @group nvarchar(max)=N'{"ownerUid":"Owner","name":"Sample","courseIds":["B","A"],"memberUids":["X","x","unresolved"]}';
 EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000001';
 EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000001';
@@ -14,14 +15,18 @@ IF (SELECT COUNT(*) FROM paws_collab.Document WHERE OwnerUid=N'Owner')<>1
  OR NOT EXISTS(SELECT 1 FROM paws_collab.Document WHERE DocumentId='G' AND VersionToken='1700000000.000000001'
   AND JSON_VALUE(PayloadJson,'$.memberUids[2]')=N'unresolved' AND JSON_VALUE(PayloadJson,'$.courseIds[0]')=N'B')
  THROW 58091,'Identity, ordering or replay mismatch.',1;
+PRINT '080: drift refusal and transaction cleanup';
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'group','G',@group,'1700000000.000000002';
  THROW 58092,'Source drift accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
+IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'group','G',N'{"ownerUid":"owner","name":"Sample","courseIds":[],"memberUids":[]}','1700000000.000000001';
  THROW 58092,'Conflicting replay accepted.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58002 THROW; END CATCH;
+IF @@TRANCOUNT<>0 OR XACT_STATE()<>0 THROW 58098,'Replay failure leaked an open transaction.',1;
+PRINT '080: announcement validation';
 BEGIN TRY
  EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[]}','none';
  THROW 58092,'Absence sentinel persisted.',1;
@@ -32,6 +37,7 @@ BEGIN TRY
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58001 THROW; END CATCH;
 IF EXISTS(SELECT 1 FROM paws_collab.Document WHERE Kind='center') THROW 58093,'Failed stage left state.',1;
 EXEC paws_collab.StageSnapshot 'center','information_center',N'{"messages":[]}','1.000000003';
+PRINT '080: audit ordering and exclusive cursor';
 EXEC paws_collab.StageSnapshot 'audit','A',N'{"action":"legacy"}',NULL,42,11;
 EXEC paws_collab.StageSnapshot 'audit','a',N'{"changedBy":"Owner"}',NULL,42,11;
 EXEC paws_collab.StageSnapshot 'audit','a',N'{"changedBy":"Owner"}',NULL,42,11;
@@ -44,10 +50,12 @@ IF (SELECT COUNT(*) FROM paws_collab.Audit a JOIN paws_collab.Audit c ON c.Audit
  WHERE a.ChangedSeconds<c.ChangedSeconds OR (a.ChangedSeconds=c.ChangedSeconds AND
    (a.ChangedNanos<c.ChangedNanos OR (a.ChangedNanos=c.ChangedNanos AND a.AuditId<c.AuditId))))<>1
  THROW 58094,'Cursor is not exclusive.',1;
+PRINT '080: immutable audit';
 BEGIN TRY
  DELETE FROM paws_collab.Audit WHERE AuditId='A';
  THROW 58095,'Audit mutation allowed.',1;
 END TRY BEGIN CATCH IF ERROR_NUMBER()<>58003 THROW; END CATCH;
+PRINT '080: inherited permissions';
 CREATE USER Synthetic080Runtime WITHOUT LOGIN;
 ALTER ROLE db_datareader ADD MEMBER Synthetic080Runtime;
 ALTER ROLE db_datawriter ADD MEMBER Synthetic080Runtime;

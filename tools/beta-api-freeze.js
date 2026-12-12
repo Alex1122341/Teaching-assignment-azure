@@ -1,6 +1,6 @@
 'use strict';
 
-// Frozen ACA API runtime enforcement.  The API trust anchor is deliberately
+// Frozen University API runtime enforcement.  The API trust anchor is deliberately
 // shared with the static runtime freeze: changing the static baseline must
 // never leave the API on a different release candidate.
 const fs = require('node:fs');
@@ -16,10 +16,12 @@ const API_SOURCE_ROOTS = Object.freeze([
   'swa-api/package.json',
   'swa-api/package-lock.json'
 ]);
+const NATIVE_BUILD_FILES = Object.freeze(['tools/build-beta-release.js', 'tools/build-university-api.js']);
+// Legacy exports are used by immutable historical release checks.
 const BUILD_DEFINITION_FILES = Object.freeze(['deploy/aca/Dockerfile']);
 // The Windows-hosted University API resolves runtime dependencies from the
 // server workspace. Protect its package graph as repository inputs without
-// requiring the separate SWA artifact to contain a second nested package.
+// requiring historic SWA artifacts to contain a second nested package.
 const REPOSITORY_INPUT_FILES = Object.freeze([
   'server/package.json',
   'server/package-lock.json'
@@ -90,14 +92,15 @@ function walkFiles(root, relativeDirectory) {
 }
 
 function currentRuntimeFiles({ root = defaultRoot() } = {}) {
-  return [...new Set([...API_SOURCE_ROOTS, ...walkFiles(root, 'server/src')])].sort();
+  const legacy = walkFiles(root, 'swa-api');
+  return [...new Set([...legacy, ...REPOSITORY_INPUT_FILES, ...walkFiles(root, 'server/src')])].sort();
 }
 
 function baselineRuntimeFiles({ root = defaultRoot(), baselineCommit = BASELINE_COMMIT } = {}) {
+  const legacy = new Set(gitTreeFiles(root, baselineCommit, 'swa-api'));
   return [...new Set([
-    ...API_SOURCE_ROOTS.filter(file => {
-      try { gitBlob(root, `${baselineCommit}:${file}`); return true; } catch (_) { return false; }
-    }),
+    ...API_SOURCE_ROOTS.filter(file => legacy.has(file)),
+    ...(gitTreeFiles(root, baselineCommit, NATIVE_BUILD_FILES[1]).length ? REPOSITORY_INPUT_FILES : []),
     ...gitTreeFiles(root, baselineCommit, 'server/src')
   ])].sort();
 }
@@ -174,8 +177,12 @@ function verifyFreeze(options = {}) {
     throw new Error(`frozen baseline commit ${baselineCommit} is not available in this repository`);
   }
   const files = options.files || runtimeFiles({ ...options, root, baselineCommit });
-  const buildDefinitionFiles = options.buildDefinitionFiles || [...BUILD_DEFINITION_FILES];
-  const repositoryInputFiles = options.repositoryInputFiles || [...REPOSITORY_INPUT_FILES];
+  const native = !options.buildDefinitionFiles && gitTreeFiles(root, baselineCommit, NATIVE_BUILD_FILES[1]).length > 0;
+  const revivedContainer = native && fs.existsSync(path.join(root, BUILD_DEFINITION_FILES[0]));
+  const buildDefinitionFiles = options.buildDefinitionFiles || (native
+    ? [...NATIVE_BUILD_FILES, ...(revivedContainer ? BUILD_DEFINITION_FILES : [])]
+    : [...BUILD_DEFINITION_FILES]);
+  const repositoryInputFiles = options.repositoryInputFiles || (native ? [] : [...REPOSITORY_INPUT_FILES]);
   const readBaseline = options.readBaselineFile || createGitBlobReader(root, [...files, ...buildDefinitionFiles, ...repositoryInputFiles], file => baselineCommit + ':' + file);
   const readWorking = options.readWorking || (({ file }) => readWorkingFile({ root, file }));
   const drift = [];
@@ -242,6 +249,7 @@ module.exports = {
   BASELINE_COMMIT,
   API_SOURCE_ROOTS,
   BUILD_DEFINITION_FILES,
+  NATIVE_BUILD_FILES,
   REPOSITORY_INPUT_FILES,
   normalize,
   bytesMatch,
@@ -271,7 +279,7 @@ if (require.main === module) {
   if (artifactAt >= 0) options.artifact = argv[artifactAt + 1] || '';
   const result = verifyFreeze(options);
   if (!result.ok) {
-    console.error('frozen Azure beta API baseline check FAILED');
+    console.error('frozen University API baseline check FAILED');
     console.error(JSON.stringify(result, null, 2));
     process.exit(1);
   }

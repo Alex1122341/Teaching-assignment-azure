@@ -60,7 +60,7 @@ function makeArtifact(contents = baseline, extra = []) {
 
 test('API freeze shares the static immutable baseline and protects the complete current runtime', () => {
   assert.equal(freeze.BASELINE_COMMIT, staticFreeze.BASELINE_COMMIT);
-  assert.equal(freeze.currentRuntimeFiles({ root }).length, 142);
+  assert.equal(freeze.currentRuntimeFiles({ root }).length, 140);
   for (const file of ['faculty-availability-coordination.js', 'faculty-availability-window.js']) {
     assert.ok(freeze.currentRuntimeFiles({ root }).includes('server/src/availability/' + file), file);
   }
@@ -90,6 +90,8 @@ test('API freeze shares the static immutable baseline and protects the complete 
   assert.ok(freeze.currentRuntimeFiles({ root }).includes('server/src/teaching-assignment/teaching-assignment-api.js'));
   assert.deepEqual(freeze.BUILD_DEFINITION_FILES, ['deploy/aca/Dockerfile']);
   assert.deepEqual(freeze.REPOSITORY_INPUT_FILES, repositoryInputs);
+  for (const file of repositoryInputs) assert.ok(freeze.currentRuntimeFiles({root}).includes(file));
+  assert.ok(!freeze.currentRuntimeFiles({root}).some(file => file.startsWith('swa-api/')));
 });
 
 test('unchanged API source and Dockerfile pass against the matching baseline', () => {

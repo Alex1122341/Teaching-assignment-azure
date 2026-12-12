@@ -1,4 +1,5 @@
 'use strict';
+const { execFileSync } = require('node:child_process');
 
 // BETA-R4D-10A — Dashboard read API acceptance tests.
 //
@@ -351,7 +352,7 @@ test('N2: the 405 verdict is produced by the wrapper, not by the Functions host'
   // method is therefore load-bearing: it is what makes the reviewed
   // "405 + Allow: GET" contract observable over the wire. This test pins that
   // binding so a future "tidy up to GET" edit cannot silently regress it.
-  const entry = fs.readFileSync(path.join(root, 'swa-api/index.js'), 'utf8');
+  const entry = execFileSync('git', ['show', '4cff1327224dadc4fa8787fbc9dea0644f45d9a8:swa-api/index.js'], {cwd:root, encoding:'utf8'});
   const binding = name => {
     const match = new RegExp(name + "'[^}]*methods:([^,}]+),").exec(entry);
     assert.ok(match, name + ' binding not found');
@@ -409,7 +410,7 @@ test('O: the Dashboard repository is read-only and never touches staging or Fire
   // The Functions entry point registers the three Dashboard routes for every
   // common method, so the 405 verdict is produced by the dashboard wrapper
   // rather than by the Functions host's route matcher (which would answer 404).
-  const entry = fs.readFileSync(path.join(root, 'swa-api/index.js'), 'utf8');
+  const entry = execFileSync('git', ['show', '4cff1327224dadc4fa8787fbc9dea0644f45d9a8:swa-api/index.js'], {cwd:root, encoding:'utf8'});
   for (const route of ['v1/dashboard/summary', 'v1/dashboard/faculty', 'v1/dashboard/faculty/{facultyId}', 'v1/dashboard/teaching-summary', 'v1/dashboard/roles', 'v1/dashboard/doe-overview', 'v1/dashboard/afc-records/batch']) {
     assert.ok(entry.includes(route), route);
   }

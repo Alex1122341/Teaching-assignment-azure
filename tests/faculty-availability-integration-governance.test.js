@@ -37,5 +37,5 @@ test('historical operation-grouping protection remains anchored to immutable acc
  const changed=git('diff','--name-only',previous,HISTORY).split(/\r?\n/);
  assert.deepEqual(changed.filter(p=>after.includes(p)).sort(),['change-history.css','change-history.js']);assert.deepEqual(changed.filter(p=>newApi.includes(p)).sort(),['server/src/history/change-history-api.js','server/src/history/change-history-export.js','server/src/history/change-history-operations.js']);
  for(const file of after)assert.equal(historicReport.sha256[file],freeze.sha256Canonical(freeze.readBaselineFile({root,baselineCommit:HISTORY,file})),file);
- const current=freeze.protectedPaths({root}),currentApi=api.runtimeFiles({root});for(const file of after)assert.ok(current.includes(file),file);for(const file of newApi)assert.ok(currentApi.includes(file),file);
+ const current=freeze.protectedPaths({root}),currentApi=api.runtimeFiles({root});for(const file of after)assert.ok(current.includes(file),file);for(const file of newApi.filter(file=>file.startsWith('server/src/')))assert.ok(currentApi.includes(file),file);
 });

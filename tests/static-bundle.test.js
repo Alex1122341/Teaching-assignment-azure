@@ -111,6 +111,7 @@ test('combined build rejects missing source before removing a previous release',
     require(name) {
       if (name === './build/frontend-paths') return { ROOT: root };
       if (name === './build/static-bundle') return require('../tools/build/static-bundle');
+      if (name === './build-university-api') return require('../tools/build-university-api');
       return require(name);
     }
   };

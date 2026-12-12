@@ -70,3 +70,7 @@ If service startup, authentication, health, or read checks fail, stop the new se
 - The process's exact source commit and working directory were not attested because the server source directory is not a Git worktree.
 - University IT must confirm the supported nonpersonal service identity and Firebase Admin credential model. The organization's account inventory was not inspected, so W1E does not assert that a gMSA or other account is absent.
 - `database/azure-sql/017_w1e_runtime_least_privilege.sql` is a local-only proposal and has not been executed or SQL-Server-parsed.
+
+### Native release package
+
+The combined Beta CI artifact still has an `app/` and an `api/` directory, with the same download naming. The API's Windows workspace is `api/server/`: install the reviewed lockfile there with `npm ci --omit=dev`, then start `npm run start:university` from that directory. Its direct Node entry is `src/runtime/university-api.js`. Keep archived SWA-format artifacts matched to their original Git SHA and recovery procedure; never retrofit them or change the current live service to validate a candidate. Current releases require the complete source and artifact freeze.

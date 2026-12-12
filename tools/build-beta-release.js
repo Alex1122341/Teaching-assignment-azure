@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { execFileSync } = require('node:child_process');
+const { buildUniversityApi, universityApiInputs } = require('./build-university-api');
 const { ROOT } = require('./build/frontend-paths');
 const { buildStaticBundle, validateOutput, validateSources } = require('./build/static-bundle');
 
@@ -12,10 +12,8 @@ const app = path.join(output, 'app');
 const api = path.join(output, 'api');
 validateOutput(ROOT, app);
 validateSources(ROOT);
+universityApiInputs(ROOT);
 fs.rmSync(output, { recursive: true, force: true });
 buildStaticBundle({ root: ROOT, output: app });
-execFileSync(process.execPath, [path.join(ROOT, 'tools', 'build-swa-api.js'), '--output', api], {
-  cwd: ROOT,
-  stdio: 'inherit'
-});
+buildUniversityApi({ root: ROOT });
 console.log(JSON.stringify({ output, app, api }));

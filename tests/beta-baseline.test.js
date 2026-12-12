@@ -855,11 +855,12 @@ test('API freeze shares the promoted static baseline and protects the complete c
   const result=apiFreeze.verifyFreeze({root});
   assert.deepEqual(result.drift,[]);
   assert.equal(result.ok,true);
-  assert.equal(result.runtimeFiles.length,142);
+  assert.equal(result.runtimeFiles.length,140);
   assert.ok(result.runtimeFiles.includes('server/src/swap/swap-view.js'));
-  assert.equal(result.buildDefinitionFiles.length,1);
-  assert.deepEqual(result.repositoryInputFiles,['server/package.json','server/package-lock.json']);
-  assert.equal(result.protected,145);
+  assert.equal(result.buildDefinitionFiles.length,2);
+  assert.deepEqual(result.repositoryInputFiles,[]);
+  for(const file of apiFreeze.REPOSITORY_INPUT_FILES) assert.ok(result.runtimeFiles.includes(file));
+  assert.equal(result.protected,142);
   assert.ok(result.runtimeFiles.includes('server/src/auth/role-policy.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-calculator.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-course-catalog-2026-27.js'));
@@ -876,7 +877,7 @@ test('API freeze shares the promoted static baseline and protects the complete c
   assert.ok(result.runtimeFiles.includes('server/src/data/sql-teaching-assignment-workflow-repository.js'));
   assert.ok(result.runtimeFiles.includes('server/src/runtime/swa-teaching-assignment-functions.js'));
   assert.ok(result.runtimeFiles.includes('server/src/teaching-assignment/teaching-assignment-api.js'));
-  assert.ok(result.buildDefinitionFiles.includes('deploy/aca/Dockerfile'));
+  assert.deepEqual(result.buildDefinitionFiles,apiFreeze.NATIVE_BUILD_FILES);
 });
 
 test('API freeze imports the single static baseline constant',()=>{

@@ -5,6 +5,10 @@ assert.equal(cp.execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim(
 const root=process.cwd()+'/server/';
 const {createSqlSessionRepository}=require(root+'src/data/sql-session-repository');
 const {facultyDisplayNameSql}=require(root+'src/data/faculty-display-name');
+const candidateRoot=process.env.AB_PRODUCT_ROOT;
+const candidateRepo=candidateRoot?require(candidateRoot+'/server/src/data/sql-session-repository').createSqlSessionRepository:null;
+const normalized=sql=>[sql.replace(/\s+/g,' ').trim(),sql.match(/N?'(?:''|[^'])*'/g)];
+
 const read=file=>fs.readFileSync('database/azure-sql/'+file,'utf8');
 const base=read('001_foundation.sql');
 function table(src,name){
@@ -83,11 +87,12 @@ async function run(queries){
      req.on('info',m=>messages.push(m.message));
      for(const [k,v] of Object.entries(params))req.input(k,k==='academicYear'?sql.NVarChar(32):k.endsWith('Id')?sql.UniqueIdentifier:sql.Date,v);
      let raw,wall;
-     const result=await createSqlSessionRepository({query:async(q,p)=>{
-      assert.equal(q,A);assert.deepEqual(p,params);
+     const runner=arm==='B'&&candidateRepo?candidateRepo:createSqlSessionRepository;
+     const result=await runner({query:async(q,p)=>{
+      if(arm==='B'&&candidateRepo)assert.deepEqual(normalized(q),normalized(B));else assert.equal(q,A);assert.deepEqual(p,params);
       const t=performance.now();
       raw=(await req.query("EXECUTE AS USER='FixtureReader'; SET STATISTICS IO ON; SET STATISTICS TIME ON;\n"+
-       (arm==='A'?A:B)+";\nSET STATISTICS TIME OFF; SET STATISTICS IO OFF; REVERT;")).recordset.map(x=>({...x}));
+       (arm==='A'?A:candidateRepo?q:B)+";\nSET STATISTICS TIME OFF; SET STATISTICS IO OFF; REVERT;")).recordset.map(x=>({...x}));
       wall=performance.now()-t;
       return raw;
      }}).list(o);

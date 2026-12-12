@@ -20,6 +20,11 @@ jobs:
           ref: ac4f9c35e758b22fb351ffd555b5a0d04e278c4f
           path: baseline
           persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: f1da1637bb43f71df1dbe497968042df9aac3ec6
+          path: candidate
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -31,6 +36,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          export AB_PRODUCT_ROOT="$GITHUB_WORKSPACE/candidate"
           output="$RUNNER_TEMP/paws-session-ab.jsonl"
           bash ../tools/perf-review/session-ab/run.sh > "$output"
           python ../tools/perf-review/session-ab/summarize.py "$output" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,56 @@
+name: Collaboration snapshot SQL contract
+on:
+  pull_request:
+    paths:
+      - 'database/azure-sql/080_*'
+      - 'database/azure-sql/rollback_080_*'
+      - '.github/workflows/collaboration-snapshot-sql.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  synthetic_sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test migration in disposable SQL only
+        shell: bash
+        run: |
+          set -euo pipefail
+          name=paws-collaboration-080-fixture
+          password="Synthetic-$(cat /proc/sys/kernel/random/uuid)!Aa1"
+          echo "::add-mask::$password"
+          docker run --name "$name" --label paws.collaboration-test=1 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$password" -d mcr.microsoft.com/mssql/server:2022-latest@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718
+          cleanup(){ if [ "$(docker inspect --format '{{index .Config.Labels "paws.collaboration-test"}}' "$name" 2>/dev/null || true)" = "1" ]; then docker rm -f "$name" >/dev/null; fi; }
+          trap cleanup EXIT
+          sql(){ docker exec -e "SQLCMDPASSWORD=$password" -i "$name" /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -I -b "$@"; }
+          ready=0
+          for i in $(seq 1 60); do
+            if sql -d master -Q 'SELECT 1' >/dev/null 2>&1; then ready=1; break; fi
+            sleep 2
+          done
+          test "$ready" = 1
+          sql -d master -Q 'CREATE DATABASE [VetMed-Ops]'
+          sql -d VetMed-Ops -Q 'CREATE TABLE dbo.Synthetic080Only (Id int NOT NULL)'
+          cd database/azure-sql
+          apply(){ echo "080: applying $1"; sql -d VetMed-Ops -i /dev/stdin < "$1"; }
+          rejects(){
+            echo "080: expecting $2 from $1"
+            if apply "$1" 2>&1 | tee "$RUNNER_TEMP/refusal.log"; then
+              echo "Unexpected success: $1"
+              exit 1
+            fi
+            grep -F "$2" "$RUNNER_TEMP/refusal.log"
+          }
+          apply 080_collaboration_snapshot.sql
+          rejects 080_collaboration_snapshot.sql '58000'
+          echo '080: empty rollback and reapply'
+          apply rollback_080_collaboration_snapshot.sql
+          apply 080_collaboration_snapshot.sql
+          echo '080: validating synthetic contracts'
+          apply 080_collaboration_snapshot_acceptance.sql 2>&1 | tee "$RUNNER_TEMP/acceptance.log"
+          grep -F '080_SYNTHETIC_PASS' "$RUNNER_TEMP/acceptance.log"
+          rejects rollback_080_collaboration_snapshot.sql '58005'
+          echo '080: checking preservation after populated rollback refusal'
+          sql -d VetMed-Ops -Q "IF (SELECT COUNT(*) FROM paws_collab.Audit)<>3 OR (SELECT COUNT(*) FROM paws_collab.Document)<>3 THROW 58097,'Rollback lost data.',1;"

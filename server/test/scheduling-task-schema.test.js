@@ -7,8 +7,8 @@ const runner=path.resolve(__dirname,'../../tools/test-scheduling-task-sql.ps1');
 
 test('scheduling acceptance refuses a live server or shell-shaped target before database operations',()=>{
  for(const target of ['UniversityHost','localhost','paws-calendar-test;bad','paws-calendar-../private']){
-  const result=spawnSync('pwsh',['-NoProfile','-File',runner,'-ContainerName',target],{encoding:'utf8',timeout:15000});
-  assert.notEqual(result.status,0);
+  const result=spawnSync(process.platform==='win32'?'powershell.exe':'pwsh',['-NoProfile','-File',runner,'-ContainerName',target],{encoding:'utf8',timeout:15000});
+  assert.ifError(result.error);assert.notEqual(result.status,0);
   assert.match(result.stdout+result.stderr,/DISPOSABLE_SQL_REQUIRED/);
  }
 });

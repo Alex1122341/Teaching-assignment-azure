@@ -161,7 +161,7 @@ function createSqlConnection({ connectionString, miClientId, driver, allowSelfSi
     throw Error('SQL request timeout must be an integer from 1000 to 120000 milliseconds');
   }
   const connectionConfig = config || buildSqlConnectionConfig({ connectionString, miClientId, driver, allowSelfSigned });
-  let pool;
+  let pool, connecting;
   const transactions = new AsyncLocalStorage();
   return {
     isTransactionActive() { return Boolean(transactions.getStore()); },
@@ -188,21 +188,27 @@ function createSqlConnection({ connectionString, miClientId, driver, allowSelfSi
       }
       const timing = options && options.timing;
       const queryMetric = options && options.queryMetric;
-      if (pool) {
+      let current = pool;
+      if (current) {
         if (timing) timing.record('sql_connect', 0, 'warm');
       } else {
         const connectStarted = timing ? timing.start('sql_connect') : null;
         try {
-          const candidate = new sql.ConnectionPool(connectionConfig);
-          // msnodesqlv8 reads the pool budget, not request.timeout. Configure this
-          // private pool once before connecting; never change a shared live pool.
-          if (requestTimeoutMs !== undefined) candidate.config.requestTimeout = requestTimeoutMs;
-          pool = pool || await candidate.connect();
+          if (!connecting) {
+            connecting = (async () => {
+              const candidate = new sql.ConnectionPool(connectionConfig);
+              // msnodesqlv8 reads the private pool budget, not request.timeout.
+              if (requestTimeoutMs !== undefined) candidate.config.requestTimeout = requestTimeoutMs;
+              pool = await candidate.connect();
+              return pool;
+            })().finally(() => { connecting = undefined; });
+          }
+          current = await connecting;
         } finally {
           if (timing) timing.end('sql_connect', connectStarted, 'cold');
         }
       }
-      const request = state ? new sql.Request(state.transaction) : pool.request();
+      const request = state ? new sql.Request(state.transaction) : current.request();
       if(Object.prototype.hasOwnProperty.call(params,'pawsInternalSupportOperation'))throw Error('Reserved SQL parameter');
       if(state?.operationId)request.input('pawsInternalSupportOperation',state.operationId);
       for (const [name, value] of Object.entries(params)) {
@@ -226,6 +232,7 @@ function createSqlConnection({ connectionString, miClientId, driver, allowSelfSi
       return true;
     },
     async close() {
+      if (connecting) await connecting.catch(() => {});
       if (pool) {
         const current = pool;
         pool = undefined;

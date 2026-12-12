@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { execFileSync } = require('node:child_process');
+const { createGitBlobReader } = require('./build/git-blobs');
 const { BASELINE_COMMIT } = require('./beta-freeze');
 
 const API_SOURCE_ROOTS = Object.freeze([
@@ -174,7 +175,8 @@ function verifyFreeze(options = {}) {
   }
   const files = options.files || runtimeFiles({ ...options, root, baselineCommit });
   const buildDefinitionFiles = options.buildDefinitionFiles || [...BUILD_DEFINITION_FILES];
-  const readBaseline = options.readBaselineFile || (({ file }) => readBaselineFile({ root, baselineCommit, file }));
+  const repositoryInputFiles = options.repositoryInputFiles || [...REPOSITORY_INPUT_FILES];
+  const readBaseline = options.readBaselineFile || createGitBlobReader(root, [...files, ...buildDefinitionFiles, ...repositoryInputFiles], file => baselineCommit + ':' + file);
   const readWorking = options.readWorking || (({ file }) => readWorkingFile({ root, file }));
   const drift = [];
   for (const file of files) {
@@ -195,7 +197,6 @@ function verifyFreeze(options = {}) {
     catch (_) { drift.push({ surface: 'buildDefinition', file, reason: 'missing-in-verified-copy' }); continue; }
     if (!bytesMatch(baseline, actual)) drift.push({ surface: 'buildDefinition', file, reason: 'content-drift' });
   }
-  const repositoryInputFiles = options.repositoryInputFiles || [...REPOSITORY_INPUT_FILES];
   for (const file of repositoryInputFiles) {
     let baseline;
     try { baseline = readBaseline({ root, baselineCommit, file }); }

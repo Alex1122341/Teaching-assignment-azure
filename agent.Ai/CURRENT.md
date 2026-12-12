@@ -1,5 +1,7 @@
 # PAWS Beta — Verified Source Checkpoint
 
+> **2026-12-12 HTTP candidate c9e77c1** ? AFC and Dashboard reuse response helpers. Synthetic regressions and loopback PDF checks passed. TODO before retirement: verify external and infrequent DOE workflow preview, Calendar import detail and time-evidence consumers. Keep all three routes and the Swap preview service.
+
 > **Release-first decision (2026-12-11):** Owner-directed release does not require duplicate internal approval or closure of ordinary defects. See [AGENTS.md](../AGENTS.md). This is a documentation-policy change, not an application or database deployment.
 
 > **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.

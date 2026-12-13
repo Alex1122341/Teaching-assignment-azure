@@ -1,5 +1,8 @@
 # Rotation Calendar workspace implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > Execute sequentially with superpowers:executing-plans; the owner has delegated routine recommended decisions. Independent product/governance review remains required.
 
 **Goal:** Place dated Rotation/CCC in Calendar, route remaining work to a Dashboard tab, label default08:30–16:30, publish after acceptance and update the tracker before clarifying reports23–25.

@@ -1,5 +1,8 @@
 # SEC-01 coordinated release checklist
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: prepared, not executed. PR148 stays Draft until prerequisites and actual role acceptance pass. Do not infer publication from an immutable freeze promotion, candidate ZIP or green CI.
 
 ## Existing credential and Firestore access prerequisite

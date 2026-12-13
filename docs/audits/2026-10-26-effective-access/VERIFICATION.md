@@ -1,5 +1,8 @@
 # SEC-01 candidate verification
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product: `179fa70ebce42e252a29826d76057799d6af43a7`; independently reviewed governance: `c17f3515f8200abe1c39a541ea4fe98c6da671eb`; tested candidate: `7a7ebde6723ab715e165f8fedffdbd7ab03b0771`. Latest integrated main is42622acf. No live SEC-01 activation has occurred.
 
 ## Exact-candidate CI

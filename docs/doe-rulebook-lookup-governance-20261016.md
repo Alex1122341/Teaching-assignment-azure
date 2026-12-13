@@ -1,5 +1,8 @@
 # DOE Rule Book / Faculty Lookup freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product candidate: `6b1d2fe200b756f08049ae6cb30d1ba0194a18d5`, merging the reviewed product fixes `85d0cb9202e34724882c02ece01f33c5910fe91d` with Beta main `d8b2109dbf07f2b2500bb1be79ad06572683af66`. Previous immutable static/API anchor: Selected Schedule Export product `bb6b86611a1c9eba2479f158ba864d63626b0b4d`.
 
 The independent product standards and specification reviews returned no remaining findings after the editor-input and supervision-classification fixes. Both reviewers also checked the final merge resolution: Faculty Working Activities remains present, and the DOE Worksheet and its grouped teaching breakdown are at the bottom of Faculty Lookup. The two focused DOE test files passed 20/20 after integration. Actual Chrome acceptance loaded an authorized Faculty Lookup through the University API, rendered 31 breakdown rows, and verified placement and teaching classification. Its 20 API reads returned 200, with no JavaScript errors or business writes. These observations prove the read-only UI integration; they do not authorize policy publication or recalculate DOE.

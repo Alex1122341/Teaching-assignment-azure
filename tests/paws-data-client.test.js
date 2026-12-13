@@ -532,3 +532,7 @@ test('P3B4 artifact POST parses fixed JSON errors and never replays non-401 or t
   assert.equal(transportCalls,1);
   assert.equal(transportTokens,1);
 });
+
+test('Other Office uses the canonical client methods and no separate published-office routes',async()=>{
+ const calls=[];const client=createPawsDataClient({tokenProvider:async()=>'fixture-token',fetchImpl:async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>({sessions:[]})};}});await client.listSessions({start:'2026-09-01',end:'2026-09-02'});await client.leadershipDirectory('2026-27');assert.deepEqual(calls.map(x=>[new URL(x.url).pathname,x.init.method]),[['/api/v1/sessions','GET'],['/api/v1/dashboard/leadership-directory','GET']]);assert.equal(client.publishedOfficeYears,undefined);assert.equal(client.publishedOfficeTimetable,undefined);
+});

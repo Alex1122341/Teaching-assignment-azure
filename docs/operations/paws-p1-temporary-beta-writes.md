@@ -1,5 +1,8 @@
 # PAWS P1 temporary Beta writes
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Scope:** P1 DOE + Faculty Dashboard product completion and controlled Beta write enablement. This is a temporary Beta exception, not production authorization.
 
 ## Runtime boundary

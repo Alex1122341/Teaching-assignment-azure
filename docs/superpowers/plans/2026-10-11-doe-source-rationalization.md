@@ -1,5 +1,8 @@
 # DOE source rationalization implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Goal:** Rationalize all audited DOE exceptions in the annual Rule Book, preserve documented source allocations, and make publication evidence cover current recorded sources.
 
 **Architecture:** Reuse annual rules, course/subject mappings and assignment-scoped exceptions. No generic inference from names, dates or stored DOE. Current-year source quantities come from the exact owner-supplied MASTER. Projection includes recorded sources and preserves source-specific exceptions. Missing targets/history stay unavailable.

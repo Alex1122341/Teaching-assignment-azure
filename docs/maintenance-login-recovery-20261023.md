@@ -1,5 +1,8 @@
 # Maintenance restart recovery — 2026-10-23
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner requested restoration of the live Beta site after School maintenance restart. Existing source mainad605dbb9ab92457df972703c723e2b991fa284c, separate repair branch fix/maintenance-origin-recovery-20261023. No PR125 development code is included.
 
 ## Observed cause and recovery

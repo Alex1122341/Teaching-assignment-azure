@@ -1,5 +1,8 @@
 # PR154: DOE source classification / reserve regression — reviewed baseline promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Repository: `Alex1122341/Teaching-assignment-azure`.
 - Previous frozen baseline: `f1b42a3708e94eb1260454adc0a783eb934591cc`.
 - Reviewed product commit: `d0275801dafff439c1afb35eecc9897730ea2e8b`.

@@ -10,6 +10,7 @@ const ROOT = path.resolve(__dirname, '../..');
 const DIRECTORIES = Object.freeze({ '.html': 'pages', '.js': 'scripts', '.css': 'styles', '.pdf': 'assets' });
 const published = new Set(require('../static-assets.json'));
 const revisionLayouts = new Map();
+const revisionManifests = new Map();
 
 function frontendRelativePath(asset) {
   if (typeof asset !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(asset) || asset.includes('..')) {
@@ -33,9 +34,22 @@ function repositoryPath(...parts) {
 }
 
 function sourcePathAtCommit(root, ref, asset) {
-  if (!published.has(asset)) return asset;
+  if (typeof asset !== 'string' || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(asset) || !DIRECTORIES[path.extname(asset)]) return asset;
   const key = `${root}\0${ref}`;
   const immutable = /^[0-9a-f]{40}$/i.test(ref);
+  if (!published.has(asset)) {
+    let historical = immutable ? revisionManifests.get(key) : undefined;
+    if (!historical) {
+      const manifest = execFileSync('git', ['ls-tree', '--name-only', ref, '--', 'tools/static-assets.json'], {
+        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+      }).trim();
+      historical = new Set(manifest ? JSON.parse(execFileSync('git', ['show', `${ref}:tools/static-assets.json`], {
+        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']
+      })) : []);
+      if (immutable) revisionManifests.set(key, historical);
+    }
+    if (!historical.has(asset)) return asset;
+  }
   let organized = immutable ? revisionLayouts.get(key) : undefined;
   if (organized === undefined) {
     // Read the requested Git revision, not mutable working-tree layout.

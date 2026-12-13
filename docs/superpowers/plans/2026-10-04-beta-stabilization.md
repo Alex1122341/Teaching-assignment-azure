@@ -1,5 +1,8 @@
 # PAWS Post-P3 Beta Stabilization Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Use `superpowers:executing-plans` and follow the tasks in order. Keep live SQL writes behind reviewed, reversible SQL and aggregate before/after evidence.
 
 **Goal:** Stabilize the live Beta by improving data quality, safe SQL-backed timetable edits, timeout notice lifecycle, academic-year Check Needed discovery, DOE readiness, and repository hygiene.

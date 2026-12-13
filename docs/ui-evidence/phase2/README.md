@@ -1,5 +1,8 @@
 # Calendar workspace — Phase 2 evidence
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Captured 2026-10-23 from the actual generated static assets. Product: `64477000a17ae885776f664a93480af0aaaf110f`; governance: `6381fc87c1f08ff81c9f885ee5ae2a3449dcf3cb`. Candidate only, not a live release. This is an isolated stack on PR136, not integrated current main `8bb40c60370bcce3d0135efd4327d42fba657903`. PR137/138's role-period fixes and main's newer governance must be preserved during a separately verified integration. API-unchanged evidence below is relative to PR136.
 
 Review: draft [PR139](https://github.com/Alex1122341/Teaching-assignment-azure/pull/139), based on PR136's branch. Not merged/deployed.

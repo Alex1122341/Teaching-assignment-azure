@@ -1,5 +1,8 @@
 # PAWS Calendar workspace implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Use superpowers:executing-plans for the owner-selected sequential implementation. This plan follows the latest explicit instruction to implement safe P0 work now; do not pause for another routine plan approval. Use a fresh independent code reviewer at the end.
 
 **Goal:** Evolve the existing Schedule toward the supplied Demo with dated weeks, removable filters and an authorized adaptive navigation shell.

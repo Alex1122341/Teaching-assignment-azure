@@ -38,8 +38,8 @@ test('Firebase Hosting is static-only while the University API artifact remains 
   assert.match(deploy,/--only hosting/);
   assert.doesNotMatch(deploy,/Azure\/static-web-apps-deploy|api_location\s*:/);
   const build=read('tools/build-beta-release.js');
-  assert.match(build,/build-swa-api\.js/);
-  assert.match(read('tools/build-swa-api.js'),/\.azure-production\\?['"]?,?api|\.azure-production\/api/);
+  assert.match(build,/buildUniversityApi\(/);
+  assert.match(read('tools/build-university-api.js'), /path.join\(repository, '\.azure-production'\)/);
   assert.equal(require('node:fs').existsSync(require('node:path').join(root,'.github/workflows/azure-beta-deploy.yml')),false);
 });
 

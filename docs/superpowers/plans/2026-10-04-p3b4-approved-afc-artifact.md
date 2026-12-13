@@ -1,5 +1,8 @@
 # P3B4 — Approved AFC PDF Artifact Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** Owner-approved candidate implemented; local validation and Azure Beta Build accepted; branch-only, unmerged, and undeployed.
 **Specification:** docs/superpowers/specs/2026-10-04-p3b4-afc-approved-artifact.md
 **Branch:** feature/p3b4-afc-approved-artifact

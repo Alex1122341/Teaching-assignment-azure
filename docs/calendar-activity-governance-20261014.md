@@ -1,5 +1,8 @@
 # Calendar activity freeze promotion — reviewed candidate governance
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 This candidate changes repository verification authority only. It does not merge, publish, activate University SQL/API changes, bind principals or enable write gates. The owner confirmed that a dedicated Windows service account is not yet prepared and requested review/release preparation first.
 
 ## Exact authority

@@ -1,5 +1,8 @@
 # PAWS P0 W1D — Firestore Authority Matrix
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** local feature-branch containment candidate for Architect #6 review; rules are not deployed. **Baseline:** `feature/beta-w1d-firestore-authority-containment` from W1C `916a90cc2e3e9f55c01e26ace6a14f21c7d2cca9`.
 
 ## Decision boundary

@@ -214,3 +214,14 @@ test('University API exposes only POST create/batch and PATCH assignment routes'
   assert.equal(calls[0][2].courseCode, SESSION.courseCode);
   assert.equal(calls[1][2].requestId, REQUEST_ID);
 });
+
+test('mixed time precision rejects zero-length single and batch sessions before SQL', async () => {
+  const { api, calls } = makeApi({ gates: { sessionCreate: true } });
+  const invalid = { ...SESSION, startTime: '09:00', endTime: '09:00:00' };
+  const rejected = await api.createSession('token', invalid);
+  assert.equal(rejected.status, 400);
+  assert.equal(rejected.body.error.code, 'INVALID_SESSION_INTERVAL');
+  assert.equal((await api.createSessionBatch('token', { requestId: REQUEST_ID, sessions: [invalid] })).status, 400);
+  assert.equal(calls.create.length + calls.batch.length, 0);
+  assert.equal((await api.createSession('token', { ...SESSION, startTime: '09:00', endTime: '09:00:01' })).status, 201);
+});

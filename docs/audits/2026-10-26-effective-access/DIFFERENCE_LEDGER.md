@@ -1,5 +1,8 @@
 # Difference ledger — GOV-01 / SEC-01
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Compared with the October24 task26 baseline87a7f943/API8bb40c6: task26's old91-file receipt is historical, not an outage. The18:18Z checkpoint had main/API both e7d3ffec,95 public assets, shared ef2d053 anchor. Main subsequently advanced to42622acf (PR149); fresh public API remains e7d3ffec. Do not infer the frontend deployment from main alone. PR141/142 integrated Calendar/History corrections, PR145 Rotation/Other work and PR146/147 administrator reports have been accepted/released. Their specific read-only acceptance and human business signoff remain distinct; original workbook remains the business tracker.
 
 | Item | Classification / next action |

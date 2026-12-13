@@ -1,5 +1,8 @@
 # PAWS Beta Azure frontend retirement inventory (2026-10-22)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Scope and source provenance
 
 Read-only whole-tree search was performed against:

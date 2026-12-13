@@ -1,5 +1,8 @@
 # Maintenance origin-only freeze promotion — 2026-10-23
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Prior accepted main: ad605dbb9ab92457df972703c723e2b991fa284c. Prior name productba915e99ca06677d58e129f6fb671bd40d21600e remains immutable historical evidence. New reviewed product00ed3f0b2a7936b7957797df944b0fdd91341946 changes exactly one shipped file, paws-api-origin.js, replacing the dead temporary hostname with the actual recovered Production tunnel.
 
 Product review: independent maintenance_origin_product_review READY, no Critical/Important findings; read-only source review, not tests or deployment acceptance. Current main's85 static assets all matched the live site before repair. This promotion preserves their complete inventory, API110 runtime files plus3 build/package inputs, all SQL, PDFs and binary assets. API and static share the new source anchor; API bytes do not change. No removed protected path or drift exception. Production API remains924cc67/trustAnchor5b135df; a Hosting-only origin repair does not misreport an API upgrade.

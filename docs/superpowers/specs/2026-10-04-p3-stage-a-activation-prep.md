@@ -1,5 +1,8 @@
 # P3 Stage A Activation Preparation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** preparation only; no Stage A activation is authorized by this task.
 
 ## Goal

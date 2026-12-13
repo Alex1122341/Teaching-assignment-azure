@@ -1,5 +1,8 @@
 # Maintenance restart origin repair — ready for Hosting publication
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 2026-10-23. Beta repository, separate fix/maintenance-origin-recovery-20261023 branch/worktree login-ingress-recovery-20261017. Base mainad605dbb9ab92457df972703c723e2b991fa284c. Reviewed product00ed3f0b2a7936b7957797df944b0fdd91341946, separate governance87d5051409cc925f6bef43b5320a8f092d0ca411. PR125 remains on its own worktree with uncommitted Testing Auth helper/tests; do not copy those here.
 
 Owner asked to restore the website after School maintenance. SQL already running, no API/tunnel listeners. Existing Recovery script/module canonical hashes matched repository and launcher/cloudflared pins matched. Invoked existing recovery with existing config/identity; restored same API924cc67 and Production quick tunnel, all27 gates match, public runtime/SQL200 and anonymous401. New actual ingress https://cultures-please-skirt-tba.trycloudflare.com. CheckOnly correctly flags frontend origin drift until Hosting/config refreshed. No SQL migration/data/grant/DOE or gate changes.

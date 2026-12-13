@@ -1,5 +1,8 @@
 # PAWS Beta Markdown audit — 2026-11-01
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Reviewed source:** `Alex1122341/Teaching-assignment-azure`, `main` `5752b148b1966943910e87e1cfe2c272b934b072`; documentation PR #156. This is a **GitHub source audit**, not live SQL, API, Firebase or Faculty UAT.
 
 ## Inventory and scope

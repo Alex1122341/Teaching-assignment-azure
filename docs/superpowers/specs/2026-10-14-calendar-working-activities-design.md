@@ -1,5 +1,8 @@
 # Special working activities in Calendar — design for owner review
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-10-14. Repository: Alex1122341/Teaching-assignment-azure.
 Base: 0d4b4d9ea2e658719e87f16ef5132b82544bc6c1.
 Status: written design approved by owner2026-10-14; implementation plan awaiting review. Approval does not authorize a live migration or release.

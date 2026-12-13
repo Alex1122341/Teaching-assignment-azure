@@ -1,5 +1,8 @@
 # Task03 — Selected schedule export: repository review
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: owner approved the bounded design and TDD seams on2026-10-15. Initial local implementation and responsive interaction slice are present on feat/selected-schedule-export-20261015 from6ab3a52 (Task02 candidate a356df1 plus documentation-only acceptance records). The review below records the pre-implementation findings. Whole-feature acceptance, independent review and freeze promotion remain pending; this is not a release.
 
 ## 1. Existing functionality

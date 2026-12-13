@@ -1,5 +1,8 @@
 # Effective access immutable freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Reviewed product: `179fa70ebce42e252a29826d76057799d6af43a7`.
 Previous shared anchor: `19d5042473917bc96434b141ab1f9a41f8e8eb1e` (PR149 HICC/LAB display).
 Integrated main: `42622acf42558e4478a3ce3018f5357b6effdedc`.

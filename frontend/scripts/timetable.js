@@ -52,7 +52,6 @@
   };
   let authSettings = loadAuthSettings();
   let auth = null;
-  let db = null;
   let authInitialized = false;
   let recaptchaVerifier = null;
   let phoneConfirmation = null;
@@ -436,7 +435,7 @@
   };
   let scheduleSource = 'vetmed-ops-pending';
   let currentUser = null;
-  window.PAWS_SWAP?.configure({getUser:()=>currentUser,onChanged:async()=>{
+  window.PAWS_SWAP?.configure({getUser:()=>roleIsOtherOffice(currentUser)?null:currentUser,onChanged:async()=>{
     const actor=currentUser;
     if(!actor)return;
     invalidateAllSessions();
@@ -445,7 +444,7 @@
     render();
     window.PAWS_TASKS?.refresh();
   }});
-  window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser),identity:()=>JSON.stringify([currentUser?.uid,currentUser?.role,currentUser?.profile?.facultyId,window.PAWS_SUPPORT?.contextId?.()]),
+  window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser&&!roleIsOtherOffice(currentUser)),identity:()=>JSON.stringify([currentUser?.uid,currentUser?.role,currentUser?.profile?.facultyId,window.PAWS_SUPPORT?.contextId?.()]),
     supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:async id=>{
     const ownerUid=currentUser?.uid;
     let rows;
@@ -605,7 +604,11 @@
     return { start:ymd(start), end:ymd(addDays(start, 4)) };
   }
 
-  async function subscribeSessions() {
+  function sessionRequestRange(range) {
+    return viewMode==='list'?{}:{start:range.start,end:ymd(addDays(parseYmd(range.end),1))};
+  }
+
+  async function subscribeSessions(initialRead) {
     if (!currentUser) return false;
     const range=visibleSessionRange(), key=`${viewMode}:${range.start}:${range.end}`;
     if(sessionUnsubscribe&&sessionRangeKey===key)return true;
@@ -614,9 +617,9 @@
     let cancelled=false;
     sessionUnsubscribe=()=>{cancelled=true};
     try{
-      const requestRange=viewMode==='list'?{}:{start:range.start,end:ymd(addDays(parseYmd(range.end),1))};
       const cachedAll=cachedSessionsForRange(currentUser,viewMode==='list'?null:range);
-      const rows=cachedAll||await fetchPawsSessions(requestRange);
+      const reuse=initialRead?.key===key&&initialRead.generation===allSessionsLoadGeneration&&initialRead.actor===currentUser;
+      const rows=cachedAll||await (reuse?initialRead.rows:fetchPawsSessions(sessionRequestRange(range)));
       if(cancelled)return false;
       sessions=rows;
       activityTypeFilter.setSessionTypes(rows.map(row=>row.type));
@@ -959,6 +962,7 @@
     updateSummary();
   }
 
+  function roleIsOtherOffice(profile){return String(profile?.role||'').trim().toLowerCase()==='published_office_reader';}
   function roleIsFaculty(profile){ return ['faculty','hicc','visc'].includes(String(profile?.role||'').trim().toLowerCase()); }
   function sessionBelongsToCurrentFaculty(s){
     if(!currentUser)return false;
@@ -1014,7 +1018,7 @@
       if(next!==index)buttons[next].click();buttons[next].focus();
     });
     $('year-btn-row').addEventListener('click', e => {
-      const b = e.target.closest('[data-year]'); if (!b) return;
+      const b = e.target.closest('[data-year]'); if (!b||(roleIsOtherOffice(currentUser)&&b.dataset.year==='rotation')) return;
       selectedYear = b.dataset.year;
       if(selectedYear==='rotation'){
         contentFilterBatch=true;
@@ -1026,11 +1030,7 @@
     });
     $('semester-btn-row').addEventListener('click', e => {
       const b = e.target.closest('[data-semester]'); if (!b) return;
-      selectedSemester = b.dataset.semester;
-      document.querySelectorAll('[data-semester]').forEach(x => x.classList.toggle('active', x === b));
-      $('filter-month').value = 'all';
-      renderWeekControls();
-      refreshSessionScope();
+      selectSemester(b.dataset.semester, selectedWeek);
     });
     $('week-mobile-select').addEventListener('change', e => { selectedWeek = Number(e.target.value); syncWeekUI(); refreshSessionScope(); });
     $('filter-month').addEventListener('change', e => {
@@ -1068,7 +1068,7 @@
     $('manage-users-btn').addEventListener('click', openUserManager);
     // BETA-R4D-12B2A1: visibility and click share one capability helper so they can
     // never disagree. Self-service roles reach the Dashboard's self-service view.
-    $('ccc-schedule-btn').addEventListener('click', () => { if(currentUser) window.PAWS_CCC_SCHEDULE?.open(); });
+    $('ccc-schedule-btn').addEventListener('click', () => { if(currentUser&&!roleIsOtherOffice(currentUser)) window.PAWS_CCC_SCHEDULE?.open(); });
     $('faculty-dashboard-btn').addEventListener('click', () => {
       if (UCVM.canOpenFacultyDashboard(currentUser)) window.location.href = 'faculty-admin.html';
     });
@@ -1138,10 +1138,10 @@
     return refreshSessionScope();
   }
 
-  function resetCalendarActivityFilterForUser() {
+  function resetCalendarActivityFilterForUser(profile=currentUser) {
     selectedYear='all';
     document.querySelectorAll('[data-year]').forEach(button=>button.classList.toggle('active',button.dataset.year==='all'));
-    activityTypeFilter.resetForUser();
+    activityTypeFilter.resetForUser({includeWork:!roleIsOtherOffice(profile)});
   }
 
   function resetFilters() {
@@ -1165,6 +1165,15 @@
     $('cal-prev').disabled=viewMode==='list'; $('cal-next').disabled=viewMode==='list';
   }
 
+  function selectSemester(semester, week) {
+    selectedSemester = semester;
+    selectedWeek = week;
+    document.querySelectorAll('[data-semester]').forEach(x => x.classList.toggle('active', x.dataset.semester === semester));
+    $('filter-month').value = 'all';
+    renderWeekControls();
+    refreshSessionScope();
+  }
+
   function moveCalendar(delta){
     if(viewMode==='list')return;
     if(viewMode==='day'){
@@ -1173,6 +1182,13 @@
       const position=academicPositionForDate(date); selectedSemester=position.semester; selectedWeek=Math.max(1,Math.min(WEEK_COUNT,position.week)); selectedDayIndex=date.getDay()-1;
       document.querySelectorAll('[data-semester]').forEach(x=>x.classList.toggle('active',x.dataset.semester===selectedSemester));
       renderWeekControls();syncWeekUI();refreshSessionScope();return;
+    }
+    const nextTerm = selectedSemester === 'fall' && selectedWeek === WEEK_COUNT && delta === 1;
+    const previousTerm = selectedSemester === 'winter' && selectedWeek === 1 && delta === -1;
+    if (viewMode === 'week' && (nextTerm || previousTerm)
+        && FALL_BASE_MONDAY && WINTER_BASE_MONDAY && FALL_BASE_MONDAY < WINTER_BASE_MONDAY
+        && sqlAcademicYearForDate(ymd(FALL_BASE_MONDAY)) === sqlAcademicYearForDate(ymd(WINTER_BASE_MONDAY))) {
+      return nextTerm ? selectSemester('winter', 1) : selectSemester('fall', WEEK_COUNT);
     }
     selectedWeek=Math.max(1,Math.min(WEEK_COUNT,selectedWeek+delta));syncWeekUI();refreshSessionScope();
   }
@@ -1279,7 +1295,7 @@
   async function renderWorkingActivities(refresh = false, retryCancelled = true) {
     const host=$('working-activities-lane'),view=window.PAWS_CALENDAR_ACTIVITIES,token=++workingActivityRenderToken,uid=currentUser?.uid;
     if(!host)return;
-    if(!currentUser||!view||reviewingSelection){view?.clear();host.innerHTML='';return;}
+    if(!currentUser||roleIsOtherOffice(currentUser)||!view||reviewingSelection){view?.clear();host.innerHTML='';return;}
     const range=workingActivityRange();if(!range){host.textContent='Select an academic year to view working activities.';return;}
     const filters={typeKeys:activityTypeFilter.selectedKeys(),search:$('search-input').value.trim()};
     if(!filters.typeKeys.some(key=>key.startsWith('work:'))){view.clear();host.innerHTML='';return;}
@@ -1418,7 +1434,7 @@
       const top=((startM-DAY_START)/SPAN)*100,height=Math.max(3.5,((endM-startM)/SPAN)*100),laneWidth=100/item.laneCount,left=item.lane*laneWidth;
       html+=`<div class="tg-block ${s.isUniversityClosure?'tg-type-closure':colorsOn?sessionTypeClass(s.type):'colors-off'}" data-session-id="${escapeHtml(s.id)}" style="top:${top}%;height:${height}%;left:calc(${left}% + 2px);right:auto;width:calc(${laneWidth}% - 4px)"><div class="tg-block-l1">${s.isUniversityClosure?'University Closed':escapeHtml(s.course)+' - '+escapeHtml(s.type)}${(Array.isArray(s.labDisplayIds)?s.labDisplayIds:[s.id]).some(id=>window.PAWS_SWAP?.isPending(id))?'<span class="sql-swap-pending">SWAP PENDING</span>':''}</div><div class="tg-block-l2">${escapeHtml(s.topic)}</div><div class="tg-block-l3">${escapeHtml(s.start)}-${escapeHtml(s.end)}${s.labDisplayCount>1?' · '+s.labDisplayCount+' LAB sessions':(s.room?` | ${escapeHtml(s.room)}`:'')+'<br>'+(s.isUniversityClosure?'':escapeHtml(displayFacultyList(s.instructor||'TBD')))}</div></div>`;
     });
-    html+='</div></div>'+(window.PAWS_TASKS?'':unpositionedSessionsHtml(data));$('calendar-body').innerHTML=html;bindSessionBlocks();
+    html+='</div></div>'+(window.PAWS_TASKS&&!roleIsOtherOffice(currentUser)?'':unpositionedSessionsHtml(data));$('calendar-body').innerHTML=html;bindSessionBlocks();
   }
 
   function renderWeek() {
@@ -1460,7 +1476,7 @@
       html += '</div>';
     }
     html += '</div>';
-    $('calendar-body').innerHTML = html+(window.PAWS_TASKS?'':unpositionedSessionsHtml(data));
+    $('calendar-body').innerHTML = html+(window.PAWS_TASKS&&!roleIsOtherOffice(currentUser)?'':unpositionedSessionsHtml(data));
     bindSessionBlocks();
   }
 
@@ -1767,7 +1783,7 @@
     if (!s.isCcc && String(s.type).toUpperCase() === 'LAB' && window.UCVM_LAB_DETAIL) return openLabSessionDetail(s);
     const edit = !s.isCcc&&canEditExistingSqlSession()&&window.UCVM_PAWS_DATA?.sessionEditEnabled?.() ? `<button class="btn btn-primary" id="detail-edit">Edit Session</button>` : '';
     const assignmentEdit = !s.isCcc&&s.assignmentManagementAvailable===true&&canEditExistingSqlSession()&&window.UCVM_PAWS_DATA?.sessionEditEnabled?.() ? `<button class="btn btn-secondary" id="detail-assignments">Manage Instructors</button>` : '';
-    const swap = !s.isCcc&&currentUser&&window.PAWS_SWAP&&scheduleSource==='vetmed-ops' ? `<button class="btn btn-primary" id="detail-swap">SWAP request</button>` : '';
+    const swap = !s.isCcc&&currentUser&&!roleIsOtherOffice(currentUser)&&window.PAWS_SWAP&&scheduleSource==='vetmed-ops' ? `<button class="btn btn-primary" id="detail-swap">SWAP request</button>` : '';
     const labDetails = Array.isArray(s.labDetails) && s.labDetails.length > 1
       ? `<div class="login-cheatsheet"><strong>Lab stations / activities</strong><br><br>${s.labDetails.map(d => `<div style="margin-bottom:8px"><strong>${escapeHtml(d.topic)}</strong>${d.instructor ? `<br>${escapeHtml(displayFacultyList(d.instructor))}` : ''}${d.room ? `<br><span style="color:var(--text-3)">${escapeHtml(d.room)}</span>` : ''}</div>`).join('')}</div>`
       : '';
@@ -1796,7 +1812,7 @@
     const actions = row => {
       const id = escapeHtml(row.id);
       const edit = canEditExistingSqlSession() && window.UCVM_PAWS_DATA?.sessionEditEnabled?.();
-      return `${currentUser && window.PAWS_SWAP && scheduleSource === 'vetmed-ops' ? `<button class="btn btn-secondary" data-lab-action="swap" data-lab-id="${id}">SWAP request</button>` : ''}${edit && row.assignmentManagementAvailable === true ? `<button class="btn btn-secondary" data-lab-action="instructors" data-lab-id="${id}">Manage Instructors</button>` : ''}${edit ? `<button class="btn btn-primary" data-lab-action="edit" data-lab-id="${id}">Edit Session</button>` : ''}`;
+      return `${currentUser && !roleIsOtherOffice(currentUser) && window.PAWS_SWAP && scheduleSource === 'vetmed-ops' ? `<button class="btn btn-secondary" data-lab-action="swap" data-lab-id="${id}">SWAP request</button>` : ''}${edit && row.assignmentManagementAvailable === true ? `<button class="btn btn-secondary" data-lab-action="instructors" data-lab-id="${id}">Manage Instructors</button>` : ''}${edit ? `<button class="btn btn-primary" data-lab-action="edit" data-lab-id="${id}">Edit Session</button>` : ''}`;
     };
     const title = seed.courseName ? `${seed.course} - ${seed.courseName}` : `${seed.course} · LAB`;
     const position = [seed.semester, seed.week ? `Week ${seed.week}` : ''].filter(Boolean).join(' ');
@@ -2203,7 +2219,6 @@
       if (typeof firebase === 'undefined') throw new Error('Firebase libraries did not load. Check your internet connection.');
       const shared=UCVM.init();
       auth = shared.auth;
-      db = shared.db;
       authInitialized = true;
       auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(() => {});
       dot.classList.add('online');
@@ -2218,6 +2233,9 @@
         return Boolean(guard&&!guard.current(guard.capture()));
       }
       const bootstrapStillCurrent=user=>!effectiveAccessBlocked()&&auth?.currentUser?.uid===user.uid&&Boolean($('auth-gate'));
+      async function finishBootstrapForUser(user, parts) {
+        return bootstrapForUser(user,parts);
+      }
       async function bootstrapForUser(user, parts, recoveryAttempt = 0) {
         if(!bootstrapStillCurrent(user))return;
         const email = String(parts?.email || user.email || '').trim().toLowerCase();
@@ -2245,14 +2263,15 @@
             return;
           }
           window.UCVMSessionGuard?.clearNotice?.(window.sessionStorage, window.document);
+          // Other Office uses the same Teaching Schedule with only its authorized read features.
           profile.facultyId=sqlFacultyId;
           setLoginProgress('Loading your timetable...', true, 'timetable');
-          const name = window.PAWS_FACULTY_NAME.format(profile.name || user.displayName || (email ? email.split('@')[0] : phone) || 'UCVM User');
+          const name = roleIsOtherOffice(profile)?'Other Office':window.PAWS_FACULTY_NAME.format(profile.name || user.displayName || (email ? email.split('@')[0] : phone) || 'UCVM User');
           sessions = [];
           invalidateAllSessions();
           resetWorkingCalendar();
           sessionCache.clear();sessionRangeLoads.clear();sessionDateLoads.clear();
-          resetCalendarActivityFilterForUser();
+          resetCalendarActivityFilterForUser(profile);
           resetSessionSelection();
           currentUser = {
             id: user.uid,
@@ -2263,37 +2282,44 @@
             identity,
             role: profile.role,
             active: profile.active === true,
-            instructorName: String(profile.instructor || authSettings.instructorAlias || 'Faculty 001'),
+            instructorName: roleIsOtherOffice({role: profile.role}) ? '' : String(profile.instructor || authSettings.instructorAlias || 'Faculty 001'),
             provider,
             profile
           };
           canonicalWriteFaculty=[];
+          viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
+          let initialRead;
           if (canEditExistingSqlSession()) {
+            // Share the in-flight access check. Keep rows private until capabilities settle.
+            const range=visibleSessionRange();
+            const rows=fetchPawsSessions(sessionRequestRange(range));
+            rows.catch(()=>{}); // A rejected read may be abandoned on revocation; subscribeSessions handles live errors.
+            initialRead={rows,key:`${viewMode}:${range.start}:${range.end}`,actor:currentUser,generation:allSessionsLoadGeneration};
             try { await window.UCVM_PAWS_DATA.refreshWriteCapabilities(); }
             catch (capabilityError) { console.warn('[write capabilities]', capabilityError); }
           }
           if(!bootstrapStillCurrent(user))return;
+          if(initialRead&&initialRead.actor!==currentUser)return;
           publishPageData();
-          viewMode = roleIsFaculty(currentUser) ? 'day' : 'week';
           setViewButtons();
           myTimetableOnly = roleIsFaculty(currentUser);
           updateAuthUI();
-          const initialSessionLoad=subscribeSessions();
+          const initialSessionLoad=initialRead?subscribeSessions(initialRead):subscribeSessions();
           unsubscribeFacultyDirectory();
           markLoginStage('T6');
           render();
           setAppLocked(false);
           markLoginStage('T7');
-          prefetchDashboardShell();
+          if(!roleIsOtherOffice(currentUser))prefetchDashboardShell();
           setAccessRecovery(null);
           updateScheduleSourceUI();
           setLoginProgress('', false);
           settleInteractiveLogin(true);
           closeModal();
-          toast(`Signed in as ${name} (${profile.role}).`);
+          toast(`Signed in as ${name}${roleIsOtherOffice(profile)?' (read only)':' ('+profile.role+')'}.`);
           scheduleAllSessionsPrefetch(user,initialSessionLoad);
-          scheduleOptionalFacultyEnrichment(user, profile);
-          void window.PAWS_TESTED_CALENDAR?.showNotifications(currentUser,{getUser:()=>auth?.currentUser?.uid===currentUser?.uid?currentUser:null,api:window.UCVM_PAWS_DATA,isAdmin:canEdit()});
+          if(!roleIsOtherOffice(profile))scheduleOptionalFacultyEnrichment(user, profile);
+          if(!roleIsOtherOffice(profile))void window.PAWS_TESTED_CALENDAR?.showNotifications(currentUser,{getUser:()=>auth?.currentUser?.uid===currentUser?.uid?currentUser:null,api:window.UCVM_PAWS_DATA,isAdmin:canEdit()});
         } catch (err) {
           if(!bootstrapStillCurrent(user))return;
           console.error('[SQL access profile]', err);
@@ -2317,7 +2343,7 @@
             retryAccess: () => {
               const perf=loginPerformance();
               if(perf){perf.begin({method:provider==='phone'?'phone':'email',flow:'restored-session'});markLoginStage('T2');}
-              return bootstrapForUser(user, { email, phone, provider, identity });
+              return finishBootstrapForUser(user, { email, phone, provider, identity });
             }
           });
           if(!bootstrapStillCurrent(user))return;
@@ -2424,7 +2450,7 @@
           return;
         }
 
-        await bootstrapForUser(user, { email, phone, provider, identity });
+        await finishBootstrapForUser(user, { email, phone, provider, identity });
       });
     } catch (err) {
       authInitialized = false;
@@ -2680,8 +2706,9 @@
 
   function updateAuthUI() {
     const b = $('account-toggle');
+    const office=roleIsOtherOffice(currentUser);
     const showAdminTools=canEdit()||UCVM.general(currentUser)||currentUser?.role==='hicc';
-    b.textContent = currentUser ? `${currentUser.name} - ${currentUser.role}` : 'Sign in';
+    b.textContent = currentUser ? (office?'Other Office':`${currentUser.name} - ${currentUser.role}`) : 'Sign in';
     b.classList.toggle('is-admin', canEdit());
     const sessionCreateEnabled=Boolean(window.UCVM_PAWS_DATA?.sessionCreateEnabled?.());
     $('add-session-btn').classList.toggle('hidden', !canEditExistingSqlSession() || !sessionCreateEnabled);
@@ -2690,20 +2717,22 @@
     $('outlook-invite-btn').classList.toggle('hidden', !UCVM.admin(currentUser));
     $('manage-users-btn').classList.toggle('hidden', !(UCVM.general(currentUser) || currentUser?.role === 'hicc'));
     $('faculty-dashboard-btn').classList.toggle('hidden', !UCVM.canOpenFacultyDashboard(currentUser));
-    $('ccc-schedule-btn').classList.toggle('hidden', !currentUser);
+    $('ccc-schedule-btn').classList.toggle('hidden', !currentUser||office);
     $('hicc-cc-list-btn').classList.toggle('hidden', !currentUser);
     $('visc-list-btn').classList.toggle('hidden', !currentUser);
-    $('swap-inbox-btn').classList.toggle('hidden',!currentUser);
+    $('swap-inbox-btn').classList.toggle('hidden',!currentUser||office);
     $('swap-inbox-btn').onclick=()=>window.PAWS_SWAP?.openQueue();
     window.PAWS_SWAP?.syncUser();
     window.PAWS_TASKS?.refresh();
     $('teaching-assignments-btn').classList.toggle('hidden', !window.UCVM.canOpenTeachingAssignments(currentUser));
     $('cal-admin-menu').classList.toggle('hidden',!showAdminTools);
     $('afc-request-btn').classList.toggle('hidden', !(canEdit() || roleIsFaculty(currentUser)));
-    for(const id of ['my-teaching-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser);
+    for(const id of ['my-teaching-btn','my-change-history-btn','cal-changes-btn'])$(id).classList.toggle('hidden',!currentUser||office);
+    $('compact-export-bar')?.classList.toggle('hidden',office);
+    document.querySelector('[data-year="rotation"]')?.classList.toggle('hidden',office);
     $('publish-firestore-schedule').classList.add('hidden');
     updateScheduleSourceUI();
-    $('my-timetable-btn').classList.toggle('hidden', !currentUser || roleIsFaculty(currentUser));
+    $('my-timetable-btn').classList.toggle('hidden', !currentUser || office || roleIsFaculty(currentUser));
     $('my-timetable-btn').textContent = currentUser && myTimetableOnly ? 'Show All Timetable' : 'My Timetable';
     scheduleWorkspace?.sync(Boolean(currentUser));
   }

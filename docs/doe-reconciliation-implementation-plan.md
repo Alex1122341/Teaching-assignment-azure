@@ -1,6 +1,9 @@
 # Verified DOE reconciliation implementation plan
 
-> For agentic workers: use superpowers:executing-plans sequentially; one fresh independent whole-branch review, then separate freeze-governance review. Owner directs immediate implementation after verification; do not request another routine approval.
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
+> Historical DOE implementation plan. Current release authority is [AGENTS.md](../AGENTS.md); the earlier independent-review steps were task-specific, not standing permission gates.
 
 **Goal:** Fix reproduced legacy-calculation and classification gaps while retaining approved allocations and making unresolved source records actionable.
 
@@ -69,9 +72,9 @@ Files: existing worksheet renderer and its source repository only as necessary; 
 
 - [ ] Update verification outcomes, DOE mapping and database documentation; preserve dated historical evidence.
 - [ ] Run appropriate full/focused checks with genuine results; never count skipped or failed checks as passed. GitHub quota local-acceptance authorization remains in force.
-- [ ] Obtain fresh independent product review. Commit accepted product; promote its full immutable static/API union in a separate governance commit, retain every previous promotion as historical evidence, and obtain independent governance review.
+- [ ] Perform applicable technical checks; commit the product and promote the full immutable static/API union as required by the existing mechanism. Retain historical promotion evidence. Extra internal reviewers are optional.
 - [ ] Build exact governed candidate; verify every source/artifact byte. Replace the obsolete private 040bb79 candidate only with verified owned-process handling; do not touch the production listener before release acceptance.
-- [ ] Merge the reviewed PR only when its ordinary code gates pass. Regenerate Graphify raw/tree/overview from exact merged main, no model calls. Build/verify exact-main artifact, preserve all live write gates/credentials/tunnel, update recovery config with before/atomic rollback evidence, then coordinate University API and Hosting-only release.
+- [ ] Proceed with the authorized merge and supported coordinated API/Hosting release, satisfying actual enforced checks and artifact/runtime integrity. Refresh Graphify only when relevant. Preserve live gates, credentials, tunnel and necessary recovery/rollback evidence; track ordinary defects as follow-up.
 - [ ] Verify live API/SQL, anonymous denial, exact CORS, gate digest, static bytes, authenticated reports and actual new source-issue UI. Keep the new annual policy Draft if its source/publication guard still fails; code release is not policy activation.
 
 ## Execution state

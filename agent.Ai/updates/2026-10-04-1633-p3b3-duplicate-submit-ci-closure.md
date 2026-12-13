@@ -1,5 +1,8 @@
 # Agent Update — P3B3 AFC Duplicate-Submit Closure
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-04 16:33 UTC
 **Repository:** Alex1122341/Teaching-assignment-azure
 **Task status:** P3B3 code and exact-head CI accepted; branch remains unmerged and undeployed.

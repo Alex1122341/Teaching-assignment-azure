@@ -1,5 +1,8 @@
 # Beta release recheck and workbook reconciliation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner requested a fresh check, release of accepted code, and an update to the existing local Excel tracker. No product code changed.
 
 Fresh connected GitHub checks: main remains750db6e, PR107 merged; open PR search empty. Main push CI412/run38929699477 and runtime main CI410/run38927795356 succeeded. Main versus deployed ab8b587 differs only in the four closeout Markdown files. Public comparison at2026-10-16T16:36:59Z matched75/75 protected files against the verified ab8b587 artifact. Static and API artifact freezes passed. No accepted runtime delta required another Hosting publication.

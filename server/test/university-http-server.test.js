@@ -294,3 +294,21 @@ test('service port configuration fails closed outside the valid TCP range', () =
   }
 });
 
+
+test('malformed request target returns a bounded 400 instead of rejecting the request handler', async () => {
+  let calls = 0;
+  const server = createUniversityHttpServer({
+    runtime: async () => { calls++; return { status: 200, jsonBody: {} }; },
+    env: { ...TEST_RUNTIME_IDENTITY }
+  });
+  const receive = server.listeners('request')[0];
+  let status, payload;
+  const outgoing = {
+    writeHead(code) { status = code; },
+    end(body) { payload = body; }
+  };
+  await receive({ url: 'http://[', method: 'GET', headers: {} }, outgoing);
+  assert.equal(status, 400);
+  assert.equal(JSON.parse(payload).error.code, 'INVALID_REQUEST_TARGET');
+  assert.equal(calls, 0);
+});

@@ -1,5 +1,8 @@
 # B2B-PERF-PR — Server Timing Baseline Promotion / PR Gate
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-30
 **Branch:** `feature/beta-b2b-perf-server-timing`
 **Accepted runtime candidate:** `6bfd637af57955ded38e6a39d2c055bec67a0aa0`

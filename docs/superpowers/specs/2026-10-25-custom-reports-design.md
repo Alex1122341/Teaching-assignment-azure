@@ -1,5 +1,8 @@
 # Custom Reports23–25 — selectable sources, fields and filters
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Owner requirements and decision authority
 
 The owner confirmed Owner/administrator only for v1, selected-academic-year current records, and change history as an independent source. All three proposed report families must be available through selectable filters: Faculty annual workload, teaching/work details, and appointments/roles. Existing tracker23–25 also requires a typed AND/OR builder, approved source/field registry, ordered columns, preview, copy and CSV/XLSX with bounded authorized scope. Names follow the PAWS Constitution.

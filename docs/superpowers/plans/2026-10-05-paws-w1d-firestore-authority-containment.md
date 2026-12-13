@@ -1,5 +1,8 @@
 # PAWS P0 W1D Firestore Authority Containment Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** execute this plan inline in the existing W1D worktree. Each behavior change uses a verified failing test before implementation.
 
 **Goal:** Contain browser Firestore mutation authority for Beta business domains that are canonical in VetMed-Ops SQL, while preserving explicitly separate Firebase identity and Firestore-only functions.

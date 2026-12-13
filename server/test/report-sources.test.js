@@ -58,3 +58,9 @@ test('history reuses authorized pages, preserves raw From/To and carries origina
  const result=await source.load({definition:d,uid:'owner',token:'credential'});assert.equal(result.tables.history.rows.length,2);assert.equal(result.tables.history.rows[0].fromValue,'Alex Example');assert.equal(result.tables.history.rows[0].toValue,'Example, Alex');assert.equal(result.tables.history.rows[0].actor,'Owner, Pat');assert.equal(result.expiresAt,'2026-10-25T23:00:00.000Z');
  assert.deepEqual(calls[0],{token:'credential',input:{scope:'dashboard',academicYear:'2026-27',start:'2026-10-01',end:'2026-11-01'}});assert.deepEqual(calls[1].input,{snapshot:'opaque',offset:1});assert.equal(h.calls.length,0,'history cannot load the private roster or unrelated sources');
 });
+
+test('schedule reports do not treat mixed-precision zero-length intervals as verified source time',async()=>{
+ const h=fixture();Object.assign(h.data.sessions[0],{startTime:'09:00',endTime:'09:00:00'});h.data.activities[0].timeEvidence=[{date:'2026-10-02',startTime:'09:00',endTime:'09:00:00'},{date:'2026-10-03',startTime:'09:00',endTime:'09:00:01'}];
+ const result=await h.source.load({definition:definition(),uid:'owner',token:'token'});const teaching=result.tables.schedule.rows.find(r=>r.sourceKind==='Teaching'),work=result.tables.schedule.rows.find(r=>r.type==='Rotation participant');
+ assert.equal(teaching.timeDisplay,null);assert.match(teaching.timeStatus,/Needs Review/);assert.match(work.timeStatus,/Needs Review/);assert.doesNotMatch(work.timeEvidence,/2026-10-02/);assert.match(work.timeEvidence,/2026-10-03/);
+});

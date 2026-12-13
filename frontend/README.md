@@ -1,5 +1,8 @@
 # Browser application source
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 | Folder | Responsibility |
 | --- | --- |
 | pages/ | Timetable, Faculty Dashboard, Teaching Assignments, account and password pages |

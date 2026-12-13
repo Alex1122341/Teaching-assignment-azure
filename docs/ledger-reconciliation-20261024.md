@@ -1,5 +1,8 @@
 # Progress ledger reconciliation — 2026-10-24
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Scope and authority
 
 The owner's local workbook is `PAWS任务进度.xlsx`, with 39 task rows and 43 acceptance rows. Its previous status date was October 21. This reconciliation continues the explicitly selected **Teaching-assignment-azure / Beta** work. The downloaded `Teaching-assignment-main` folder is preserved; its separate Pages/Firestore instructions do not replace this repository's University SQL architecture.

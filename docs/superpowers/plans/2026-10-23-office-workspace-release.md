@@ -1,5 +1,8 @@
 # Office workspace integrated release implementation plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Use superpowers:executing-plans, sequential implementation and one fresh whole-branch review. The owner explicitly chooses recommended routine options and continuous execution; do not pause for routine plan approval.
 
 **Goal:** Complete Dashboard/Assignments navigation and produce an integrated, reviewable candidate meeting merge/release gates.

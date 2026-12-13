@@ -1,5 +1,8 @@
 # Scheduling Tasks release preparation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Candidate and prerequisites
 
 Product `a3dd9ca9e5324cc6889d09c7a0a1ad08993c8bca`; draft PR100 depends on Calendar PR98 and ADFA PR99. The candidate is not deployed. A dedicated least-privilege University Windows service identity is unavailable; the present db_owner identity is not an approved exception. Final whole-repository/emulator CI, reviewed freeze promotion and exact-head artifact verification must pass before candidate acceptance. Merge and live activation need their own authorization.

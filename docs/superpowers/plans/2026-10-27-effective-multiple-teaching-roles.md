@@ -1,5 +1,8 @@
 # Effective Multiple Teaching Roles Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: use superpowers:executing-plans. The owner chose sequential implementation and independent final review; do not dispatch implementation agents or restart grilling.
 
 **Goal:** A Faculty account can concurrently exercise explicitly granted, dated HICC/course and VISC/area responsibilities without gaining unrelated access.

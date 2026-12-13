@@ -1,5 +1,8 @@
 # Scheduling Tasks candidate freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: `a3dd9ca9e5324cc6889d09c7a0a1ad08993c8bca`. Previous immutable ADFA product: `0f81c3e0b7e63a9b9357755b7e957406018894fd`.
 
 Whole-feature review of b53c23e..277a51c found four Important issues. The native fix pass reproduced each before implementation: SQL run38771404030/job116547858078 failed on related-course discovery and empty-assignment review reuse; browser tests failed on invisible facets and absent server years, and the shipped timetable adapter returned stale cached data. Product a3dd9ca passes actual SQL run38771955259/job116549777131, including supported replacement, support Undo, unresolved identity changes, transaction rollback, seven observed lock waits and guarded migration rollback. Browser/real-adapter tests9/9; client/timetable regression95pass with7 explicit browser-lane skips; server610pass with3 explicit SQL-environment skips. Full root and emulator acceptance follow the separate governance review and are required before candidate completion.

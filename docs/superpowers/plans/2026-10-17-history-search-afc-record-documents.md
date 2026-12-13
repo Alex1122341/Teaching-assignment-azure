@@ -1,5 +1,8 @@
 # History Search and AFC Record Originals Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Use superpowers:executing-plans sequentially; one independent whole-branch review at the end.
 
 **Goal:** Make year-scoped history easy to scan/search, supply a usable CCC template and tie optional archived AFC PDFs to records with own-faculty downloads.

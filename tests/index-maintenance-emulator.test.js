@@ -1,11 +1,12 @@
 'use strict';
+const {historicalIndex}=require('./helpers/historical-firestore-client');
 const {historicalFirestoreRules}=require('./helpers/historical-firestore-rules');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const {test,before,after,beforeEach}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const api=require('../frontend/scripts/index-maintenance.js');
+const api=historicalIndex('index-maintenance.js');
 
 const PROJECT_ID='demo-ucvm-derived-index';
 const enabled=!!process.env.FIRESTORE_EMULATOR_HOST;

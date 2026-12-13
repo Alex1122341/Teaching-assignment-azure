@@ -1,10 +1,11 @@
 'use strict';
+const {historicalClient,historicalIndex}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const ui=require('../frontend/scripts/derived-index-health.js');
+const ui=historicalIndex('derived-index-health.js');
 const root=repositoryPath(__dirname,'..');
 const read=name=>fs.readFileSync(repositoryPath(root,name),'utf8');
 
@@ -38,11 +39,11 @@ test('the retired Faculty Database view and derived-index health card are gone f
  assert.equal(html.includes('derived-index-health.js'),false);
  assert.equal(html.includes('index-maintenance.js'),false);
  const manifest=JSON.parse(read('tools/static-assets.json'));
- for(const name of ['derived-index-health.js','index-maintenance.js'])assert.ok(manifest.includes(name),name);
+ for(const name of ['derived-index-health.js','index-maintenance.js'])assert.ok(!manifest.includes(name),name);
 });
 
 test('runtime separates read-only verify from full rebuild',()=>{
- const js=read('derived-index-health.js');
+ const js=historicalClient('derived-index-health.js');
  assert.match(js,/verifyDerivedIndexes\(db\)/);
  assert.match(js,/rebuildDerivedIndexes\(db,actor\)/);
 });

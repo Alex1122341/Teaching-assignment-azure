@@ -234,3 +234,36 @@ test('separate workflow is manual-only, dry at default, and environment-protecte
   assert.ok(text.indexOf('Verify independent environment approval') < text.indexOf('secrets.FIREBASE_SERVICE_ACCOUNT_TESTER_TEACHING'));
   assert.match(text, /"\$firebase" deploy --only hosting/);
 });
+
+test('current recovery pair rebuilds the real Hosting files and rejects another API or release', () => {
+  const { approvedPair, verifyPair, sourceMaterial } = require('../tools/recovery/firebase-origin-recovery');
+  const policy = structuredClone(approvedPair);
+  verifyPair(policy);
+  const material = sourceMaterial(policy);
+  assert.equal(material.files.size, 87);
+  assert.equal(digest(material.files.get('timetable.js')), 'ddf03bb64e5330a53d2834f4760730a407ec8cbd9ca0b363b471ecc3ff161e59');
+  for (const [section, key] of [['source', 'commit'], ['runtime', 'release'], ['runtime', 'gate'],
+    ['source', 'buildReceiptSha256'], ['source', 'hostingVersion'], ['source', 'hostingRelease']]) {
+    const altered = structuredClone(policy);
+    altered[section][key] = '0';
+    assert.throws(() => verifyPair(altered), /pinned/);
+  }
+});
+
+test('read-only inspection binds the public origin file before sending any API request', async () => {
+  const { readLiveOrigin } = require('../tools/recovery/firebase-origin-recovery');
+  const bytes = Buffer.from("apiOrigin: '" + oldOrigin + "'");
+  const read = async () => new Response(bytes);
+  assert.equal(await readLiveOrigin(digest(bytes), read), oldOrigin);
+  await assert.rejects(readLiveOrigin('0'.repeat(64), read), /digest/);
+  const bad = Buffer.from("apiOrigin: 'https://example.invalid'");
+  await assert.rejects(readLiveOrigin(digest(bad), async () => new Response(bad)));
+});
+
+test('the default dispatch checks Live without creating or publishing a rotation', () => {
+  const workflow = fs.readFileSync(path.join(__dirname, '../.github/workflows/firebase-hosting-origin-recovery.yml'), 'utf8');
+  assert.match(workflow, /prepare_rotation:[\s\S]*?default: false/);
+  assert.match(workflow, /if \[\[ "\$PREPARE_ROTATION" != true \]\]; then\s+node .* verify-live\s+exit 0/);
+  assert.equal(workflow.split('if: ${{ inputs.prepare_rotation }}').length - 1, 3);
+  assert.ok(workflow.includes('if: ${{ inputs.prepare_rotation && inputs.publish }}'));
+});

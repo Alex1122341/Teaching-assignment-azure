@@ -1,5 +1,8 @@
 # PAWS UI design and staged audit
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 ## Scope and delivery boundary (2026-10-23)
 
 The comprehensive UI brief is implemented in coherent reviewable phases. This first phase establishes shared tokens and improves the Teaching Schedule filter region and HICC–CC / VISC directories. It does not claim a completed visual audit of every authorized dashboard tab. Five actual HTML routes and their source components were inspected; rendered verification is recorded separately below. The repository is `Alex1122341/Teaching-assignment-azure`, branch `feat/paws-office-ui-20261023`, based on accepted main `9734d2d`. Open PR #125 is isolated infrastructure work and must not be mixed into this UI branch. Firebase Hosting/Auth → University API → SQL remains the architecture. No automatic merge or production deployment is authorized by this UI brief.

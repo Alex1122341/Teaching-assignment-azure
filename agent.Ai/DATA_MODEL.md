@@ -1,5 +1,8 @@
 # PAWS Beta Data Model — current 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Source:** Beta main 0d4b4d9, migrations in database/azure-sql/001–063 and reviewed API/repositories. This is a conceptual inventory of SQL definitions and live domain provenance, **not** a fresh live SQL INFORMATION_SCHEMA audit. Historical early table counts and Firestore inventories are retained in dated updates / Git history and must not be assumed current.
 
 ## 1. SQL location / domains
@@ -79,7 +82,7 @@ See server/src/data/sql-doe-* repositories and server/src/doe/* services for exa
 - Working Session != Published teaching-assignment release. TA finalization != publication; SWAP request/approval != a HICC/VISC package review.
 - Recorded DOE != calculated candidate preview. Draft version != Active policy. Target DOE != actual assigned DOE.
 - AFC binary availability != AFC reason. Soft cancellation != hard database deletion. LAB metadata != student roster; unknown group/rotation remains absent.
-- 2026-10-15 Draft PR #98 adds proposed Calendar working activities with staging and exact AFC source counterpart migration; **not yet part of main or applied to the live SQL database**.
+- Calendar activity SQL scripts 038–041 do not prove live application or authorize deletion of AFC source counterparts.
 
 ## 8. Source migration trail
 

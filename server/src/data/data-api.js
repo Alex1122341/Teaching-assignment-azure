@@ -10,7 +10,6 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 const SESSION_EDIT_FIELDS = new Set(['date', 'startTime', 'endTime', 'courseCode', 'sessionType', 'topic', 'room']);
 const SESSION_CREATE_FIELDS = new Set(['academicYear', 'curriculumYear', 'courseCode', 'sessionType', 'date', 'startTime', 'endTime', 'topic', 'room', 'assignments']);
 const SESSION_ASSIGNMENT_FIELDS = new Set(['facultyId', 'teachingRole']);
-const SESSION_CREATE_TYPES = new Set(['LEC', 'LAB', 'SRL', 'Quiz/Midterm', 'OSCE', 'Exam']);
 const SESSION_BATCH_MAX_ROWS = 200;
 const SESSION_CREATE_SQL_ERRORS = new Map([
   [51250, { status: 400, code: 'INVALID_SESSION_VALUES' }],
@@ -29,6 +28,7 @@ const SESSION_ASSIGNMENT_SQL_ERRORS = new Map([
   [56551, { status: 422, code: 'FACULTY_START_DATE_CONFLICT' }]
 ]);
 const { writeDisabled } = require('./write-gates');
+const { sessionTimeKey, validSessionInterval } = require('../domain/session-time');
 
 const result = (status, body) => ({ status, body });
 const text = value => (value === null || value === undefined ? '' : String(value).trim());
@@ -56,9 +56,7 @@ function validateSessionEdit(sessionId, patch) {
     const { startTime: start, endTime: end } = patch;
     if (start === null || end === null) {
       if (start !== null || end !== null) return 'INVALID_SESSION_INTERVAL';
-    } else if (typeof start !== 'string' || typeof end !== 'string' ||
-      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(start) ||
-      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(end) || start >= end) {
+    } else if (!validSessionInterval(start, end)) {
       return 'INVALID_SESSION_INTERVAL';
     }
   }
@@ -87,11 +85,9 @@ function validateSessionCreate(session) {
   if (!academicYearMatchesDate(session.academicYear, session.date)) return 'INVALID_SESSION_ACADEMIC_YEAR';
   if (!['1', '2', '3', '4'].includes(String(session.curriculumYear))) return 'INVALID_CURRICULUM_YEAR';
   if (typeof session.courseCode !== 'string' || !session.courseCode.trim() || session.courseCode.trim().length > 32) return 'INVALID_COURSE_CODE';
-  if (!SESSION_CREATE_TYPES.has(session.sessionType)) return 'INVALID_SESSION_TYPE';
+  if (!SESSION_TYPES.has(session.sessionType)) return 'INVALID_SESSION_TYPE';
   if (!validDate(session.date) || !academicYearMatchesDate(session.academicYear, session.date)) return 'INVALID_SESSION_DATE';
-  if (typeof session.startTime !== 'string' || typeof session.endTime !== 'string' ||
-      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(session.startTime) ||
-      !/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(session.endTime) || session.startTime >= session.endTime) return 'INVALID_SESSION_INTERVAL';
+  if (!validSessionInterval(session.startTime, session.endTime)) return 'INVALID_SESSION_INTERVAL';
   if (typeof session.topic !== 'string' || !session.topic.trim() || session.topic.length > 4000) return 'INVALID_SESSION_TOPIC';
   if (session.room !== undefined && session.room !== null && (typeof session.room !== 'string' || session.room.length > 256)) return 'INVALID_SESSION_ROOM';
   if (session.assignments !== undefined && !Array.isArray(session.assignments)) return 'INVALID_SESSION_ASSIGNMENTS';
@@ -111,12 +107,8 @@ function validateSessionCreate(session) {
 }
 
 function sessionDuplicateKey(session) {
-  const timeKey = value => {
-    const [hour, minute, second = '00'] = value.split(':');
-    return `${hour.padStart(2, '0')}:${minute}:${second.padStart(2, '0')}`;
-  };
-  return [session.academicYear, session.courseCode.trim().toUpperCase(), session.date, timeKey(session.startTime),
-    timeKey(session.endTime), session.sessionType, session.topic.trim().toLocaleLowerCase('en')].join('\u001f');
+  return [session.academicYear, session.courseCode.trim().toUpperCase(), session.date, sessionTimeKey(session.startTime),
+    sessionTimeKey(session.endTime), session.sessionType, session.topic.trim().toLocaleLowerCase('en')].join('\u001f');
 }
 
 function validateSessionBatch(payload) {

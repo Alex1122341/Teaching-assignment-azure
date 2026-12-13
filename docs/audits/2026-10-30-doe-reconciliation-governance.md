@@ -1,5 +1,8 @@
 # Verified DOE reconciliation — separate freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: `079655e1d81c7240a70d6b2f70b669ba308111b0`.
 Previous immutable anchor: `09ae583238f5be04627ea41c8895614b82c97e19`.
 Environment: PAWS Beta / University SQL / Firebase Hosting.

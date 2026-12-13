@@ -1,5 +1,8 @@
 # Calendar empty range acceptance correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 During owner-directed actual Beta acceptance before Hosting publication, accepted API9eb03c2 and SQL038–043 returned a503 for an authorized empty Calendar range. Trusted SQL reproduction returned `{"activities":null,"nextCursor":null,"facultyKeys":null}`. Capabilities and scheduling Tasks read succeeded; the real Tasks total was907. No actual working activities have been imported. Existing public static remains ca465bf while acceptance is open.
 
 ## RED and bounded fix

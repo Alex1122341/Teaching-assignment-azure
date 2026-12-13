@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       source_run_id:
-        description: Successful Azure Beta Build push run ID from main
+        description: Successful PAWS Beta Build push run ID from main
         required: true
         type: string
       commit_sha:
@@ -92,7 +92,7 @@ jobs:
           const original=api.baselineRuntimeFiles({root,baselineCommit:oldSha}).sort();
           const proposed=api.baselineRuntimeFiles({root,baselineCommit:newSha}).sort();
           if(JSON.stringify(original)!==JSON.stringify(proposed))throw Error('Protected API inventory changed');
-          const protectedApi=[...new Set([...original,...api.BUILD_DEFINITION_FILES,...api.REPOSITORY_INPUT_FILES])];
+          const protectedApi=[...new Set([...original,...api.BUILD_DEFINITION_FILES,...api.NATIVE_BUILD_FILES,...api.REPOSITORY_INPUT_FILES])];
           execFileSync('git',['diff','--quiet',oldSha,newSha,'--',...protectedApi],{cwd:root,stdio:'pipe'});
           console.log('STATIC_ONLY_API_SOURCE_IDENTICAL: '+protectedApi.length+' paths');
           NODE

@@ -1,5 +1,8 @@
 # Agent Update — PR73 controller limit and capability correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-16  
 **Agent/model:** Codex  
 **Repository:** Alex1122341/Teaching-assignment-azure  

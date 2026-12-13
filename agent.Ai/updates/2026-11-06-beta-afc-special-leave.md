@@ -1,5 +1,8 @@
 # Beta Special Leave and surname-sorted Faculty Lookup
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date** 2026-11-06  
 **Beta PR** [#164](https://github.com/Alex1122341/Teaching-assignment-azure/pull/164)  
 **Source** [Testing PR #115](https://github.com/UCVM-Teaching-Assignment/Teaching-assignment/pull/115) at `e8d7320619e363dbc1b1f84d84b53e15d71e724c`

@@ -1,5 +1,8 @@
 # PAWS DOE Data Lineage and Calculation Mapping
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Verified from Beta main:** ff3a247f584a8417c3c290b0482d0cccbe0f00b4 (2026-10-15). **Last documented deployed API/Hosting:** ca465bf1401b457ca3b74048cfaf170bedc7694a (2026-10-14). This is source review, not a fresh SQL Active-policy or live Faculty-data query.
 
 ## 1. Three distinct current calculations

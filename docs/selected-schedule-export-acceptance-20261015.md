@@ -1,5 +1,8 @@
 # Task03 selected schedule export — acceptance record
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Scope and authority
 
 Owner approved the bounded design and TDD seams after the six-part repository review in selected-schedule-export-review-20261015.md. Later owner authorized acceptance then release, confirmed the dedicated University runtime account remains unavailable, and directed independent acceptance first. Frontend server migration is deferred; current Firebase frontend acceptance/publication is allowed. Latest owner instruction removes the dedicated-account prerequisite for this Beta milestone and directs release once acceptance passes. This record is candidate evidence, not live acceptance or publication.

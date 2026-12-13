@@ -1,5 +1,8 @@
 # WS5A review and browser acceptance
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Scope: canonical scheduling/time semantics and explicit ADFA conflict overrides.
 This does not implement WS5B ADC/LAB roles or multi-office routing.
 

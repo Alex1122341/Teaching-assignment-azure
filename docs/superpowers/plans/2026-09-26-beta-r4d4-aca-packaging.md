@@ -1,5 +1,8 @@
 # BETA-R4D-4 ACA Packaging Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task.
 
 **Goal:** Prepare a locally testable Azure Functions Node.js 22 container package with a fail-closed UAMI SQL adapter, without any Azure deployment or live data mutation.

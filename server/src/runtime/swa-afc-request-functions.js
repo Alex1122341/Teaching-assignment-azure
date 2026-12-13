@@ -1,5 +1,5 @@
 'use strict';
-const { apiResponse, bearer, invalidJson, methodNotAllowed } = require('./http-route');
+const { apiResponse, bearer, invalidJson, methodNotAllowed, serviceUnavailable } = require('./http-route');
 
 const AFC_REQUESTS_PATH = '/api/v1/afc-requests';
 const AFC_WRITE_CAPABILITIES_PATH = '/api/v1/afc-requests/write-capabilities';
@@ -62,7 +62,7 @@ function createAfcRequestFunctions({ api }) {
 
       return { status: 404, jsonBody: { error: { code: 'NOT_FOUND', message: 'Route not found.' } } };
     } catch (_) {
-      return { status: 503, jsonBody: { error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' } } };
+      return serviceUnavailable();
     }
   };
 }

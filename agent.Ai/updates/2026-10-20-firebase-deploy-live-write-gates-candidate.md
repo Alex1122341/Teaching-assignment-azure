@@ -1,5 +1,8 @@
 # PAWS Firebase Hosting default release gate repair — 2026-10-20
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Why
 
 The existing University API at `6bc6a640986e2aebf4b3084cde43addedd8a9593` reported enabled DOE Admin / DOE Policy Publish / DOE Recalculate gates. Normal Firebase Hosting release workflow enforces disabled DOE gates, contradicting the current authorized runtime. Never change operational gates merely to satisfy outdated pipeline assertions.

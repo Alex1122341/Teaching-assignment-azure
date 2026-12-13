@@ -1,3 +1,4 @@
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,7 +15,7 @@ test('Firestore persistence is enabled through the shared initializer', () => {
 
 test('the main timetable shares visible snapshots and the profile read with the approval workflow', () => {
   const page = read('timetable.js');
-  const workflow = read('approval-workflow.js');
+  const workflow = historicalClient('approval-workflow.js');
   assert.match(page, /UCVM_PAGE_DATA/);
   assert.match(page, /ucvm:sessions-updated/);
   assert.match(page, /ucvm:faculty-updated/);
@@ -69,10 +70,10 @@ test('legacy faculty admin enhancement contains no local DOE calculation or pers
   assert.doesNotMatch(source, /UCVM_ADMIN_DATA|onSnapshot|firestore|collection\(|doeCredit|doeRate\s*\*/i);
 });
 
-test('audit details remain a read helper while canonical browser audit writes are removed',()=>{
+test('the shared identity helper no longer queries audit logs or writes history',()=>{
  const access=read('faculty-access.js'),timetable=read('timetable.js'),admin=read('faculty-admin.js');
  assert.doesNotMatch(access,/patchRecent|waitClosed|new MutationObserver\(inspect\)/);
  assert.doesNotMatch(timetable,/UCVM_AUDIT_DETAILS\.diff/);
- assert.match(access,/async function logs\(/);
+ assert.doesNotMatch(access,/async function logs\(|db\.collection\(/);
  assert.equal(admin.includes('UCVM_AUDIT_DETAILS'),false,'the read-only Dashboard has no audit-write path');
 });

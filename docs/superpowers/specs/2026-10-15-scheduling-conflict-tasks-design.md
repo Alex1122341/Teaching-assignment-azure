@@ -1,5 +1,8 @@
 # Task 02 — Scheduling conflicts in PAWS Tasks
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: written design approved by owner on 2026-10-15, including ADFA-only review authority. Approval permits implementation planning; no release authorization.
 
 Repository: Alex1122341/Teaching-assignment-azure (Beta). Branch: feat/scheduling-conflict-tasks-20261015. Starting commit: b53c23e1621c6a98c2d9b4c62198fdefdebeaf0f, stacked on PR99 and PR98.

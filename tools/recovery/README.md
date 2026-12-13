@@ -1,5 +1,8 @@
 # PAWS restart recovery
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 Windows PowerShell5.1 scripts for the existing approved University runtime identity. They restore reviewed processes after Saturday restarts, preserve authentication, SQL TLS and all write gates, and refuse to replace an unknown listener. They do not migrate data, publish Hosting, store Firebase credentials or change account permissions.
 
 ## What is automatic

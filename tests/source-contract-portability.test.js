@@ -1,4 +1,5 @@
 'use strict';
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 // BETA-R4D-10C — source-contract extraction must be line-ending agnostic.
 //
@@ -66,7 +67,7 @@ test('the retired LF-only literal is no longer relied upon anywhere', () => {
 });
 
 test('the real approval-workflow.js contract extracts identically under both newline styles', () => {
-  const source = read('approval-workflow.js');
+  const source = historicalClient('approval-workflow.js');
   const fromCheckout = functionBody(source, 'function openFacultySession(s)');
   const fromLf = functionBody(toLf(source), 'function openFacultySession(s)');
   assert.ok(fromCheckout, 'the checkout must extract');
@@ -76,7 +77,7 @@ test('the real approval-workflow.js contract extracts identically under both new
 });
 
 test('the extracted body still proves the original faculty-swap source contract', () => {
-  const source = read('approval-workflow.js');
+  const source = historicalClient('approval-workflow.js');
   for (const view of [source, toLf(source), toCrlf(toLf(source))]) {
     const slice = functionBody(view, 'function openFacultySession(s)');
     assert.ok(slice, 'extraction must succeed for every newline style');

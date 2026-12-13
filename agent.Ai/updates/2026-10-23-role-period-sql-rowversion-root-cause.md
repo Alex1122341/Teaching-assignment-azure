@@ -1,5 +1,8 @@
 # Agent Update — Role Appointment SQL rowversion source fix
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-23
 **Repository:** Alex1122341/Teaching-assignment-azure
 **Baseline:** merged main 49f34d0a3bdc1412439d05f2cf5476634f8d1cc8

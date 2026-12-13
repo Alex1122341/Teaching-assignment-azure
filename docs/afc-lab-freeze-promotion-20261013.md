@@ -1,5 +1,8 @@
 # AFC and LAB immutable freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product anchor: `fb2c625745957fa7d9990033f15a7b1ef91974a5`.
 Previous anchor: `277c3cdfb1b9aa4cb9002f686a76a29a73a7f57b`.
 

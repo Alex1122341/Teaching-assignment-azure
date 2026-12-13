@@ -1,5 +1,8 @@
 # P0 W1E — Identity authority and SQL permission contract
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Status:** W1E local implementation proposal; no production policy/configuration change.
 **Source branch/base:** `feature/beta-w1e-identity-runtime-least-privilege` from W1D `2d40117eb34ce309826a0e0d357b694fcf86801a`.
 **Authority decision:** SQL API business authority is `paws.UserProfile.BaseRole`; Firebase Auth proves identity only. Firestore user role fields can support separate Firestore/account/UI features, never SQL API authorization.

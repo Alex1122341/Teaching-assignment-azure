@@ -1,5 +1,8 @@
 # Custom reports23–25 — candidate freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product `a0c1adebf858fe54b632b71930622572ebddc90e`, based on published main `c0970cafddb53187906ba3257cfa81c9d31293eb`. This is candidate governance, not deployment evidence.
 
 Independent Spec and Standards whole-branch reviews found duplicate JSON keys, mixed unresolved instructor omission, fallback-name reversal and a shared focus-token breach. Each was reproduced and fixed in one pass;96 focused regressions pass. Dashboard160 tests and pre-fix full server900pass/0fail/4skip were run; final full checks and release acceptance remain required.

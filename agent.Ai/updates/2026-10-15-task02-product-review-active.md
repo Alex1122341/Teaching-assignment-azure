@@ -1,5 +1,8 @@
 # Task02 product implementation and independent review
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Date: 2026-10-15. Repository: Alex1122341/Teaching-assignment-azure.
 
 Owner approved written design and implementation plan, selecting native sequential implementation and independent review. Branch feat/scheduling-conflict-tasks-20261015; draft PR100 https://github.com/Alex1122341/Teaching-assignment-azure/pull/100 stacked on99/98. Review base b53c23e1621c6a98c2d9b4c62198fdefdebeaf0f. Product UI/API head277a51c05cd4674cc9e1e6c5ecb9264926ce549e. No new live operation or merge/release authorization.

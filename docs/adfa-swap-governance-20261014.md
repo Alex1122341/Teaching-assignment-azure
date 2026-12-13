@@ -1,5 +1,8 @@
 # ADFA SWAP candidate freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: `0f81c3e0b7e63a9b9357755b7e957406018894fd`. Previous immutable Calendar product: `7526e86f295de062c228fb1ddee2f007706285c2`.
 
 Independent whole-feature product review and the focused fix-pass reviews returned Ready; all findings were reproduced and resolved as recorded in adfa-swap-review-20261014.md. This separate governance change updates only the shared immutable anchor, reporting hashes, exact coverage/delta assertions, the deployment anchor expectation and the documented asset count.

@@ -183,3 +183,10 @@ test('Windows SQL pool receives trusted connection and strict TLS settings', asy
   assert.match(received.connectionString, /Driver=\{ODBC Driver 18 for SQL Server\}/);
   assert.match(received.connectionString, /Trusted_Connection=Yes/);
 });
+
+test('retired Azure Managed Identity is rejected, never silently replaced by a different connection mode', () => {
+  assert.throws(
+    () => buildSqlConnectionConfig({ connectionString: endpoint, driver: 'tedious', miClientId }),
+    /PAWS_SQL_MI_CLIENT_ID is retired/
+  );
+});

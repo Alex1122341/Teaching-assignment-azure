@@ -70,3 +70,4 @@ test('automatic retry uses one bounded delay and rechecks the signed-in user', (
   assert.match(body, /auth\?\.currentUser[\s\S]*auth\.currentUser\.uid===user\.uid/);
   assert.doesNotMatch(body, /setInterval|while\s*\(/);
 });
+test('Other Office uses the ordinary index bootstrap and does not redirect to another timetable',async()=>{const src=sourceFunction('timetable.js','finishBootstrapForUser');let called=0;const context=vm.createContext({bootstrapForUser:async()=>{called++;},location:{replace(){throw Error('Unexpected redirect');}}});await vm.runInContext(src+';finishBootstrapForUser({uid:"fixture"},{});',context);assert.equal(called,1);const body=sourceFunction('timetable.js','bootstrapForUser');assert.match(body,/subscribeSessions\(\)/);assert.doesNotMatch(body,/published-office-timetable|return 'published-office'/);});

@@ -1,5 +1,8 @@
 # Role & Appointment active-period version compatibility — 2026-10-23
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Observed error
 
 The administrator Role & Appointment dialog surfaced **“Reload this appointment before editing.”**. In `server/src/data/dashboard-api.js` that is HTTP 400 `INVALID_ROLE_VERSION`: the request reached server authorization but its `expectedVersion` did not match the API's exact `0x` + 16 hexadecimal characters. It is **not** the SQL optimistic-lock conflict, which returns HTTP 409 `STALE_ROLE_PERIODS`.

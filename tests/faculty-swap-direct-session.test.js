@@ -1,3 +1,4 @@
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -7,7 +8,7 @@ const {functionBody}=require('../test-support/source-contract.js');
 const read=name=>fs.readFileSync(repositoryPath(root,name),'utf8');
 
 test('assigned faculty replacement uses the live session object already owned by the session modal',()=>{
- const src=read('approval-workflow.js');
+ const src=historicalClient('approval-workflow.js');
  const slice=functionBody(src,'function openFacultySession(s)');
  assert.ok(slice,'openFacultySession must exist');
  const body=slice.body;
@@ -17,7 +18,7 @@ test('assigned faculty replacement uses the live session object already owned by
 });
 
 test('replacement button is not intercepted by a second session-resolution listener',()=>{
- const src=read('faculty-swap-handoff.js');
+ const src=historicalClient('faculty-swap-handoff.js');
  assert.doesNotMatch(src,/#workflow-self-swap/);
  assert.doesNotMatch(src,/stopImmediatePropagation/);
 });

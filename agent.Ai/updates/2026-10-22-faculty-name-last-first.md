@@ -1,5 +1,8 @@
 # PAWS Beta faculty-name presentation-only promotion — 2026-10-22
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Repository: `Alex1122341/Teaching-assignment-azure`
 - Base: `main` at `924cc6761a3b2dfba4f19c2df912436cbd965b43`.
 - Branch: `feature/faculty-display-last-first-20261022`

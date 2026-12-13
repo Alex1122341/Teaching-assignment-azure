@@ -1,10 +1,13 @@
 # PR #171 ? independent University UAT entry gates (2026-11-25)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Release state
 
 Draft only. Approved freeze anchor remains 343f04b06f7360d0b5ee3b1ab0c9d8bda4a6ded8. No permission, production schema, deployment or release-gate changes authorized. Round 19 verified 18/18 isolated Calendar browser cases, the deliberate ADC 403, SQL identity 20/20, Tasks read scope/pagination, 17 generic annual DOE reference cases and cleanup. [Round 19 evidence](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/45721042463/job/139579139114). Pending workflow data was tested using unit fixtures only. It is not real University identity or all-page UAT. New Owner directory candidate and SQL073 need independent review and acceptance. [Round 19 full CI](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/45721042420/job/139579138737) failed 59 tests, including the independent login source-window assertion, not solely freeze drift.
 
-## Entry conditions (must all be evidenced before Dot begins actual UAT)
+## Entry conditions for the original isolated University UAT exercise (not standing Beta release gates)
 
 | Gate | Required evidence | Latest established gap / responsible party |
 |---|---|---|
@@ -24,6 +27,6 @@ The current known University Staging endpoints are not accepted as available. Hi
 4. Verify Owner directory UI shows correct real test account email/name/status/link, search and pages, protected Developer, no non-Owner or inactive/revoked result; actual runtime lacks direct Email SELECT; no account or teaching writes during read-only tests. Separate approved migration/rollback receipt; no-store and no support impersonation. Existing shared service identity is a trusted API boundary, not independent per-user SQL authentication.
 5. Verify Availability, Scheduling Tasks empty/populated/filtered/role scopes, University Closures, Calendar notifications, and Select Sessions batch commit/rollback/stale/sessionals/audit using approved test write capabilities only. If a gate remains disabled, record blocked rather than opening it or claiming acceptance. Repeat post-commit DOE with actual runtime and annual policy, maximum allowed request and concurrent independent batches.
 6. Reconcile entire approved 2026-27 active annual rulebook (and any required next academic year) against versioned de-identified MASTER. Include all source types (LEC/SRL/LAB, CCC, rotation, graduate/IM/506, roles/other work), contracts, reserve, adjustments, mappings, exceptions, sessionals, unresolved records; check per-person/per-source totals, credits, annual totals and aggregation, before/after batch effects, rollback/no duplicate facts, audit and privacy. Record exact reference hash, rule version, expected vs actual, tolerance authorized by ADFAD and every unexplained discrepancy. The 17 generic preview cases and synthetic post-commit calculations do not establish this acceptance.
-7. Record pass/fail/blocked per role/scenario, exact version, timestamps, screenshots/logs with no real credentials or unnecessary private data. Preserve open defects. Independent Owner signoff and separate freeze/merge/deploy authorizations remain mandatory.
+7. Record pass/fail/blocked per role/scenario, exact version, timestamps, screenshots/logs with no real credentials or unnecessary private data. Preserve open defects. The original independent signoff and separate promotion/merge/deploy approval sequence is superseded as a standing internal requirement by root AGENTS.md; actual UAT isolation and security/data requirements remain applicable when running this exercise.
 
 No University environment is created or substituted with production by this checklist. The existing Runner/Firebase Emulator is useful integration evidence only.

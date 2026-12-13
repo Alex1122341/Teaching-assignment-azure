@@ -6,7 +6,7 @@ const read=p=>fs.readFileSync(repositoryPath(process.cwd(),p),'utf8');
 test('CCC schedule is available beside Faculty Dashboard with isolated modal',()=>{
  const html=read('index.html');assert.match(html,/faculty-dashboard-btn[^]*ccc-schedule-btn/);
  assert.match(html,/ccc-schedule-overlay/);assert.match(html,/ccc-schedule\.css/);assert.match(html,/ccc-schedule\.js/);
- assert.match(read('timetable.js'),/ccc-schedule-btn'\)\.classList\.toggle\('hidden', !currentUser\)/);
+ assert.match(read('timetable.js'),/ccc-schedule-btn'\)\.classList\.toggle\('hidden', !currentUser\|\|office\)/);
 });
 test('client and API route remain independent of Calendar activity self-only endpoint',()=>{
  const client=read('paws-data-client.js'),runtime=read('server/src/runtime/swa-sql-runtime.js');

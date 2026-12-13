@@ -1,5 +1,8 @@
 # Faculty UI and DOE Rule Book Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > Execute with superpowers:subagent-driven-development. Owner directed completion and publication without further design-stage pauses.
 
 **Goal:** Reference-like Lookup/Edit and functional structured annual DOE administration with manual signed adjustments retained.

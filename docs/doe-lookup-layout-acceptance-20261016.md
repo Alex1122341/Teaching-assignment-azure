@@ -1,5 +1,8 @@
 # Faculty Lookup teaching-summary layout follow-up
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 PR103 merged as `bfe175b7117e213b2dc954797074aad90a4061ce` after independent product/governance review and candidate CI401. Exact-main CI402 / run38914861058 passed root850/898, server609/613, emulator882/898 and governance60/60, with zero failures and explicit48/4/16/0 skips. The downloaded main artifact12051797951 has ZIP SHA256 `ac09d333d3f743b8ed77ea0f1ddfc6879d2ad8e60fe1b4a6db0fd56513db8bb8`; all153raw files match the accepted candidate. Its static/API freezes passed, and Hosting-only release succeeded. All75protected public assets matched that artifact byte-for-byte on2026-10-16.
 
 Actual authenticated Chrome showed the existing Active2026-27 rules read-only, preserved Faculty Working Activities, and rendered the source Worksheet plus31grouped teaching rows as the final profile section. The three intended headers and four totals are present, excluded non-teaching groups are absent, and the tab has no console errors. No Save Draft, Publish or Recalculate action was taken. However, visual inspection caught the new three-column table inheriting the old six-column table's1150px minimum width inside a793pxprofile. This displaced Calculated DOE beyond the visible profile and prevented final layout acceptance.

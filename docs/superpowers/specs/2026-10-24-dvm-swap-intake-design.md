@@ -1,5 +1,8 @@
 # DVM SWAP requirements and initial implementation
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Request and authority
 
 The Owner supplied two DVM Office screenshots (comparison dated 2026-09-25 and Topic Update & Swap Form), requesting a capability comparison and implementation of missing features where possible. Routine choices follow the Owner's standing recommendation/inline execution preference. The screenshots describe requested behavior, not proof of the currently deployed workflow. No production request, approval, email, role or SQL mutation is part of implementation acceptance.

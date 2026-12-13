@@ -1,5 +1,8 @@
 # P3 Stage A Activation Preparation Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Execute this plan inline, task by task, using TDD for new executable safeguards and `superpowers:verification-before-completion` before commit/push/report.
 
 **Goal:** Prepare a safe, branch-only Stage A activation package for accepted P3B4 while preserving the live VetMed-Ops and PAWS runtime.

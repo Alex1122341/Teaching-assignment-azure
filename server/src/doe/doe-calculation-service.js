@@ -1,6 +1,7 @@
 'use strict';
 
 const engine = require('../domain/doe-policy-engine');
+const { readMappingFacts } = require('./doe-mapping-facts');
 
 const text = value => value === null || value === undefined ? '' : String(value).trim();
 const normalized = value => text(value).toUpperCase();
@@ -10,22 +11,11 @@ function doeError(code, message, details = {}) {
   return Object.assign(new Error(message), { code, ...details });
 }
 
-function parseFactsJson(value) {
-  if (!value) return {};
-  if (typeof value === 'object' && !Array.isArray(value)) return value;
-  try {
-    const parsed = JSON.parse(value);
-    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
-  } catch (_) {
-    throw doeError('MAPPING_INVALID', 'The annual DOE mapping contains invalid facts.');
-  }
-}
-
 function findMapping(rows, value, fields) {
   const key = normalized(value);
   if (!key) return null;
   const matches = (rows || []).filter(row => row.enabled !== false &&
-    [...fields.map(field => row[field]), ...(parseFactsJson(row.mappingFactsJson || row.mappingFacts).aliases || [])]
+    [...fields.map(field => row[field]), ...(readMappingFacts(row).aliases || [])]
       .some(alias => normalized(alias) === key));
   if (matches.length > 1) throw doeError('MAPPING_AMBIGUOUS', 'More than one annual mapping uses this code or alias.', { value });
   return matches[0] || null;
@@ -40,7 +30,7 @@ function mappingFor(bundle, rule, facts) {
     if (!mapping || text(mapping.reviewStatus || 'approved') !== 'approved' || (text(rule.category).toLowerCase() === 'hicc' && mapping.hiccEligible !== true)) {
       throw doeError('COURSE_MAPPING_REQUIRED', `An approved annual Course Mapping is required for ${courseCode || 'this assignment'}.`, { courseCode });
     }
-    const enriched = { ...facts, ...parseFactsJson(mapping.mappingFactsJson || mapping.mappingFacts), courseCode: mapping.courseCode };
+    const enriched = { ...facts, ...readMappingFacts(mapping), courseCode: mapping.courseCode };
     if (mapping.unitCount !== null && mapping.unitCount !== undefined) enriched.units = Number(mapping.unitCount);
     if (mapping.curriculumStage) enriched.curriculumStage = mapping.curriculumStage;
     if (mapping.hiccEligible !== null && mapping.hiccEligible !== undefined) enriched.hiccEligible = mapping.hiccEligible === true;
@@ -52,7 +42,7 @@ function mappingFor(bundle, rule, facts) {
     if (!mapping || text(mapping.reviewStatus || 'approved') !== 'approved') {
       throw doeError('SUBJECT_MAPPING_REQUIRED', `An approved annual VISC Subject Mapping is required for ${subjectKey || 'this assignment'}.`, { subjectKey });
     }
-    const enriched = { ...facts, ...parseFactsJson(mapping.mappingFactsJson || mapping.mappingFacts), subjectKey: mapping.subjectKey };
+    const enriched = { ...facts, ...readMappingFacts(mapping), subjectKey: mapping.subjectKey };
     if (mapping.curriculumStage) enriched.curriculumStage = mapping.curriculumStage;
     if (mapping.developmentPhase) enriched.developmentPhase = mapping.developmentPhase;
     return { facts: enriched, mapping };
@@ -65,7 +55,7 @@ function enrichFromKnownMappings(bundle, facts) {
   const courseCode = text(facts.courseCode);
   const course = findMapping(bundle.courseMappings, facts.courseLabel, ['courseCode']) || findMapping(bundle.courseMappings, courseCode, ['courseCode']);
   if (course && text(course.reviewStatus || 'approved') === 'approved') {
-    enriched = { ...enriched, ...parseFactsJson(course.mappingFactsJson || course.mappingFacts), courseCode: course.courseCode };
+    enriched = { ...enriched, ...readMappingFacts(course), courseCode: course.courseCode };
     if (course.unitCount !== null && course.unitCount !== undefined) enriched.units = Number(course.unitCount);
     if (course.curriculumStage) enriched.curriculumStage = course.curriculumStage;
     if (course.hiccEligible !== null && course.hiccEligible !== undefined) enriched.hiccEligible = course.hiccEligible === true;
@@ -73,7 +63,7 @@ function enrichFromKnownMappings(bundle, facts) {
   const subjectKey = text(facts.subjectKey);
   const subject = findMapping(bundle.subjectMappings, subjectKey, ['subjectKey', 'subjectName']);
   if (subject && text(subject.reviewStatus || 'approved') === 'approved') {
-    enriched = { ...enriched, ...parseFactsJson(subject.mappingFactsJson || subject.mappingFacts), subjectKey: subject.subjectKey };
+    enriched = { ...enriched, ...readMappingFacts(subject), subjectKey: subject.subjectKey };
     if (subject.curriculumStage) enriched.curriculumStage = subject.curriculumStage;
     if (subject.developmentPhase) enriched.developmentPhase = subject.developmentPhase;
   }
@@ -83,7 +73,7 @@ function enrichFromKnownMappings(bundle, facts) {
 function mappingSnapshot(mapping) {
   if (!mapping) return null;
   const { mappingFactsJson, ...evidence } = mapping;
-  return { ...evidence, mappingFacts: parseFactsJson(mappingFactsJson) };
+  return { ...evidence, mappingFacts: readMappingFacts(mapping) };
 }
 
 function unresolvedMapping(bundle, facts) {

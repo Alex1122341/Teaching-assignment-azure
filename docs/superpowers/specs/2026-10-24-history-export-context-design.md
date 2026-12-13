@@ -1,5 +1,8 @@
 # History export errors preserve browsing context
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner direction: inspect the progress spreadsheet and continue unfinished work, selecting recommended routine options without another approval loop. This is the bounded UX-04/UX-05 correction discovered during live read-only History acceptance.
 
 ## Observed defect

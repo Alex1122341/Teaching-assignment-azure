@@ -6,21 +6,20 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
 const test = require('node:test');
 
-const buildScriptPath = repositoryPath(__dirname, '..', 'tools', 'build-swa-api.js');
+const buildScriptPath = repositoryPath(__dirname, '..', 'tools', 'build-university-api.js');
 
-test('SWA API builder copies locked package inputs, server source, and reviewed PDF into only its root bundle path', (t) => {
+test('University API builder copies locked package inputs, server source, and reviewed PDF into only its root bundle path', (t) => {
   const buildScript = fs.readFileSync(buildScriptPath, 'utf8');
-  assert.match(buildScript, /module\.exports\s*=\s*\{\s*buildSwaApi\s*\}/);
-  const { buildSwaApi } = require(buildScriptPath);
-  assert.equal(typeof buildSwaApi, 'function');
+  assert.match(buildScript, /module\.exports\s*=\s*\{\s*buildUniversityApi, universityApiInputs\s*\}/);
+  const { buildUniversityApi } = require(buildScriptPath);
+  assert.equal(typeof buildUniversityApi, 'function');
 
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p3b4-swa-api-bundle-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'p3b4-university-api-bundle-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 
-  const sourceDir = repositoryPath(root, 'swa-api');
+  const sourceDir = repositoryPath(root, 'server');
   const serverSourceDir = repositoryPath(root, 'server', 'src');
   const templateRelativePath = path.join('afc', 'assets', 'absence-from-campus-app.pdf');
   fs.mkdirSync(path.join(serverSourceDir, 'afc', 'assets'), { recursive: true });
@@ -29,18 +28,16 @@ test('SWA API builder copies locked package inputs, server source, and reviewed 
 
   fs.writeFileSync(path.join(sourceDir, 'package.json'), '{"name":"fixture-api"}\n');
   fs.writeFileSync(path.join(sourceDir, 'package-lock.json'), '{"name":"fixture-api","lockfileVersion":3}\n');
-  fs.writeFileSync(path.join(sourceDir, 'host.json'), '{"version":"2.0"}\n');
-  fs.writeFileSync(path.join(sourceDir, 'index.js'), 'module.exports = {};\n');
-  fs.writeFileSync(path.join(serverSourceDir, 'runtime', 'fixture.js'), 'module.exports = "copied";\n');
+  fs.writeFileSync(path.join(serverSourceDir, 'runtime', 'university-api.js'), 'module.exports = "copied";\n');
   const templateBytes = Buffer.from('%PDF-1.7 fixture template bytes');
   fs.writeFileSync(path.join(serverSourceDir, templateRelativePath), templateBytes);
 
   const expectedOutput = repositoryPath(root, '.azure-production', 'api');
-  const result = buildSwaApi({ root });
+  const result = buildUniversityApi({ root });
   assert.equal(path.resolve(result.output), path.resolve(expectedOutput));
-  assert.equal(fs.readFileSync(path.join(expectedOutput, 'package.json'), 'utf8'), '{"name":"fixture-api"}\n');
-  assert.equal(fs.readFileSync(path.join(expectedOutput, 'package-lock.json'), 'utf8'), '{"name":"fixture-api","lockfileVersion":3}\n');
-  assert.equal(fs.readFileSync(path.join(expectedOutput, 'server', 'src', 'runtime', 'fixture.js'), 'utf8'), 'module.exports = "copied";\n');
+  assert.equal(fs.readFileSync(path.join(expectedOutput, 'server/package.json'), 'utf8'), '{"name":"fixture-api"}\n');
+  assert.equal(fs.readFileSync(path.join(expectedOutput, 'server/package-lock.json'), 'utf8'), '{"name":"fixture-api","lockfileVersion":3}\n');
+  assert.equal(fs.readFileSync(path.join(expectedOutput, 'server', 'src', 'runtime', 'university-api.js'), 'utf8'), 'module.exports = "copied";\n');
 
   const copiedTemplate = fs.readFileSync(path.join(expectedOutput, 'server', 'src', templateRelativePath));
   assert.deepEqual(copiedTemplate, templateBytes);
@@ -50,11 +47,11 @@ test('SWA API builder copies locked package inputs, server source, and reviewed 
   );
   assert.equal(fs.existsSync(repositoryPath(root, '.azure-production', 'unexpected-output')), false);
 
-  const cliOverride = spawnSync(process.execPath, [buildScriptPath, '--output', repositoryPath(root, 'unexpected-output')], {
-    cwd: path.dirname(buildScriptPath),
-    encoding: 'utf8',
-  });
-  assert.notEqual(cliOverride.status, 0);
-  assert.match(cliOverride.stderr, /SWA API output must be \.azure-production\/api/);
-  assert.equal(fs.existsSync(repositoryPath(root, 'unexpected-output')), false);
+  fs.rmSync(expectedOutput, {recursive:true});
+  const unrelated = path.join(root, 'unrelated');
+  fs.mkdirSync(unrelated);
+  fs.writeFileSync(path.join(unrelated, 'keep.txt'), 'keep');
+  fs.symlinkSync(unrelated, expectedOutput, 'junction');
+  assert.throws(() => buildUniversityApi({root}), /cannot be a symbolic link/);
+  assert.equal(fs.readFileSync(path.join(unrelated,'keep.txt'),'utf8'),'keep');
 });

@@ -1,5 +1,8 @@
 # PR144 release review — 2026-10-25
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 The owner requested PR139–144 reach merge/release standard, authorizing this review and subsequent controlled publication. The original retirement plan's draft/no-release checkpoint describes its initial authoring scope; this request authorizes integration after verification.
 
 Base main: `c2c1de44d03262dc439dcffb9764b06ce7181cd1`; reviewed PR144 head: `2be6fdce00dfec6823b8e6a323c4eb68039e414c`.

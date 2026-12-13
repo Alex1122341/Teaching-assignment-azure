@@ -14,10 +14,21 @@ const site = 'tester-teaching';
 const siteUrl = 'https://tester-teaching.web.app';
 const environment = 'paws-beta-origin-recovery-live';
 const policyPath = 'tools/recovery/approved-firebase-origin-recovery.json';
-const approvedPair = Object.freeze({
-  source: 'bcaadc6e8b02d55dbf875db1553530f59dc51254',
-  runtime: '281b421ade710e0824308aa986e6b2e7a0b31d93'
-});
+// Public provenance only. Rotation authority is a separate, short-lived receipt.
+const liveOriginDigest = 'd0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a';
+const approvedPair = {
+  source: {
+    commit: '5557029236ea7e368fa05f039cfa0d310de23329', runId: '49015459008',
+    artifactId: '16634431416', artifactSha256: '63550d7842613aaac1dfb3a2f2ab59b55ffbe4240953995c3f577ca30fc16b12',
+    buildReceiptId: '16634436390', buildReceiptSha256: '71e829c6e1364c5a2cc4bb0336269867a5fe918df6585732ddb375324db631bf',
+    hostingConfigSha256: '39f3f867919aec3cbd8a09b2ca24971dc47e8838697a653927cc3c65f3a46a8b',
+    hostingVersion: '3aceeb0b0f4550cf', hostingRelease: '1797103468034000'
+  },
+  runtime: {
+    release: '77cb6964fc996c094172561ecd581629a8bfd45f',
+    gate: '567ada182ce0c1147b8a931d9dff8423701385758d0614ce668b3402f0a2dd45'
+  }
+};
 const originFile = 'paws-api-origin.js';
 const configFile = 'firebase.hosting-only.json';
 const sha1 = /^[a-f0-9]{40}$/;
@@ -185,15 +196,38 @@ const git = (...args) => execFileSync('git', args, { maxBuffer: 32 * 1024 * 1024
 const apiGet = endpoint => JSON.parse(execFileSync('gh', ['api', '--method', 'GET', 'repos/' + repo + endpoint],
   { encoding: 'utf8' }));
 
-function openPolicy() {
+function verifyPair(policy) {
+  for (const [section, fields] of Object.entries(approvedPair)) {
+    for (const [key, value] of Object.entries(fields)) {
+      expected(policy[section][key], value, 'wrong pinned ' + section + '.' + key);
+    }
+  }
+}
+
+async function readLiveOrigin(hash, fetcher = fetch) {
+  const response = await fetcher(siteUrl + '/' + originFile + '?verify=' + Date.now(),
+    { redirect: 'error', cache: 'no-store', signal: AbortSignal.timeout(15000) });
+  expected(response.status, 200, 'could not read origin');
+  const bytes = Buffer.from(await response.arrayBuffer());
+  expected(digest(bytes), hash, 'live origin digest changed');
+  const origin = bytes.toString().match(/apiOrigin: '([^']+)'/)?.[1];
+  strictOrigin(origin);
+  return origin;
+}
+
+function assertCheckout() {
   expected(process.env.GITHUB_REPOSITORY, repo, 'wrong recovery repository');
   expected(process.env.GITHUB_REF, 'refs/heads/main', 'recovery runs only from main');
   expected(git('rev-parse', 'HEAD').toString().trim(), process.env.GITHUB_SHA, 'workflow checkout differs from the triggering SHA');
+}
+
+function openPolicy() {
+  assertCheckout();
+  assert.ok(git('ls-tree', '--name-only', 'HEAD', '--', policyPath).length, 'fresh recovery receipt required');
   const raw = git('show', 'HEAD:' + policyPath);
   const policy = JSON.parse(raw);
   validatePolicy(policy);
-  expected(policy.source.commit, approvedPair.source, 'source is outside the approved last-served recovery pair');
-  expected(policy.runtime.release, approvedPair.runtime, 'API release is outside the approved recovery pair');
+  verifyPair(policy);
   return { policy, policySha: digest(raw) };
 }
 
@@ -232,7 +266,7 @@ function sourceMaterial(policy) {
   const runtimeFiles = protectedPaths(runtime);
   assert.deepEqual(protectedPaths(source), runtimeFiles, 'protected API inventory differs');
   git('diff', '--quiet', runtime, source, '--',
-    ...new Set([...runtimeFiles, ...api.BUILD_DEFINITION_FILES, ...api.REPOSITORY_INPUT_FILES]));
+    ...new Set([...runtimeFiles, ...api.NATIVE_BUILD_FILES, ...api.BUILD_DEFINITION_FILES, ...api.REPOSITORY_INPUT_FILES]));
   const manifest = JSON.parse(git('show', source + ':tools/static-assets.json'));
   assert.ok(Array.isArray(manifest) && manifest.length > 0 && new Set(manifest).size === manifest.length,
     'source manifest invalid');
@@ -323,6 +357,21 @@ async function checkPublicFiles(files, fetcher = fetch) {
 }
 
 async function main([command, first, second]) {
+  if (command === 'verify-live') {
+    assertCheckout();
+    expected(process.env.REQUEST_PUBLISH, 'false', 'inspection cannot publish');
+    verifyControlBuild(process.env.CONTROL_CI_RUN_ID);
+    attestBuild(approvedPair, ...historicalProof(approvedPair));
+    const material = sourceMaterial(approvedPair);
+    const liveOrigin = await readLiveOrigin(liveOriginDigest);
+    const origin = material.files.get(originFile).toString().match(/apiOrigin: '([^']+)'/)?.[1];
+    strictOrigin(origin);
+    const policy = { ...approvedPair, source: { ...approvedPair.source, origin, liveOrigin }, tunnel: { origin: liveOrigin } };
+    await checkPublicFiles(expectedLiveFiles(policy, material.files));
+    await checkRecoveryOrigin(policy, trustAnchorForRelease(policy.runtime.release));
+    console.log('Verified public Hosting assets and runtime:', material.files.size, policy.runtime.release);
+    return;
+  }
   const context = openPolicy();
   const { policy } = context;
   if (command === 'approval') {
@@ -351,6 +400,7 @@ async function main([command, first, second]) {
     return;
   }
   const material = sourceMaterial(policy);
+  expected(digest(expectedLiveFiles(policy, material.files).get(originFile)), liveOriginDigest, 'wrong prior origin overlay');
   const anchor = trustAnchorForRelease(policy.runtime.release);
   if (command === 'assemble') {
     const build = JSON.parse(fs.readFileSync(path.join(first, 'build.json')));
@@ -393,5 +443,5 @@ if (require.main === module) main(process.argv.slice(2)).catch(error => {
   process.exitCode = 1;
 });
 
-module.exports = { validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin,
+module.exports = { approvedPair, verifyPair, sourceMaterial, readLiveOrigin, validatePolicy, deriveFiles, attestBuild, checkApprovals, nativeRelease, checkRecoveryOrigin,
   digest, verifyBundle, packageRecord, assertDeploymentProtection, assertPriorNativeRelease, expectedLiveFiles, checkPublicFiles };

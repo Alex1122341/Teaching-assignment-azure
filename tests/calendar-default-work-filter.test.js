@@ -49,7 +49,7 @@ test('explicit Year Rotation selection makes Rotation visible and remains exclus
  const start=source.indexOf("$('year-btn-row').addEventListener('click'");
  const end=source.indexOf("$('semester-btn-row').addEventListener",start);
  const context={activityTypeFilter:filter,selectedYear:'all',render(){},document:{querySelectorAll:()=>[]},$:()=>({addEventListener:(event,handler)=>{click=handler;}})};
- vm.createContext(context);vm.runInContext(source.slice(start,end),context);
+ context.currentUser=null;vm.createContext(context);vm.runInContext(sourceFunction('timetable.js','roleIsOtherOffice')+'\n'+source.slice(start,end),context);
  const button={dataset:{year:'rotation'}};click({target:{closest:()=>button}});
  assert.equal(filter.matchesActivity({category:'rotation_participant'}),true);
  const fields={'search-input':{value:''},'filter-month':{value:'all'}};
@@ -70,11 +70,11 @@ function resetContext(){
 }
 test('identity reset restores All years and teaching defaults instead of an empty Rotation view',()=>{
  const context=resetContext();
- vm.runInContext(sourceFunction('timetable.js','resetCalendarActivityFilterForUser'),context);
+ context.currentUser=null;vm.runInContext(sourceFunction('timetable.js','roleIsOtherOffice')+'\n'+sourceFunction('timetable.js','resetCalendarActivityFilterForUser'),context);
  context.resetCalendarActivityFilterForUser();
  assert.equal(context.selectedYear,'all');
  assert.deepEqual(Array.from(context.filteredSessions(context.rows),row=>row.id),['lab']);
- assert.equal((source.match(/resetCalendarActivityFilterForUser\(\);/g)||[]).length,2,'both auth transitions use the reset');
+ assert.match(source,/resetCalendarActivityFilterForUser\(profile\);/);assert.match(source,/resetCalendarActivityFilterForUser\(\);/);
 });
 test('Clear content filters preserves explicit Rotation Year and its compatible opt-in',()=>{
  const context=resetContext();

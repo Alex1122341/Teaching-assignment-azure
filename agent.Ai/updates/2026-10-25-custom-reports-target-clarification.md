@@ -1,5 +1,8 @@
 # Agent Update — Custom reports source-of-truth clarification
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-25
 **Repository:** Alex1122341/Teaching-assignment-azure (existing feature work)
 **Task status:** PARTIAL — deployment target clarification pending

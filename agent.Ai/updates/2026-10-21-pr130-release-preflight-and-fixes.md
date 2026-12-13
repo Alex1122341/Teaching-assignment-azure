@@ -1,5 +1,8 @@
 # PAWS Beta CCC Schedule — 2026-10-21 code review and release gate
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Repository: `Alex1122341/Teaching-assignment-azure`; PR #130; branch: `feature/ccc-schedule-readonly-20261021`.
 Review entry HEAD: `9250b9614293d5b0ca32c2da14c9ea97a7a5fc81`.
 Current product correction: `dcb5b9779edafd33e19970ad65abbbadd9ac9008`.

@@ -1,5 +1,8 @@
 # PAWS Beta Algorithms and Invariants — 2026-10-15
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 This is the **current Beta implementation guide** for reviewed main 0d4b4d9. Older BETA-R1 / Experimental-only algorithms remain in Git history and the dated agent updates; they are **not current operating restrictions**. Always inspect exact implementation code and verify mutable live state before an operation.
 
 ## 1. Identity and authorization
@@ -19,7 +22,7 @@ This is the **current Beta implementation guide** for reviewed main 0d4b4d9. Old
 - A Faculty-scoped timetable read uses SQL vCalendarSession joined to authorized SessionAssignment. No Firestore business fallback.
 - Session edits/creates/batch and assignment replacement require supported admin role, the corresponding write gate, validated academic year/time/type and a narrow SQL command. Preserve original teacher roles and DOE data unless the accepted command explicitly updates them.
 - Missing source time or group is **Needs Review**, not 00:00, a guessed schedule or a fabricated rotation. Scheduling conflicts and legitimate adjacency must be evaluated using actual intervals/assignments and the current authorization scope.
-- Draft PR #98 (working Calendar activities) and #100 (SQL conflict Tasks) are not part of accepted main; inspect their own migration/branch contracts before attempting them.
+- See SQL 038–043 for Calendar working activities and scheduling Tasks. Verify the target schema before use.
 
 ## 3. Responsibilities, HICC/VISC review and Publish
 
@@ -36,7 +39,7 @@ This is the **current Beta implementation guide** for reviewed main 0d4b4d9. Old
 - Admin AFC single/batch creation is SQL-backed and independently gated. Admin Delete is **soft cancellation**: update Active=false only for exact active record, guard expected rowversion, preserve historical row, source and audit. Never hard-delete existing AFC from the admin UI.
 - In the Oct14 release, API/SQL cancellation, stale retry, denied access and concurrent rollback acceptance passed; actual UI create/cancel was **not** run against live business records.
 - SWAP stores session snapshot and revision; authorization/availability must be rechecked at decision/apply, not trusted from request time. Reject stale session, changed assignment or unavailable candidate. HICC/VISC TA review is **not** the SWAP approval workflow.
-- Draft PR #99's ADFA DOE candidate comparison is not live and must not leak DOE or HR fields to ordinary Faculty.
+- Administrative SWAP comparisons must not expose DOE or HR fields to ordinary Faculty.
 
 ## 5. DOE policy hierarchy
 
@@ -83,6 +86,6 @@ Worksheet sections: Scheduled Teaching, Roles, raw/applied Supervision, signed A
 
 ## 8. Release/migration algorithms
 
-Every operational change requires scoped implementation and independent review, exact PR and main CI, protected source/asset freeze and artifact check, authorized merge, separate versioned University API/SQL gate action, Firebase Hosting-only publication and live authenticated acceptance. CI green != merged != deployed != accepted.
+For an authorized release, follow root `AGENTS.md`: applicable technical and integrity checks, actual enforced release requirements, supported publication, and accurate deployment/acceptance status. Optional independent review and ordinary unresolved defects are not release gates.
 
-Initial SQL reset/empty load is completed historical setup. Never rerun it. Historical migrations 001–037 must not be repeated without checking exact applied state. The proposed #98 migration includes potentially destructive AFC source counterpart deletion and needs explicit review, private backup/recovery receipt, dedicated least-privilege runtime and separate data-operation approval. Developer Support Undo restores an unchanged captured afterimage atomically while preserving audits and refuses conflicts.
+Initial SQL reset/empty load is completed historical setup. Never rerun it. Historical migrations 001–037 must not be repeated without checking exact applied state. The Calendar activity migration includes potentially destructive AFC source counterpart deletion and needs explicit review, private backup/recovery receipt, dedicated least-privilege runtime and separate data-operation approval. Developer Support Undo restores an unchanged captured afterimage atomically while preserving audits and refuses conflicts.

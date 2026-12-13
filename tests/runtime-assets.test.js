@@ -20,12 +20,12 @@ test('retired faculty assets are absent from disk, manifest and all runtime link
 
 test('production manifest contains the complete static dependency graph and no stale visible names',()=>{
  const manifest=JSON.parse(read('tools/static-assets.json'));
-  assert.equal(manifest.length,97);
+  assert.equal(manifest.length,87);
  assert.equal(new Set(manifest).size,manifest.length,'static asset entries must be unique');
  assert.ok(manifest.includes('calendar-tested-features.js'),'accepted candidate asset must be packaged');
  for(const name of ['schedule-filter-view.js','workspace-navigation.js','office-workspace.js','faculty-route-access.js'])assert.ok(manifest.includes(name),name);
  for(const name of ['faculty-availability.js','faculty-availability.css','faculty-admin-trainees.js','faculty-admin-trainees.css','ccc-schedule.js','ccc-schedule.css','leadership-directory.js','leadership-directory.css'])assert.ok(manifest.includes(name),name);
- for(const name of ['change-history.js','change-history.css','approval-scheduling.js','afc-form-values.js','afc-form-state.js','afc-timetable-panel.js','audit-details.js','derived-index-health.js','faculty-account-planner.js','faculty-doe.js','faculty-swap-handoff.js','faculty-swap-safe.js','index-maintenance.js','paws-auth-continuity.js','paws-login-performance.js','scheduling-core.js','timetable-selection.js','user-management.css'])assert.ok(manifest.includes(name),name);
+ for(const name of ['change-history.js','change-history.css','approval-scheduling.js','afc-form-values.js','afc-form-state.js','afc-timetable-panel.js','audit-details.js','faculty-account-planner.js','faculty-doe.js','paws-auth-continuity.js','paws-login-performance.js','scheduling-core.js','timetable-selection.js','user-management.css'])assert.ok(manifest.includes(name),name);
  const runtime=manifest.filter(name=>/\.(html|js)$/.test(name)).map(read).join('\n');
  assert.doesNotMatch(runtime,/Faculty Directory|Faculty Admin Dashboard|Open Faculty Dashboard/);
  for(const page of manifest.filter(name=>name.endsWith('.html'))){
@@ -61,4 +61,16 @@ test('undeployed callable implementation and completed migration are removed',()
  for(const name of ['functions/index.js','functions/afc-pdf.js','functions/bootstrap-general.js','tools/migrate_assigned_ad_rest.js'])assert.equal(fs.existsSync(repositoryPath(root,name)),false,name);
  const deployed=JSON.parse(read('tools/static-assets.json')).map(read).join('\n');
  assert.doesNotMatch(deployed,/httpsCallable|bootstrapGeneral|replaceGroupAssignment/);
+});
+
+test('retired Firestore index and approval clients have no source, runtime references or Hosting entries',()=>{
+ const {retired}=require('./helpers/historical-firestore-client');
+ const manifest=JSON.parse(read('tools/static-assets.json'));
+ const runtime=manifest.filter(name=>/\.(html|js)$/.test(name)).map(read).join('\n');
+ for(const file of retired){
+  assert.equal(manifest.includes(file),false,file);
+  assert.equal(fs.existsSync(repositoryPath(root,'frontend/scripts',file)),false,file);
+  assert.equal(runtime.includes(file),false,file);
+ }
+ assert.doesNotMatch(runtime,/UCVM_(?:SAFE_SWAP|INDEX_MAINTENANCE|DERIVED_INDEX_HEALTH)/);
 });

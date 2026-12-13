@@ -1,5 +1,8 @@
 # Agent update — PR130 release order decision and SQL 057 fixture arithmetic
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-10-21
 **Agent:** ChatGPT GPT-6 (source inspection and GitHub patch only)
 **Repository:** Alex1122341/Teaching-assignment-azure

@@ -1,5 +1,8 @@
 # Teaching Schedule HICC–CC / VISC directory (2026-10-22)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Branch `feature/hicc-visc-directory-20261022`, based on `main` @ `924cc6761a3b2dfba4f19c2df912436cbd965b43` (which contains `a46c3bd`, the starting point named in the task, plus PR #130 CCC Schedule). Product `de4d3cac`, governance `d8dfcada`.
 
 ## 1. Inspection and reuse

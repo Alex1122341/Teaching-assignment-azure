@@ -1,5 +1,8 @@
 # Beta login recovery — October17
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Observed live frontend200, Firebase session retained, `/api/v1/me` fetch failed. Public DNS query returned NXDOMAIN for the former temporary ingress. University device had rebooted at02:07:25 local; no API18787 listener or cloudflared process survived. This establishes the connection failure; it does not establish database corruption.
 
 After owner restored Desktop Commander connectivity, verified the previous accepted9287d91 runtime74-file manifest and launcher hash. Restored the same launcher/configuration and existing gates; loopback runtime and SQL health200. Restarted equivalent loopback-only Cloudflare ingress using official2026.10.1 Windows binary, GitHub asset SHA2564d2490e74082c5d48dbfedaf92576fa5bd1702379ab88eb7faa0cfbe8dc891b6 and valid Cloudflare Authenticode signature. New tunnel: charge-concerning-hypothesis-represents.trycloudflare.com. Public runtime/SQL200, anonymousme401 and exactFirebaseCORS204 verified.

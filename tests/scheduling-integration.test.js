@@ -1,4 +1,5 @@
 'use strict';
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test');
 const assert=require('node:assert/strict');
@@ -25,7 +26,7 @@ test('timetable does not keep a second AM PM parser or manual overlap formula',(
 });
 
 test('legacy ADFA approval application is disabled pending the trusted API workflow',()=>{
-  const source=read('approval-workflow.js');
+  const source=historicalClient('approval-workflow.js');
   assert.match(source,/approval application is disabled/);
   assert.doesNotMatch(source,/batch\.(?:set|update|delete)\(/);
   assert.doesNotMatch(source,/\.collection\(['"]sessions['"]\)\.doc\(/);

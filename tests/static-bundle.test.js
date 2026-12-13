@@ -111,6 +111,7 @@ test('combined build rejects missing source before removing a previous release',
     require(name) {
       if (name === './build/frontend-paths') return { ROOT: root };
       if (name === './build/static-bundle') return require('../tools/build/static-bundle');
+      if (name === './build-university-api') return require('../tools/build-university-api');
       return require(name);
     }
   };
@@ -142,4 +143,13 @@ test('release source lookup follows each immutable Git revision rather than the 
   assert.equal(sourcePathAtCommit(root, organized, 'index.html'), 'frontend/pages/index.html');
   assert.equal(sourcePathAtCommit(root, organized, 'server/package.json'), 'server/package.json');
   assert.equal(git('show', `${historical}:${sourcePathAtCommit(root, historical, 'index.html')}`), git('show', `${organized}:${sourcePathAtCommit(root, organized, 'index.html')}`));
+});
+
+test('a retired static asset still resolves against its historical source and allowlist', () => {
+  const {execFileSync}=require('node:child_process');
+  const ref='4cff1327224dadc4fa8787fbc9dea0644f45d9a8';
+  const {sourcePathAtCommit}=require('../tools/build/frontend-paths');
+  const pathAtRef=sourcePathAtCommit(ROOT,ref,'bulk-import-backup.js');
+  assert.equal(pathAtRef,'frontend/scripts/bulk-import-backup.js');
+  assert.ok(execFileSync('git',['cat-file','blob',ref+':'+pathAtRef],{cwd:ROOT}).length>0);
 });

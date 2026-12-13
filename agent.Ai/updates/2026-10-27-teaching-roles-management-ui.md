@@ -1,5 +1,8 @@
 # Scoped teaching roles — management UI checkpoint
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Continue PR148 / `feat/effective-access-20261026` in Teaching-assignment-azure / Beta / University SQL. The owner authorizes a suitable existing Faculty account to be provisioned if truly needed; none was created here, and Tim's existing normal sign-in remains the preferred live acceptance identity.
 
 ## Implemented

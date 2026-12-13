@@ -1,5 +1,8 @@
 # BETA-R4D-12B1R2 — Exact AFC SQL Permission Contract Correction
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-29
 **Branch:** `feature/beta-r4d12b1-afc-dashboard-write-foundation`
 **Starting B1R2 HEAD:** `b38afabeba683f728e751cfca0bfd144e471d5ee`

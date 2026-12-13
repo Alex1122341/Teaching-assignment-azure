@@ -1,5 +1,8 @@
 # MASTER refresh acceptance record
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Updated2026-10-19. PR118/main6bc6a640986e2aebf4b3084cde43addedd8a9593 is released at immutable product anchorb5d33762f3544faa94e47d4b7feaf380f0e8a864. Approved CCC413slots,139appointment/source operations and110trainee records have been applied once with verified private recovery. PR119/main501e9ed trusted Draft CLI is accepted; new source Draft valid, not published. SQL-only empty-result follow-up PR120 is undergoing acceptance. See agent.Ai/updates/2026-10-19-master-source-applied-empty-search.md for exact receipts/checks and no-replay boundaries. The following table retains the original pre-release acceptance phase; current outcomes below supersede its Remaining column.
 
 | Phase | Verified evidence | Remaining |

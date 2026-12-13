@@ -1,5 +1,8 @@
 # Faculty Availability final acceptance execution
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner's supplied final acceptance directive is the accepted scope and release authorization. Continue existing PR124 from10e9e1d/main6addfb9; no competing PR or business writes. This is corrective execution of the approved design, not a new subsystem proposal.
 
 1. Reproduce SQL contract/source defects in disposable full-schema SQL plus Node repository integration; add frontend/API regressions before fixes. Audit canonical sources, dates/DST, authorization, deduplication, cursor completeness, uncertain dates and lifecycle.

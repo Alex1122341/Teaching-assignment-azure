@@ -1,5 +1,8 @@
 # Current MASTER DOE source alignment
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Owner-approved source: the read-only downloaded current MASTER copy, identified by SHA256 `92d32ddbf38d78511f7cbf6ce4a8b65d8612c0dd0198740aea916cc06f3948f3`. Private staff evidence stays outside Git and Hosting. When Excel aggregates conflict with verified teaching or appointment details, the owner explicitly selected the verified details and a separate source-issues register. Preserve archived people, unknown inputs, manual overrides, history and original source bytes.
 
 ## Approved reserve change

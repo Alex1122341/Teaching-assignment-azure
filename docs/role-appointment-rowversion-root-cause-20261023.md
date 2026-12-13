@@ -1,5 +1,8 @@
 # Role & Appointment rowversion: confirmed production root cause (2026-10-23)
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Symptom and evidence
 
 The owner retried editing an active period after PR #137 and saw **"Appointment version is unavailable. Close and reload this appointment before editing."** The previous PR #137 made the browser fail closed when `scheduleVersion` was malformed; it did not correct the malformed value at the database source.

@@ -1,5 +1,8 @@
 # Effective multiple teaching roles in PR148
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Owner clarification and observed gap
 
 On October27 the owner explicitly selected Tim's existing account for Faculty/HICC/VISC acceptance, then approved extending this same PR: retain Faculty; HICC/Course Coordinator limited to VTMD505; VISC limited to Bovine; enforce academic year and effective dates. Continue sequential execution and independent final review under the existing recommended-choice/no-routine-question instruction. The technical design below is the implementation recommendation, not a claim that the owner reviewed every implementation detail.

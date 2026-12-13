@@ -1,5 +1,8 @@
 # Task14 — full CCC Calendar replacement
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 ## Intent / discovery
 
 Task13 already moved540 working activities including161 CCC and permanently removed their exact AFC counterparts. Do not replay that operation. Existing CalendarActivity, date-only availability, source provenance, actor checks, faculty locks, import pool, workbook worker limits and recovery patterns are reused. Existing CCC RoleAssignment/DOE evidence is not the scheduled CCC dataset and must remain unchanged.

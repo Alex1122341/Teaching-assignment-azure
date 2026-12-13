@@ -1,5 +1,8 @@
 # Integrated office workspace immutable promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Accepted main: `8bb40c60370bcce3d0135efd4327d42fba657903`.
 - Final integrated product: `5d324df870344345ddb7ab59ff7ae1b54e219e6f`.
 - Product was committed before this separate governance change.

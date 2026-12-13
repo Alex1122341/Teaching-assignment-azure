@@ -1,5 +1,8 @@
 # Multiple teaching responsibilities — immutable promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Reviewed product: `2974df368d61ab8f71ea04a3b21074fb2aafe54b`.
 Previous shared anchor: `cb4298c734e7162c86a71b729c797ff548111db7`.
 Previous Calendar governance receipt: `d76aa7e8d8a2098857190fa7f7b868a192f20cc2` remains immutable.

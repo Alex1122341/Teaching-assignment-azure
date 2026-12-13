@@ -1,5 +1,5 @@
 'use strict';
-const { bearer } = require('./http-route');
+const { apiResponse, bearer, methodNotAllowed, serviceUnavailable } = require('./http-route');
 
 const { MAX_PDF_BYTES } = require('../data/sql-afc-artifact-repository');
 
@@ -8,12 +8,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 
 function json(response) {
   if (response && response.body && Number.isInteger(response.status)) {
-    return { status: response.status, jsonBody: response.body };
+    return apiResponse(response);
   }
-  return {
-    status: 503,
-    jsonBody: { error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' } }
-  };
+  return serviceUnavailable();
 }
 
 function artifactResponse(response, requestId) {
@@ -58,13 +55,7 @@ function createSwaAfcArtifactFunctions({ api }) {
       if (!match) {
         return { status: 404, jsonBody: { error: { code: 'NOT_FOUND', message: 'Route not found.' } } };
       }
-      if (!['GET', 'POST'].includes(request.method)) {
-        return {
-          status: 405,
-          headers: { Allow: 'GET, POST' },
-          jsonBody: { error: { code: 'METHOD_NOT_ALLOWED', message: 'GET or POST required.' } }
-        };
-      }
+      if (!['GET', 'POST'].includes(request.method)) return methodNotAllowed('GET, POST', 'GET or POST required.');
 
       let requestId;
       try { requestId = decodeURIComponent(match[1]); } catch (_) {
@@ -85,10 +76,7 @@ function createSwaAfcArtifactFunctions({ api }) {
       }
       return artifactResponse(await api.create(token, requestId, body), requestId);
     } catch (_) {
-      return {
-        status: 503,
-        jsonBody: { error: { code: 'SERVICE_UNAVAILABLE', message: 'The service is temporarily unavailable.' } }
-      };
+      return serviceUnavailable();
     }
   };
 }

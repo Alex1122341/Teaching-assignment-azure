@@ -135,7 +135,16 @@ function createUniversityHttpServer({
       return;
     }
 
-    const requestPath = new URL(incoming.url || '/', 'http://127.0.0.1').pathname;
+    let requestUrl;
+    try {
+      requestUrl = new URL(incoming.url || '/', 'http://127.0.0.1');
+    } catch (_) {
+      const response = jsonError(400, 'INVALID_REQUEST_TARGET', 'Request target is invalid.');
+      outgoing.writeHead(response.status, { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8' });
+      outgoing.end(JSON.stringify(response.jsonBody));
+      return;
+    }
+    const requestPath = requestUrl.pathname;
     if (requestPath === '/api/health/runtime') {
       if (incoming.method !== 'GET') {
         const payload = JSON.stringify({ error: { code: 'METHOD_NOT_ALLOWED', message: 'Only GET is allowed.' } });
@@ -186,8 +195,7 @@ function createUniversityHttpServer({
         outgoing.end(JSON.stringify({ error: { code: 'BODY_NOT_ALLOWED', message: 'Request body is not allowed for this method.' } }));
         return;
       }
-      const requestUrl = new URL(incoming.url || '/', 'http://127.0.0.1').toString();
-      const result = await runtime(new Request(requestUrl, init));
+      const result = await runtime(new Request(requestUrl.toString(), init));
       const status = Number.isInteger(result && result.status) && result.status >= 100 && result.status <= 599 ? result.status : 503;
       const responseHeaders = { ...corsHeaders };
       const suppliedHeaders = result && result.headers;
@@ -206,7 +214,7 @@ function createUniversityHttpServer({
           ? result.binaryBody
           : result.binaryBody instanceof Uint8Array ? Buffer.from(result.binaryBody) : null;
         const formMatch=/^\/api\/v1\/afc-forms\/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/document$/i.exec(requestPath);
-        const match = formMatch || /^\/api\/v1\/afc-requests\/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/approved-artifact\/?$/i.exec(new URL(incoming.url || '/', 'http://127.0.0.1').pathname);
+        const match = formMatch || /^\/api\/v1\/afc-requests\/([0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/approved-artifact\/?$/i.exec(requestPath);
         if (!pdfBytes || ![200, 201].includes(status) || !match || pdfBytes.length < 1 || pdfBytes.length > (formMatch?2097152:8_388_608)) {
           outgoing.writeHead(500, { ...corsHeaders, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(FIXED_ERROR) });
           outgoing.end(FIXED_ERROR);

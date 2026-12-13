@@ -1,5 +1,8 @@
 # Repository organization and simplification
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 > **Historical PR #133 work journal (October 2026):** Its original unchecked implementation tasks are not current work orders. Inspect the present source tree and current `SETUP.md` before treating these items as unfinished.
 
 
@@ -20,7 +23,7 @@ Removed: duplicate static-file copying/manifest-validation implementation in the
 
 Retained deliberately: runtime authorization and fail-closed legacy interfaces, frozen historical acceptance receipts, SQL migrations, shared `swa-*` University API modules, and deployed business functions. A small or apparently inactive module is not proven dead solely by its name. Deleting legacy approval guards, import recovery, role compatibility or security tests would require a separate dependency/behavior audit.
 
-Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller business modules. Removal of non-database Azure deployment infrastructure is partly done: the ACA/ACR deployment workflows have been removed from active CI; `deploy/aca/Dockerfile`, the `swa-api` compatibility package and the `.azure-production` layout are retained pending a separate migration. Combining those changes with physical relocation would obscure review and regressions. Their current features and security gates remain intact.
+Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller business modules. The Azure Functions wrapper and ACA Dockerfile are archived in Git history. The native locked workspace is staged at `.azure-production/api/server/`; keep the outer layout for Hosting, downloads and rollback. Their current features and security gates remain intact.
 
 ## Verification contract
 1. All four new layout tests fail on the pre-refactor tree (observed: 0 pass / 4 fail).
@@ -28,7 +31,7 @@ Deferred: split of the large `timetable.js` and `faculty-admin.js` into smaller 
 3. Static and combined builds have the same public contents and URLs. Only allowlisted assets are packaged.
 4. Missing/duplicate/traversal input and unsafe output paths fail closed; invalid input must not delete a previous good static bundle.
 5. Root, API and Firebase Emulator regression suites; source and built-artifact freezes; exact-PR CI.
-6. No database, live API, Firebase project, production deployment, permission or write-gate changes. No merge is authorized by this cleanup.
+6. This historical repository-layout cleanup did not authorize database, live API, Firebase, production deployment, permission or write-gate changes. New work follows current Owner scope and root AGENTS.md.
 
 ## Existing protections
 At the 2026-10-29 pre-PR151 main checkpoint, the reviewed runtime anchor is `2c87d5c6121284db36ade094b0652de6f2c3f91c`; `19d5042473917bc96434b141ab1f9a41f8e8eb1e` and `f78b10a…` were older checkpoints. Check the actual current `tools/beta-freeze.js` and `tools/beta-baseline.json` before claiming an anchor is live/current. `tools/beta-freeze.js` reads working assets from organized source but still compares every byte to immutable Git blobs. The previous product/governance receipt is checked against its historical accepted checkpoint, and new layout tests separately prove current source equivalence. Do not update reporting hashes to hide drift.

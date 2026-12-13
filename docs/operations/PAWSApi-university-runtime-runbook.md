@@ -1,5 +1,8 @@
 # PAWS University API — future service identity and cutover runbook
 
+> **Current release policy:** [AGENTS.md](../../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 **Status:** preparation only; W1E/W1M changed repository code and release governance only. No service, SQL principal, permission, Firebase, or host configuration was changed.
 **Target:** `ITAPPVETOPSDB01`; database `VetMed-Ops`.
 
@@ -67,3 +70,7 @@ If service startup, authentication, health, or read checks fail, stop the new se
 - The process's exact source commit and working directory were not attested because the server source directory is not a Git worktree.
 - University IT must confirm the supported nonpersonal service identity and Firebase Admin credential model. The organization's account inventory was not inspected, so W1E does not assert that a gMSA or other account is absent.
 - `database/azure-sql/017_w1e_runtime_least_privilege.sql` is a local-only proposal and has not been executed or SQL-Server-parsed.
+
+### Native release package
+
+The combined Beta CI artifact still has an `app/` and an `api/` directory, with the same download naming. The API's Windows workspace is `api/server/`: install the reviewed lockfile there with `npm ci --omit=dev`, then start `npm run start:university` from that directory. Its direct Node entry is `src/runtime/university-api.js`. Keep archived SWA-format artifacts matched to their original Git SHA and recovery procedure; never retrofit them or change the current live service to validate a candidate. Current releases require the complete source and artifact freeze.

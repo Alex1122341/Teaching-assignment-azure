@@ -1,5 +1,8 @@
 # Calendar search responsiveness immutable promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Previous accepted product: `486ea030c5eaef4ddb7508a4d50799687487057f`.
 - Final integrated product: `b7d98616888cb7b2b648a627ae287b9a08bb5b99`.
 - Product was committed before this separate governance change.

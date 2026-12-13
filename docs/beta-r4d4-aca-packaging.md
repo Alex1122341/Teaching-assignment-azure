@@ -1,5 +1,8 @@
 # PAWS BETA-R4D-4 ACA packaging
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Status: **NOT YET DEPLOYED**
 
 This change prepares, but does not deploy, the PAWS Functions-on-Azure-Container-Apps package.

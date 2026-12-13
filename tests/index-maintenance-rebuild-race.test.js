@@ -1,7 +1,8 @@
 'use strict';
+const {historicalIndex}=require('./helpers/historical-firestore-client');
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const api=require('../frontend/scripts/index-maintenance.js');
+const api=historicalIndex('index-maintenance.js');
 
 function raceDb(){
  const collections={

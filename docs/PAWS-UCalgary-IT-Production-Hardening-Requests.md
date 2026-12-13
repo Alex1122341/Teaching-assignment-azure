@@ -1,5 +1,8 @@
 # PAWS — UCalgary IT Production / Hardening Requests
 
+> **Current release policy:** [AGENTS.md](../AGENTS.md) (2026-12-11) governs release authorization. This document supplies technical or product guidance, not additional standing approvals or release gates. Applicable actual controls and explicit product requirements remain in force; ordinary defects are follow-up work.
+
+
 > **Historical draft:** The document records a past proposed IT hardening plan, not verified open work or an approved deployment. Confirm current service identity, ingress, permissions and IT ownership before using its recommendations.
 
 

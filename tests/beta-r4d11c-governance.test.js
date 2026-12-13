@@ -1,4 +1,5 @@
 'use strict';
+const { execFileSync } = require('node:child_process');
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -30,7 +31,7 @@ test('Firebase publisher remains exact-source static-only deployment',()=>{
  assert.doesNotMatch(wf,/Azure\/static-web-apps-deploy|az (?:acr|containerapp)/);
 });
 test('legacy ACA build definition stays frozen as evidence; it is not an active workflow',()=>{
- const image=read('deploy/aca/Dockerfile');
+ const image=execFileSync('git', ['show', '4cff1327224dadc4fa8787fbc9dea0644f45d9a8:deploy/aca/Dockerfile'], {cwd:root, encoding:'utf8'});
  assert.match(image,/mcr\.microsoft\.com\/azure-functions\/node:4-node22/);
  assert.doesNotMatch(read('.github/workflows/azure-beta-build.yml'),/docker build/);
 });

@@ -1,10 +1,26 @@
 {
-  "accessReadObjects": ["paws.AccountAccessChange"],
-  "teachingAccessReadFunctions": ["paws_api.EffectiveTeachingAssignments", "paws_api.TeachingAuthorityState"],
-  "leadershipAccessProcedures": ["paws_api.GetTeachingLeadershipAccessSnapshot", "paws_api.GetTeachingLeadershipAccessOperation", "paws_api.GetTeachingLeadershipAccessHistory", "paws_api.SetTeachingLeadershipAccess"],
-  "accessWriteProcedures": ["paws_api.SetAccountAccess"],
-  "ownerDirectoryReadProcedures": ["paws_api.ListOwnerAccountDirectory"],
-  "ownerDeveloperSupportReadFunctions": ["paws_api.HasOwnerDeveloperSupport"],
+  "accessReadObjects": [
+    "paws.AccountAccessChange"
+  ],
+  "teachingAccessReadFunctions": [
+    "paws_api.EffectiveTeachingAssignments",
+    "paws_api.TeachingAuthorityState"
+  ],
+  "leadershipAccessProcedures": [
+    "paws_api.GetTeachingLeadershipAccessSnapshot",
+    "paws_api.GetTeachingLeadershipAccessOperation",
+    "paws_api.GetTeachingLeadershipAccessHistory",
+    "paws_api.SetTeachingLeadershipAccess"
+  ],
+  "accessWriteProcedures": [
+    "paws_api.SetAccountAccess"
+  ],
+  "ownerDirectoryReadProcedures": [
+    "paws_api.ListOwnerAccountDirectory"
+  ],
+  "ownerDeveloperSupportReadFunctions": [
+    "paws_api.HasOwnerDeveloperSupport"
+  ],
   "readObjects": [
     "paws.AfcRequest",
     "paws.DoeFacultyAllocation",
@@ -225,5 +241,9 @@
   "availabilityReadProcedures": [
     "paws_api.ListFacultyAvailability",
     "paws_api.ListFacultyAvailabilityBulk"
+  ],
+  "publishedOfficeReadProcedures": [
+    "paws_api.ListPublishedOfficeYears",
+    "paws_api.GetPublishedOfficeTimetable"
   ]
 }

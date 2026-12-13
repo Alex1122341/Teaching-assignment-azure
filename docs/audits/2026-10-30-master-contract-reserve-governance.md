@@ -1,5 +1,8 @@
 # Current MASTER contract reserve — freeze promotion review
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted product: `09ae583238f5be04627ea41c8895614b82c97e19`.
 Previous anchor: `7dca82ecf41654bc6e8cbe106d0cacc4ea5a3709`.
 Repository: PAWS Beta / University SQL.

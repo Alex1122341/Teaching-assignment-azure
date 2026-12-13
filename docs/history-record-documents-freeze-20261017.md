@@ -1,5 +1,8 @@
 # History and record originals freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Product: `d7e4887cb413667fef0d992105148defb19f856c`.
 Previous product: `9eb2dafea78674013a6c7fd894cdb1b6f2342c3f`.
 

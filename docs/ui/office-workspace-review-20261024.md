@@ -1,5 +1,8 @@
 # Final independent office workspace review and fix pass
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Fresh read-only reviewer inspected main `8bb40c6` through governance `2998f1a`. Two Important findings, zero Critical or Minor findings. Its original verdict was not ready. The author then completed one regression-driven fix pass; no second reviewer or invented approval is claimed.
 
 1. **Stale identity/permission responses:** deferred administrator `/me` could unlock navigation after sign-out or role downgrade. Every auth callback now advances a generation, clears prior data and locks immediately. Success/error application checks generation and current Firebase UID. Pending admin/self, aggregate/AFC, queue/package/publication and bootstrap responses cannot populate a later identity. Existing detail selection/generation protections remain. Real-source VM regressions cover sign-out, replacement identity, same-UID downgrade, stale rejection and old private data. New tests failed before fixes, then passed.

@@ -79,3 +79,52 @@ test('controlled recalculation pins one Active policy and sends only facts to th
   assert.equal(calls[0].policyRevision, 7);
   assert.equal((await calls[0].calculate({ category: 'teaching' })).policyBundle.version.status, 'active');
 });
+
+test('DOE mapping facts must be objects for both course and subject mappings', async () => {
+  const repository = makeRepository();
+  const read = repository.getPolicyVersion;
+  repository.getPolicyVersion = async id => {
+    const bundle = await read(id);
+    bundle.courseMappings = [
+      { mappingId: 'course-scalar', courseCode: 'VTMD 204', mappingFactsJson: 'true' },
+      { mappingId: 'course-valid', courseCode: 'VTMD 205', mappingFactsJson: '{"aliases":["205"]}' }
+    ];
+    bundle.subjectMappings = [
+      { mappingId: 'subject-array', subjectKey: 'a', subjectName: 'A', mappingFactsJson: '[]' },
+      { mappingId: 'subject-valid', subjectKey: 'b', subjectName: 'B', mappingFacts: { subjectCount: 1 } }
+    ];
+    return bundle;
+  };
+  const result = await createDoePolicyService({ repository }).validateDraft({ policyVersionId: 'draft-1', expectedRevision: 2, actorUid: 'admin-1' });
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors.map(item => [item.code, item.mappingId]), [
+    ['COURSE_MAPPING_INVALID', 'course-scalar'], ['SUBJECT_MAPPING_INVALID', 'subject-array']
+  ]);
+});
+
+test('DOE draft validation rejects non-array mapping aliases', async () => {
+  const repository = makeRepository();
+  const read = repository.getPolicyVersion;
+  repository.getPolicyVersion = async id => {
+    const bundle = await read(id);
+    bundle.courseMappings = [{ mappingId: 'course', courseCode: '204', mappingFactsJson: '{"aliases":"204"}' }];
+    bundle.subjectMappings = [{ mappingId: 'subject', subjectKey: 's', subjectName: 'S', mappingFacts: { aliases: 204 } }];
+    return bundle;
+  };
+  const result = await createDoePolicyService({ repository }).validateDraft({ policyVersionId: 'draft-1', expectedRevision: 2, actorUid: 'admin-1' });
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.errors.map(item => [item.code, item.mappingId]), [['COURSE_MAPPING_INVALID', 'course'], ['SUBJECT_MAPPING_INVALID', 'subject']]);
+});
+
+test('blank stored JSON does not bypass validation of fallback mapping facts', async () => {
+  const repository = makeRepository();
+  const read = repository.getPolicyVersion;
+  repository.getPolicyVersion = async id => {
+    const bundle = await read(id);
+    bundle.courseMappings = [{ mappingId: 'course', courseCode: '204', mappingFactsJson: '', mappingFacts: { aliases: '204' } }];
+    return bundle;
+  };
+  const result = await createDoePolicyService({ repository }).validateDraft({ policyVersionId: 'draft-1', expectedRevision: 2, actorUid: 'admin-1' });
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(item => item.code === 'COURSE_MAPPING_INVALID' && item.mappingId === 'course'));
+});

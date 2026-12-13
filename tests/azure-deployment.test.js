@@ -26,7 +26,7 @@ test('Beta Build still runs tests and creates frozen static and API artifacts wi
   assert.match(workflow,/permissions:\s*\n\s*contents:\s*read/);
   for(const clause of [/npm ci/,/npm test/,/npm run test:emulator/,/node tools\/build-beta-release\.js/,/node tools\/verify-beta-candidate\.js/,/node tools\/beta-freeze\.js --artifact \.azure-production\/app/,/node tools\/beta-api-freeze\.js --artifact \.azure-production\/api/,/name:\s*azure-beta-\$\{\{ github\.sha \}\}/])assert.match(workflow,clause);
   assert.doesNotMatch(workflow,/Azure\/static-web-apps-deploy|firebase deploy|AZURE_STATIC_WEB_APPS_API_TOKEN/);
-  assert.match(read('tools/build-beta-release.js'),/build-swa-api\.js/,'combined artifact must retain the current University API package');
+  assert.match(read('tools/build-beta-release.js'),/require\('\.\/build-university-api'\)/,'combined artifact must retain the current University API package');
   assert.doesNotMatch(read('tools/build-beta-release.js'),/staticwebapp\.config\.json/);
 });
 
@@ -50,17 +50,19 @@ test('Firebase Hosting is the only active static site deployment workflow',()=>{
   assert.deepEqual(firebase.hosting.redirects.find(x=>x.source==='/faculty-dashboard.html'),{source:'/faculty-dashboard.html',destination:'/index.html',type:301});
 });
 
-test('University Windows API and legacy compatibility packaging remain protected',()=>{
+test('University Windows API has native packaging and the retired wrappers are absent',()=>{
   for(const file of [
     '.github/workflows/azure-sql-migration-test.yml',
-    'tools/build-swa-api.js',
+    'tools/build-university-api.js',
     'server/src/runtime/swa-sql-runtime.js',
-    'server/src/runtime/university-api.js',
-    'deploy/aca/Dockerfile'
+    'server/src/runtime/university-api.js'
   ]) assert.ok(fs.existsSync(repositoryPath(root,file)),file);
   for(const file of [
     '.github/workflows/azure-beta-acr-publish.yml',
-    '.github/workflows/azure-beta-aca-deploy.yml'
+    '.github/workflows/azure-beta-aca-deploy.yml',
+    'deploy/aca/Dockerfile',
+    'swa-api',
+    'tools/build-swa-api.js'
   ]) assert.equal(fs.existsSync(repositoryPath(root,file)),false,file);
 });
 

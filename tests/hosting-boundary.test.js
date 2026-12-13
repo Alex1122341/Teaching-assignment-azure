@@ -14,7 +14,7 @@ test('Firebase is the only static Hosting build target',()=>{
  assert.equal(firebase.hosting.public,'.deploy-static');
  assert.deepEqual(firebase.hosting.predeploy,['node tools/build-static.js']);
  assert.ok(!fs.existsSync(repositoryPath(root,'staticwebapp.config.json')));
- for(const file of ['index.html','faculty-admin.html','approval-workflow.js','faculty-swap-safe.js','absence-from-campus-app.pdf'])assert.ok(manifest.includes(file),file+' is required');
+ for(const file of ['index.html','faculty-admin.html','approval-scheduling.js','adfa-swap-panel.js','absence-from-campus-app.pdf'])assert.ok(manifest.includes(file),file+' is required');
 });
 
 test('static manifest excludes repository, development and retired Azure routing files',()=>{

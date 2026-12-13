@@ -1,5 +1,8 @@
 # DVM SWAP intake freeze promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 Accepted source base: `87a7f943f40bc5bf87b54b1b0059a2593ebc3b7d`.
 Reviewed product: `2d896b82fcfc914ecabab152f3d4ad8e96d72aeb` (initial `d7c7594` plus structured-name correction).
 Prior immutable anchor: `486ea030c5eaef4ddb7508a4d50799687487057f`.

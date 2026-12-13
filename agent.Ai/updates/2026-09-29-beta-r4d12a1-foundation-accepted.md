@@ -1,5 +1,8 @@
 # BETA-R4D-12A1 Foundation Acceptance Continuity
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 **Date:** 2026-09-29
 **Status:** FOUNDATION ACCEPTED / NOT LIVE / MIGRATION NOT APPLIED
 **Branch:** `feature/beta-r4d12a1-ta-authority-foundation`

@@ -1,10 +1,10 @@
 'use strict';
 const names=require('../domain/person-name');
+const {validSessionInterval}=require('../domain/session-time');
 const {REPORT_LIMITS,limit}=require('./report-definition');
 const text=value=>value==null?'':String(value).trim(),key=value=>text(value).toLowerCase();
 const number=value=>value===null||value===undefined||value===''||!Number.isFinite(Number(value))?null:Number(value);
 const date=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
-const time=value=>typeof value==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value);
 const timeText=value=>value?.endsWith(':00')&&value.length===8?value.slice(0,5):value;
 const unavailable=()=>Object.assign(Error('A selected report source could not be read completely.'),{code:'REPORT_SOURCE_UNAVAILABLE',status:503});
 const categories={ccc:'CCC',rotation_participant:'Rotation participant',clinical_day:'Clinical day / PPVM',vetm581_rounds:'VETM581 clinical rounds',vetm571_clinical_pharmacology:'VETM571 clinical pharmacology',vetm591_presentations:'VETM591 IM presentations',teaching_excellence:'Teaching excellence'};
@@ -13,7 +13,7 @@ function sourceAssignments(row){
  try{const rows=Array.isArray(row.assignments)?row.assignments:JSON.parse(row.assignmentsJson);if(!Array.isArray(rows))throw Error();return rows;}catch(_){throw unavailable();}
 }
 function workTime(row){
- const evidence=new Map();for(const value of Array.isArray(row.timeEvidence)?row.timeEvidence:[]){if(date(value.date)&&value.date>=row.startDate&&value.date<=row.endDate&&time(value.startTime)&&time(value.endTime)&&value.startTime<value.endTime)evidence.set(value.date,value);}
+ const evidence=new Map();for(const value of Array.isArray(row.timeEvidence)?row.timeEvidence:[]){if(date(value.date)&&value.date>=row.startDate&&value.date<=row.endDate&&validSessionInterval(value.startTime,value.endTime))evidence.set(value.date,value);}
  const days=(Date.parse(row.endDate)-Date.parse(row.startDate))/86400000+1,complete=evidence.size===days;
  const entries=[...evidence.values()].sort((a,b)=>a.date.localeCompare(b.date)),unique=[...new Set(entries.map(e=>timeText(e.startTime)+'–'+timeText(e.endTime)))];
  return {timeDisplay:!entries.length?'08:30–16:30 · Default time':complete&&unique.length===1?unique[0]:'Varies · see recorded time evidence',timeEvidence:entries.length?entries.map(e=>e.date+' '+timeText(e.startTime)+'–'+timeText(e.endTime)).join('; '):null,timeStatus:complete?'Time verified':entries.length?'Needs Review · other dates default08:30–16:30':'Needs Review · default time'};
@@ -81,7 +81,7 @@ function createReportSources({dashboard,sessions,activities,worksheetService,his
     const [scheduled,working,map]=await Promise.all([sessionRows(),work(),facultyMap()]);
     const teaching=scheduled.map(row=>{
      const assigned=sourceAssignments(row),labels=[...new Set(assigned.map(value=>facultyLabel(value.facultyId,value.displayName||value.sourceFacultyName,map)).filter(Boolean))];
-     const known=time(row.startTime)&&time(row.endTime)&&row.startTime<row.endTime;
+     const known=validSessionInterval(row.startTime,row.endTime);
      return {facultyName:labels.join('; ')||names.formatList(row.instructorNames)||null,sourceKind:'Teaching',curriculumYear:text(row.curriculumYear)||null,courseCode:text(row.courseCode)||null,courseName:text(row.courseName)||null,type:text(row.sessionType)||null,topic:text(row.topic)||null,startDate:date(row.date)?row.date:null,endDate:date(row.date)?row.date:null,timeDisplay:known?timeText(row.startTime)+'–'+timeText(row.endTime):null,timeEvidence:row.startTime||row.endTime?`${row.startTime||'Not provided'}–${row.endTime||'Not provided'}`:null,timeStatus:known?'Source time':'Needs Review · time not provided',room:text(row.room)||null,academicYear};
     });
     const ranges=working.rows.map(row=>({facultyName:row.staffingKind==='unassigned'?'Locum':facultyLabel(working.mapping.get(key(row.facultyKey)),row.facultyDisplayName,map),sourceKind:'Work',curriculumYear:null,courseCode:text(row.courseCode)||null,courseName:null,type:categories[row.category],topic:text(row.label)||null,startDate:row.startDate,endDate:row.endDate,...workTime(row),room:null,academicYear}));

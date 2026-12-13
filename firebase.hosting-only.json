@@ -32,6 +32,11 @@
     "ignore": [],
     "redirects": [
       {
+        "source": "/published-office-timetable.html",
+        "destination": "/index.html",
+        "type": 302
+      },
+      {
         "source": "/faculty-dashboard.html",
         "destination": "/index.html",
         "type": 301

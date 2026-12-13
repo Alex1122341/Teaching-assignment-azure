@@ -1,5 +1,8 @@
 # Owner-authorized local acceptance and release — 2026-10-21
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 The Owner expressly instructed: use local acceptance because GitHub CI has reached its usage limit; after acceptance, merge and publish. This supersedes this task's mandatory GitHub Actions/exact-main CI artifact requirement. It does not change application authorization, immutable runtime protection, source review or safe deployment boundaries.
 
 ## Accepted release evidence

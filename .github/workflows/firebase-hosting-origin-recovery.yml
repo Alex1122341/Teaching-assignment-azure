@@ -7,6 +7,11 @@ on:
         description: Successful ordinary Beta main push run for the exact workflow checkout
         required: true
         type: string
+      prepare_rotation:
+        description: Prepare a replacement URL using a fresh reviewed receipt (otherwise verify Live only)
+        type: boolean
+        required: false
+        default: false
       publish:
         description: Publish the independently approved origin-only recovery to Beta Live
         required: false
@@ -42,15 +47,21 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PREPARE_ROTATION: ${{ inputs.prepare_rotation }}
           REQUEST_PUBLISH: ${{ inputs.publish }}
           CONTROL_CI_RUN_ID: ${{ inputs.control_ci_run_id }}
         run: |
           set -euo pipefail
           node --test tests/firebase-origin-recovery.test.js
+          if [[ "$PREPARE_ROTATION" != true ]]; then
+            node tools/recovery/firebase-origin-recovery.js verify-live
+            exit 0
+          fi
           node tools/recovery/firebase-origin-recovery.js inspect > "$RUNNER_TEMP/origin-source.json"
           echo "run_id=$(jq -r .sourceRunId "$RUNNER_TEMP/origin-source.json")" >> "$GITHUB_OUTPUT"
           echo "receipt_id=$(jq -r .receiptId "$RUNNER_TEMP/origin-source.json")" >> "$GITHUB_OUTPUT"
       - name: Download only the retained historical CI receipt
+        if: ${{ inputs.prepare_rotation }}
         uses: actions/download-artifact@v8
         with:
           artifact-ids: ${{ steps.source.outputs.receipt_id }}
@@ -60,6 +71,7 @@ jobs:
           digest-mismatch: error
           path: ${{ runner.temp }}/origin-source
       - name: Derive and verify the exact origin-only bundle
+        if: ${{ inputs.prepare_rotation }}
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -67,6 +79,7 @@ jobs:
           set -euo pipefail
           node tools/recovery/firebase-origin-recovery.js assemble "$RUNNER_TEMP/origin-source" "$RUNNER_TEMP/origin-bundle"
       - name: Retain the immutable recovery bundle for this run
+        if: ${{ inputs.prepare_rotation }}
         id: package
         uses: actions/upload-artifact@v7
         with:
@@ -76,7 +89,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    if: ${{ inputs.publish }}
+    if: ${{ inputs.prepare_rotation && inputs.publish }}
     needs: prepare
     environment: paws-beta-origin-recovery-live
     runs-on: ubuntu-latest

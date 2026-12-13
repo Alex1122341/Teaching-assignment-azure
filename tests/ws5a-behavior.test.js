@@ -1,4 +1,5 @@
 'use strict';
+const {historicalClient}=require('./helpers/historical-firestore-client');
 const { repositoryPath } = require('../tools/build/frontend-paths');
 const test=require('node:test'),assert=require('node:assert/strict');
 const fs=require('node:fs'),vm=require('node:vm');
@@ -49,11 +50,11 @@ test('multi-edit save does not submit a Firestore batch',async()=>{
 });
 test('force-refresh reloads cached approval dates and removes stale sessions',async()=>{
  let reads=0;const state={SESSIONS:'sessions',sessions:new Map([['old',{id:'old',date:'2026-10-01'}]]),approvalSessionDatesLoaded:new Set(['2026-10-01']),ymd:v=>String(v||'').slice(0,10),db:{collection:()=>({where:()=>({get:async()=>{reads++;return{docs:[{id:'new',data:()=>({date:'2026-10-01'})}]}}})})}};
- vm.createContext(state);vm.runInContext(sourceFunction('approval-workflow.js','ensureFacultySessionContext'),state);await state.ensureFacultySessionContext([{sessionId:'old'}],true);assert.equal(reads,1);assert.equal(state.sessions.has('old'),false);assert.equal(state.sessions.has('new'),true);
+ vm.createContext(state);vm.runInContext(sourceFunction('approval-workflow.js','ensureFacultySessionContext',historicalClient('approval-workflow.js')),state);await state.ensureFacultySessionContext([{sessionId:'old'}],true);assert.equal(reads,1);assert.equal(state.sessions.has('old'),false);assert.equal(state.sessions.has('new'),true);
 });
 test('force-refresh reloads AFC details instead of prior hydrated objects',async()=>{
  let reads=0;const old={__id:'f1'},state={isApprover:()=>true,requests:[],approvalFacultyLoaded:true,approvalFaculty:[old],approvalFacultyById:new Map([['f1',old]]),requestFacultyIds:()=>['f1'],db:{collection:()=>({doc:()=>({get:async()=>{reads++;return{exists:true,id:'f1',data:()=>({awayFromCampusRecords:[{startDate:'2026-10-01',endDate:'2026-10-01'}]})}}})})}};
- vm.createContext(state);vm.runInContext(sourceFunction('approval-workflow.js','ensureApprovalFaculty'),state);await state.ensureApprovalFaculty([],true);assert.equal(reads,1);assert.equal(state.approvalFacultyById.get('f1').awayFromCampusRecords.length,1);
+ vm.createContext(state);vm.runInContext(sourceFunction('approval-workflow.js','ensureApprovalFaculty',historicalClient('approval-workflow.js')),state);await state.ensureApprovalFaculty([],true);assert.equal(reads,1);assert.equal(state.approvalFacultyById.get('f1').awayFromCampusRecords.length,1);
 });
 test('instructor finalization retains explicit DOE credit and unknown inferred hours',()=>{
  const api=timetable(['blockHours','swapNumeric','defaultTeachingRole','doeRateForRole','finalizeInstructorAssignments']);assert.equal(api.finalizeInstructorAssignments([{name:'Faculty',creditedHours:2,doeCredit:8}],'LEC','09:00','10:00','Topic')[0].doeCredit,8);

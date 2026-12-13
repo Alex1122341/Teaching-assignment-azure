@@ -10,6 +10,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
+const {createGitBlobReader}=require('./build/git-blobs');
 
 // Reviewed dated multiple teaching responsibilities preserve Faculty and next-request revocation
 // are the immutable shared static/API trust anchor. SQL060 and restrictive rules require
@@ -19,7 +20,8 @@ const {execFileSync}=require('node:child_process');
 // AUTH-1, P3, P2, P1, W1M and earlier anchors remain immutable historical
 // evidence in governance tests.
 // The three trainee breakdown rows are display-only; the API calculation is unchanged.
-const BASELINE_COMMIT='9ab94369dda946e7b26e18668d4fdfddae963f69';
+// Owner-authorized Published Other Office candidate adds a distinct read-only role.
+const BASELINE_COMMIT='b423b271837d8e01d4efa25ca9743b25bcb343c6';
 const MANIFEST_PATH='tools/static-assets.json';
 const { assetSourcePath, sourcePathAtCommit } = require('./build/frontend-paths');
 
@@ -121,7 +123,7 @@ function verifyFreeze(options={}){
     readManifest:options.readManifest,
     readBaselineManifest:options.readBaselineManifest
   });
-  const readBaseline=options.readBaselineFile||(({file})=>readBaselineFile({root,baselineCommit,file}));
+  const readBaseline=options.readBaselineFile||createGitBlobReader(root,files,file=>baselineCommit+':'+sourcePathAtCommit(root,baselineCommit,file));
   const readWorking=options.readWorking||(({file})=>readWorkingFile({root,file}));
   const drift=[];
   for(const file of files){

@@ -1,5 +1,8 @@
 # Repository Layout Implementation Plan
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../../../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 > **For agentic workers:** Use superpowers:executing-plans for this same-PR source cleanup. Work on `chore/retire-azure-frontend-coupling-20261022`, not main.
 
 **Goal:** Organize the source and remove duplicated build logic without changing any public application behavior.

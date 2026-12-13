@@ -1,5 +1,8 @@
 # PAWS person-name presentation promotion
 
+> **Historical/task-scoped record (2026-12-11):** Past approvals, reviews, holds, no-deploy instructions and acceptance conditions below belong to the recorded task, not standing release gates. Current release policy: [AGENTS.md](../AGENTS.md). Preserve factual evidence and applicable product/security constraints.
+
+
 - Accepted parent: `2664feef74e340d0b3df4a6f422663c571bc7731` (PR132/133).
 - Product: `5a3117d4aec48b685e734651f4caa24d9050ba4f`.
 - Separate governance promotion shares that immutable product anchor across static and API verification. All 87 static assets remain protected; API inventory grows from 114 to 115 only for `server/src/domain/person-name.js`. Existing repository inputs and build definition remain protected.

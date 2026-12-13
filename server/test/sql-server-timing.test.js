@@ -49,3 +49,47 @@ test('warm query failure records warm connect and query duration', async () => {
   assert.match(timing.serverTiming(), /sql_connect;dur=0;desc="warm"/);
   assert.match(timing.serverTiming(), /sql_user_query;dur=8/);
 });
+
+function gatedSql() {
+  const pools = [];
+  let release, reject;
+  let gate = new Promise((resolve, fail) => { release = resolve; reject = fail; });
+  class ConnectionPool {
+    constructor() { this.queries = 0; this.closed = false; pools.push(this); }
+    async connect() { await gate; return this; }
+    request() { return { input() {}, query: async () => { this.queries++; return { recordset: [] }; } }; }
+    async close() { this.closed = true; }
+  }
+  return { sql: { ConnectionPool }, pools, release: () => release(), reject: () => reject(Error('connect failed')),
+    reset() { gate = new Promise((resolve, fail) => { release = resolve; reject = fail; }); } };
+}
+
+test('concurrent first queries reuse one in-flight connection pool', async () => {
+  const f = gatedSql(), db = createSqlConnection({ config: {}, sql: f.sql });
+  const queries = [db.query('SELECT 1'), db.query('SELECT 2'), db.query('SELECT 3')];
+  f.release(); await Promise.all(queries); await db.close();
+  assert.equal(f.pools.length, 1);
+  assert.equal(f.pools[0].queries, 3);
+  assert.equal(f.pools[0].closed, true);
+});
+
+test('a failed shared cold connection does not poison a later retry', async () => {
+  const f = gatedSql(), db = createSqlConnection({ config: {}, sql: f.sql });
+  const queries = [db.query('SELECT 1'), db.query('SELECT 2')];
+  f.reject(); const results = await Promise.allSettled(queries);
+  assert.ok(results.every(result => result.status === 'rejected'));
+  assert.equal(f.pools.length, 1);
+  f.reset(); const retry = db.query('SELECT 3'); f.release(); await retry; await db.close();
+  assert.equal(f.pools.length, 2);
+  assert.equal(f.pools[1].queries, 1);
+  assert.equal(f.pools[1].closed, true);
+});
+
+ test('close waits for an in-flight cold connection and does not leak its pool', async () => {
+  const f = gatedSql(), db = createSqlConnection({ config: {}, sql: f.sql });
+  const query = db.query('SELECT 1');
+  const close = db.close(); f.release();
+  await Promise.all([query, close]);
+  assert.equal(f.pools.length, 1);
+  assert.equal(f.pools[0].closed, true);
+});

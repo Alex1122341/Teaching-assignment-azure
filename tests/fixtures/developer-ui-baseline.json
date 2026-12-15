@@ -1,0 +1,2155 @@
+{
+ "index.html": [
+  {
+   "tag": "button",
+   "id": "faculty-dashboard-btn",
+   "hiddenClass": true,
+   "text": "Faculty Dashboard"
+  },
+  {
+   "tag": "button",
+   "id": "ccc-schedule-btn",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "CCC Schedule"
+  },
+  {
+   "tag": "button",
+   "id": "teaching-assignments-btn",
+   "hiddenClass": true,
+   "text": "Teaching Assignments"
+  },
+  {
+   "tag": "button",
+   "id": "swap-inbox-btn",
+   "hiddenClass": true,
+   "text": "SWAP & Approvals"
+  },
+  {
+   "tag": "button",
+   "id": "gate-sign-in",
+   "hiddenClass": true,
+   "text": "Sign in"
+  },
+  {
+   "tag": "button",
+   "id": "gate-auth-setup",
+   "hiddenClass": true,
+   "text": "Local sign-in settings"
+  },
+  {
+   "tag": "button",
+   "id": "gate-retry-access",
+   "hiddenClass": true,
+   "text": "Retry access"
+  },
+  {
+   "tag": "button",
+   "id": "auth-setup-btn",
+   "hiddenClass": true,
+   "text": "Local sign-in settings"
+  },
+  {
+   "tag": "button",
+   "id": "hicc-cc-list-btn",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "HICC–CC List"
+  },
+  {
+   "tag": "button",
+   "id": "visc-list-btn",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "VISC List"
+  },
+  {
+   "tag": "button",
+   "id": "schedule-filter-toggle",
+   "type": "button",
+   "text": "Schedule filters⌃"
+  },
+  {
+   "tag": "button",
+   "text": "Year 1"
+  },
+  {
+   "tag": "button",
+   "text": "Year 2"
+  },
+  {
+   "tag": "button",
+   "text": "Year 3"
+  },
+  {
+   "tag": "button",
+   "text": "Year 4"
+  },
+  {
+   "tag": "button",
+   "text": "Rotation"
+  },
+  {
+   "tag": "button",
+   "text": "All Years"
+  },
+  {
+   "tag": "button",
+   "text": "Spring"
+  },
+  {
+   "tag": "button",
+   "text": "Fall"
+  },
+  {
+   "tag": "button",
+   "text": "Winter"
+  },
+  {
+   "tag": "select",
+   "id": "week-mobile-select",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "for": "search-input",
+   "text": "Search"
+  },
+  {
+   "tag": "input",
+   "id": "search-input",
+   "type": "text",
+   "placeholder": "course, topic, instructor",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "for": "filter-month",
+   "text": "Month"
+  },
+  {
+   "tag": "select",
+   "id": "filter-month",
+   "text": "All Months May June July August September October November December January February March April"
+  },
+  {
+   "tag": "option",
+   "value": "all",
+   "text": "All Months"
+  },
+  {
+   "tag": "option",
+   "value": "4",
+   "text": "May"
+  },
+  {
+   "tag": "option",
+   "value": "5",
+   "text": "June"
+  },
+  {
+   "tag": "option",
+   "value": "6",
+   "text": "July"
+  },
+  {
+   "tag": "option",
+   "value": "7",
+   "text": "August"
+  },
+  {
+   "tag": "option",
+   "value": "8",
+   "text": "September"
+  },
+  {
+   "tag": "option",
+   "value": "9",
+   "text": "October"
+  },
+  {
+   "tag": "option",
+   "value": "10",
+   "text": "November"
+  },
+  {
+   "tag": "option",
+   "value": "11",
+   "text": "December"
+  },
+  {
+   "tag": "option",
+   "value": "0",
+   "text": "January"
+  },
+  {
+   "tag": "option",
+   "value": "1",
+   "text": "February"
+  },
+  {
+   "tag": "option",
+   "value": "2",
+   "text": "March"
+  },
+  {
+   "tag": "option",
+   "value": "3",
+   "text": "April"
+  },
+  {
+   "tag": "details",
+   "id": "course-filter-details",
+   "text": "All Courses"
+  },
+  {
+   "tag": "summary",
+   "id": "course-filter-summary",
+   "text": "All Courses"
+  },
+  {
+   "tag": "button",
+   "id": "reset-filters",
+   "text": "Reset"
+  },
+  {
+   "tag": "button",
+   "id": "cal-today",
+   "text": "Today"
+  },
+  {
+   "tag": "button",
+   "id": "cal-prev",
+   "ariaLabel": "Previous period",
+   "text": "<"
+  },
+  {
+   "tag": "button",
+   "id": "cal-next",
+   "ariaLabel": "Next period",
+   "text": ">"
+  },
+  {
+   "tag": "label",
+   "text": "Academic year"
+  },
+  {
+   "tag": "select",
+   "id": "list-academic-year",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Show All sessionsGrid readyCheck needed"
+  },
+  {
+   "tag": "select",
+   "id": "list-session-mode",
+   "text": "All sessionsGrid readyCheck needed"
+  },
+  {
+   "tag": "option",
+   "value": "ALL",
+   "text": "All sessions"
+  },
+  {
+   "tag": "option",
+   "value": "GRID-READY",
+   "text": "Grid ready"
+  },
+  {
+   "tag": "option",
+   "value": "CHECK NEEDED",
+   "text": "Check needed"
+  },
+  {
+   "tag": "button",
+   "id": "my-teaching-btn",
+   "hiddenClass": true,
+   "text": "My Teaching"
+  },
+  {
+   "tag": "button",
+   "id": "afc-request-btn",
+   "hiddenClass": true,
+   "text": "AFC Request"
+  },
+  {
+   "tag": "button",
+   "id": "my-change-history-btn",
+   "hiddenClass": true,
+   "text": "My Change History"
+  },
+  {
+   "tag": "button",
+   "id": "my-timetable-btn",
+   "hiddenClass": true,
+   "text": "My Timetable"
+  },
+  {
+   "tag": "details",
+   "id": "cal-admin-menu",
+   "hiddenClass": true,
+   "text": "Admin tools Manage Users + Add Sessions + Add One Select Sessions 0 selected Cancel Review selected"
+  },
+  {
+   "tag": "summary",
+   "text": "Admin tools"
+  },
+  {
+   "tag": "button",
+   "id": "manage-users-btn",
+   "hiddenClass": true,
+   "text": "Manage Users"
+  },
+  {
+   "tag": "button",
+   "id": "bulk-add-session-btn",
+   "hiddenClass": true,
+   "text": "+ Add Sessions"
+  },
+  {
+   "tag": "button",
+   "id": "add-session-btn",
+   "hiddenClass": true,
+   "text": "+ Add One"
+  },
+  {
+   "tag": "button",
+   "id": "select-sessions-btn",
+   "text": "Select Sessions"
+  },
+  {
+   "tag": "button",
+   "id": "selection-cancel-btn",
+   "text": "Cancel"
+  },
+  {
+   "tag": "button",
+   "id": "review-selected-btn",
+   "text": "Review selected"
+  },
+  {
+   "tag": "button",
+   "id": "cal-changes-btn",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "Changes"
+  },
+  {
+   "tag": "button",
+   "id": "cal-day-btn",
+   "text": "Day"
+  },
+  {
+   "tag": "button",
+   "id": "cal-week-btn",
+   "text": "Week"
+  },
+  {
+   "tag": "button",
+   "id": "cal-month-btn",
+   "text": "Month"
+  },
+  {
+   "tag": "button",
+   "id": "cal-list-btn",
+   "text": "List"
+  },
+  {
+   "tag": "details",
+   "text": "View optionsColors: On Show University Closures"
+  },
+  {
+   "tag": "summary",
+   "text": "View options"
+  },
+  {
+   "tag": "button",
+   "id": "color-toggle",
+   "text": "Colors: On"
+  },
+  {
+   "tag": "label",
+   "text": "Show University Closures"
+  },
+  {
+   "tag": "input",
+   "id": "show-university-closures",
+   "type": "checkbox",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "export-csv",
+   "text": "CSV"
+  },
+  {
+   "tag": "button",
+   "id": "export-calendar",
+   "text": "Calendar (.ics)"
+  },
+  {
+   "tag": "button",
+   "id": "outlook-invite-btn",
+   "hiddenClass": true,
+   "text": "Outlook Invite Package"
+  },
+  {
+   "tag": "button",
+   "id": "reset-test-data",
+   "text": "Reload"
+  },
+  {
+   "tag": "button",
+   "id": "publish-firestore-schedule",
+   "hiddenClass": true,
+   "text": "Initialize Live Schedule"
+  },
+  {
+   "tag": "button",
+   "id": "account-toggle",
+   "text": "Sign in"
+  },
+  {
+   "tag": "button",
+   "id": "dark-toggle",
+   "text": "Moon"
+  },
+  {
+   "tag": "section",
+   "id": "afc-panel",
+   "hidden": true,
+   "text": "Faculty workflowAFC Request ×"
+  },
+  {
+   "tag": "h2",
+   "id": "afc-panel-title",
+   "text": "AFC Request"
+  },
+  {
+   "tag": "button",
+   "id": "afc-panel-close",
+   "type": "button",
+   "ariaLabel": "Close dialog",
+   "text": "×"
+  },
+  {
+   "tag": "section",
+   "id": "ccc-schedule-overlay",
+   "hidden": true,
+   "text": "CCC ScheduleCommunity Care Clinic · Current scheduled faculty×Academic year Search Refresh"
+  },
+  {
+   "tag": "h2",
+   "id": "ccc-schedule-heading",
+   "text": "CCC Schedule"
+  },
+  {
+   "tag": "button",
+   "id": "ccc-schedule-close",
+   "type": "button",
+   "ariaLabel": "Close CCC schedule",
+   "text": "×"
+  },
+  {
+   "tag": "label",
+   "text": "Academic year"
+  },
+  {
+   "tag": "select",
+   "id": "ccc-schedule-year",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Search"
+  },
+  {
+   "tag": "input",
+   "id": "ccc-schedule-search",
+   "type": "search",
+   "placeholder": "Faculty, block, date",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "ccc-schedule-refresh",
+   "type": "button",
+   "text": "Refresh"
+  },
+  {
+   "tag": "section",
+   "id": "leadership-directory-overlay",
+   "hidden": true,
+   "text": "HICC–CC List×Search appointmentsSort byCourse / subject orderFaculty nameEnd date · earliest firstClear search Show inactive / upcomingRefresh"
+  },
+  {
+   "tag": "h2",
+   "id": "leadership-directory-heading",
+   "text": "HICC–CC List"
+  },
+  {
+   "tag": "button",
+   "id": "leadership-directory-close",
+   "type": "button",
+   "ariaLabel": "Close list",
+   "text": "×"
+  },
+  {
+   "tag": "label",
+   "text": "Search appointments"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-directory-search",
+   "type": "search",
+   "placeholder": "Name, course, role or date",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Sort byCourse / subject orderFaculty nameEnd date · earliest first"
+  },
+  {
+   "tag": "select",
+   "id": "leadership-directory-sort",
+   "text": "Course / subject orderFaculty nameEnd date · earliest first"
+  },
+  {
+   "tag": "option",
+   "value": "scope",
+   "text": "Course / subject order"
+  },
+  {
+   "tag": "option",
+   "value": "faculty",
+   "text": "Faculty name"
+  },
+  {
+   "tag": "option",
+   "value": "end-date",
+   "text": "End date · earliest first"
+  },
+  {
+   "tag": "button",
+   "id": "leadership-directory-clear",
+   "type": "button",
+   "text": "Clear search"
+  },
+  {
+   "tag": "label",
+   "text": "Show inactive / upcoming"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-directory-show-all",
+   "type": "checkbox",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "leadership-directory-refresh",
+   "type": "button",
+   "text": "Refresh"
+  }
+ ],
+ "faculty-admin.html": [
+  {
+   "tag": "button",
+   "id": "gate-back",
+   "text": "Back to Timetable"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-history-btn",
+   "type": "button",
+   "text": "History"
+  },
+  {
+   "tag": "button",
+   "id": "back-btn",
+   "text": "Timetable"
+  },
+  {
+   "tag": "button",
+   "id": "signout-btn",
+   "text": "Sign out"
+  },
+  {
+   "tag": "h1",
+   "text": "Faculty Dashboard"
+  },
+  {
+   "tag": "details",
+   "text": "Data and accessSource policy: faculty, teaching, role, appointment, DOE, and AFC data are served through the PAWS University API from VetMed-Ops. AFC changes are limited to authorized administrators."
+  },
+  {
+   "tag": "summary",
+   "text": "Data and access"
+  },
+  {
+   "tag": "nav",
+   "ariaLabel": "Dashboard views",
+   "text": "Teaching Assignments LookupAvailability Teaching Summary Roles & Appointments Trainees Other working activities Reports DOE Overview DOE List Annual DOE Rule Book AFC Records AFC RequestsUser ManagementChange password"
+  },
+  {
+   "tag": "a",
+   "href": "teaching-assignments.html",
+   "text": "Teaching Assignments"
+  },
+  {
+   "tag": "button",
+   "tab": "lookup",
+   "type": "button",
+   "text": "Lookup"
+  },
+  {
+   "tag": "button",
+   "tab": "availability",
+   "type": "button",
+   "text": "Availability"
+  },
+  {
+   "tag": "button",
+   "tab": "summary",
+   "type": "button",
+   "text": "Teaching Summary"
+  },
+  {
+   "tag": "button",
+   "tab": "roles",
+   "type": "button",
+   "text": "Roles & Appointments"
+  },
+  {
+   "tag": "button",
+   "tab": "trainees",
+   "type": "button",
+   "text": "Trainees"
+  },
+  {
+   "tag": "button",
+   "tab": "other-work",
+   "type": "button",
+   "text": "Other working activities"
+  },
+  {
+   "tag": "button",
+   "id": "reports-tab",
+   "tab": "reports",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "Reports"
+  },
+  {
+   "tag": "button",
+   "tab": "doe-overview",
+   "type": "button",
+   "text": "DOE Overview"
+  },
+  {
+   "tag": "button",
+   "tab": "doe-list",
+   "type": "button",
+   "text": "DOE List"
+  },
+  {
+   "tag": "button",
+   "id": "doe-rules-tab",
+   "tab": "doe-rules",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "Annual DOE Rule Book"
+  },
+  {
+   "tag": "button",
+   "id": "afc-records-tab",
+   "tab": "afc-records",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "AFC Records"
+  },
+  {
+   "tag": "a",
+   "href": "index.html#approvals",
+   "text": "AFC Requests"
+  },
+  {
+   "tag": "a",
+   "id": "user-management-link",
+   "href": "user-management.html",
+   "hiddenClass": true,
+   "text": "User Management"
+  },
+  {
+   "tag": "a",
+   "href": "password.html",
+   "text": "Change password"
+  },
+  {
+   "tag": "details",
+   "text": "Overview metricsCurrent Faculty0Timetable Sessions0Teaching Assignments0Courses0Role Assignments0HICC roles0VISC roles0AFC Records0Calendar-grid Sessions0Check Needed0"
+  },
+  {
+   "tag": "summary",
+   "text": "Overview metrics"
+  },
+  {
+   "tag": "section",
+   "id": "reports-view",
+   "ariaLabel": "Custom reports",
+   "hiddenClass": true,
+   "text": ""
+  },
+  {
+   "tag": "section",
+   "id": "lookup-view",
+   "text": "All ranksActive FacultyInactive FacultyPending StartAll FacultyAdd New FacultyResetVetMed-Ops summary: loading… 0 facultyClear selectionSelect a faculty member to view their profile."
+  },
+  {
+   "tag": "input",
+   "id": "lookup-search",
+   "placeholder": "Search name, UCID, email, rank, stream, teaching area, professional category, reports to…",
+   "text": ""
+  },
+  {
+   "tag": "select",
+   "id": "filter-rank",
+   "text": "All ranks"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All ranks"
+  },
+  {
+   "tag": "select",
+   "id": "faculty-status-filter",
+   "ariaLabel": "Faculty status",
+   "hiddenClass": true,
+   "text": "Active FacultyInactive FacultyPending StartAll Faculty"
+  },
+  {
+   "tag": "option",
+   "value": "active",
+   "text": "Active Faculty"
+  },
+  {
+   "tag": "option",
+   "value": "inactive",
+   "text": "Inactive Faculty"
+  },
+  {
+   "tag": "option",
+   "value": "pending",
+   "text": "Pending Start"
+  },
+  {
+   "tag": "option",
+   "value": "all",
+   "text": "All Faculty"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-create-btn",
+   "type": "button",
+   "hiddenClass": true,
+   "text": "Add New Faculty"
+  },
+  {
+   "tag": "button",
+   "id": "lookup-reset",
+   "text": "Reset"
+  },
+  {
+   "tag": "button",
+   "id": "lookup-clear",
+   "type": "button",
+   "text": "Clear selection"
+  },
+  {
+   "tag": "section",
+   "id": "availability-view",
+   "ariaLabel": "Faculty availability",
+   "hiddenClass": true,
+   "text": ""
+  },
+  {
+   "tag": "section",
+   "id": "summary-view",
+   "hiddenClass": true,
+   "text": "Loads one server-side aggregate; no detail fan-out.FacultyAssigned Teaching DOERole / Appointment DOEEffective DOE TotalYear 1Year 2Year 3Year 4Credited HoursCoursesSessionsDOE Status"
+  },
+  {
+   "tag": "input",
+   "id": "summary-search",
+   "placeholder": "Search faculty…",
+   "text": ""
+  },
+  {
+   "tag": "table",
+   "text": "FacultyAssigned Teaching DOERole / Appointment DOEEffective DOE TotalYear 1Year 2Year 3Year 4Credited HoursCoursesSessionsDOE Status"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty"
+  },
+  {
+   "tag": "th",
+   "text": "Assigned Teaching DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Role / Appointment DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Effective DOE Total"
+  },
+  {
+   "tag": "th",
+   "text": "Year 1"
+  },
+  {
+   "tag": "th",
+   "text": "Year 2"
+  },
+  {
+   "tag": "th",
+   "text": "Year 3"
+  },
+  {
+   "tag": "th",
+   "text": "Year 4"
+  },
+  {
+   "tag": "th",
+   "text": "Credited Hours"
+  },
+  {
+   "tag": "th",
+   "text": "Courses"
+  },
+  {
+   "tag": "th",
+   "text": "Sessions"
+  },
+  {
+   "tag": "th",
+   "text": "DOE Status"
+  },
+  {
+   "tag": "section",
+   "id": "roles-view",
+   "hiddenClass": true,
+   "text": "All role typesAs of date All statusesActiveInactiveDates neededStatus follows effective periods · DOE unchangedFacultyRole TypeAssignmentCourse NameDetailsStatusEffective periodsEditMapped DOEOverride DOECalculated DOEEffective DOEDOE SourceOverride ReasonSpecial Notes"
+  },
+  {
+   "tag": "input",
+   "id": "roles-search",
+   "placeholder": "Search faculty, role, assignment…",
+   "text": ""
+  },
+  {
+   "tag": "select",
+   "id": "role-type-filter",
+   "text": "All role types"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All role types"
+  },
+  {
+   "tag": "label",
+   "text": "As of date"
+  },
+  {
+   "tag": "input",
+   "id": "role-as-of",
+   "type": "date",
+   "text": ""
+  },
+  {
+   "tag": "select",
+   "id": "role-status-filter",
+   "ariaLabel": "Role status",
+   "text": "All statusesActiveInactiveDates needed"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All statuses"
+  },
+  {
+   "tag": "option",
+   "value": "active",
+   "text": "Active"
+  },
+  {
+   "tag": "option",
+   "value": "inactive",
+   "text": "Inactive"
+  },
+  {
+   "tag": "option",
+   "value": "dates-needed",
+   "text": "Dates needed"
+  },
+  {
+   "tag": "table",
+   "text": "FacultyRole TypeAssignmentCourse NameDetailsStatusEffective periodsEditMapped DOEOverride DOECalculated DOEEffective DOEDOE SourceOverride ReasonSpecial Notes"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty"
+  },
+  {
+   "tag": "th",
+   "text": "Role Type"
+  },
+  {
+   "tag": "th",
+   "text": "Assignment"
+  },
+  {
+   "tag": "th",
+   "text": "Course Name"
+  },
+  {
+   "tag": "th",
+   "text": "Details"
+  },
+  {
+   "tag": "th",
+   "text": "Status"
+  },
+  {
+   "tag": "th",
+   "text": "Effective periods"
+  },
+  {
+   "tag": "th",
+   "text": "Edit"
+  },
+  {
+   "tag": "th",
+   "text": "Mapped DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Override DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Calculated DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Effective DOE"
+  },
+  {
+   "tag": "th",
+   "text": "DOE Source"
+  },
+  {
+   "tag": "th",
+   "text": "Override Reason"
+  },
+  {
+   "tag": "th",
+   "text": "Special Notes"
+  },
+  {
+   "tag": "section",
+   "id": "doe-overview-view",
+   "hiddenClass": true,
+   "text": "DOE OverviewStored DOE evidence plus deterministic DOE Calculator fallback for the current academic year. Stored and override values remain authoritative; missing required inputs stay in review."
+  },
+  {
+   "tag": "section",
+   "id": "doe-list-view",
+   "hiddenClass": true,
+   "text": "Loading server-authoritative Faculty DOE Worksheets…Refresh Show all worksheet columnsFacultyRank / SpecialtyTarget DOEScheduled Teaching DOERole DOERaw Supervision DOEApplied Supervision DOEAdjustment DOEAssigned DOERemaining / OveragePolicy VersionCalculation StatusActions"
+  },
+  {
+   "tag": "button",
+   "id": "doe-list-refresh",
+   "type": "button",
+   "text": "Refresh"
+  },
+  {
+   "tag": "label",
+   "text": "Show all worksheet columns"
+  },
+  {
+   "tag": "input",
+   "id": "doe-all-columns",
+   "type": "checkbox",
+   "text": ""
+  },
+  {
+   "tag": "table",
+   "text": "FacultyRank / SpecialtyTarget DOEScheduled Teaching DOERole DOERaw Supervision DOEApplied Supervision DOEAdjustment DOEAssigned DOERemaining / OveragePolicy VersionCalculation StatusActions"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty"
+  },
+  {
+   "tag": "th",
+   "text": "Rank / Specialty"
+  },
+  {
+   "tag": "th",
+   "text": "Target DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Scheduled Teaching DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Role DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Raw Supervision DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Applied Supervision DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Adjustment DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Assigned DOE"
+  },
+  {
+   "tag": "th",
+   "text": "Remaining / Overage"
+  },
+  {
+   "tag": "th",
+   "text": "Policy Version"
+  },
+  {
+   "tag": "th",
+   "text": "Calculation Status"
+  },
+  {
+   "tag": "th",
+   "text": "Actions"
+  },
+  {
+   "tag": "section",
+   "id": "other-work-view",
+   "ariaLabel": "Other working activities",
+   "hiddenClass": true,
+   "text": ""
+  },
+  {
+   "tag": "section",
+   "id": "trainees-view",
+   "ariaLabel": "Trainees and supervision",
+   "hiddenClass": true,
+   "text": ""
+  },
+  {
+   "tag": "section",
+   "id": "doe-rules-view",
+   "ariaLabel": "Annual DOE Rule Book",
+   "hiddenClass": true,
+   "text": ""
+  },
+  {
+   "tag": "section",
+   "id": "afc-records-view",
+   "hiddenClass": true,
+   "text": "All reasonsAll statusActiveWithdrawnAll sourcesManualImportedLoads the unified AFC view; maximum 2,000 records. FacultyStartEndReason / PurposeNotesSourceStatusPDFActions Create AFC RecordCreates manual records through the authenticated SQL API. Withdrawing a record removes it from active availability while keeping its history. Single EntryMulti Input FacultySelect active faculty…Start dateEnd dateReasonSelect a reason…University TravelVacationRSLMedicalMATSpecialOtherNotes Required for Special and Other · max 1,000 charactersSpecial Leave availabilityUnavailableAvailableFTE deductionCreate AFC Record Enter up to 20 records. Select a faculty member to choose a PDF for that row. After saving, select Upload PDF for each record. Faculty MemberStartEndPurposePDF (optional)Review Add rowClear entries Paste from Excel (optional)Faculty Member, Start, End, PurposePaste tab-separated rows. Dates accept YYYY-MM-DD or YYYY/M/D.Add pasted rows Save records"
+  },
+  {
+   "tag": "input",
+   "id": "afc-search",
+   "placeholder": "Search faculty or AFC notes…",
+   "text": ""
+  },
+  {
+   "tag": "select",
+   "id": "afc-reason-filter",
+   "text": "All reasons"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All reasons"
+  },
+  {
+   "tag": "select",
+   "id": "afc-active-filter",
+   "text": "All statusActiveWithdrawn"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All status"
+  },
+  {
+   "tag": "option",
+   "value": "true",
+   "text": "Active"
+  },
+  {
+   "tag": "option",
+   "value": "false",
+   "text": "Withdrawn"
+  },
+  {
+   "tag": "select",
+   "id": "afc-source-filter",
+   "text": "All sourcesManualImported"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "All sources"
+  },
+  {
+   "tag": "option",
+   "value": "manual",
+   "text": "Manual"
+  },
+  {
+   "tag": "option",
+   "value": "import",
+   "text": "Imported"
+  },
+  {
+   "tag": "table",
+   "text": "FacultyStartEndReason / PurposeNotesSourceStatusPDFActions"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty"
+  },
+  {
+   "tag": "th",
+   "text": "Start"
+  },
+  {
+   "tag": "th",
+   "text": "End"
+  },
+  {
+   "tag": "th",
+   "text": "Reason / Purpose"
+  },
+  {
+   "tag": "th",
+   "text": "Notes"
+  },
+  {
+   "tag": "th",
+   "text": "Source"
+  },
+  {
+   "tag": "th",
+   "text": "Status"
+  },
+  {
+   "tag": "th",
+   "text": "PDF"
+  },
+  {
+   "tag": "th",
+   "text": "Actions"
+  },
+  {
+   "tag": "section",
+   "text": "Create AFC RecordCreates manual records through the authenticated SQL API. Withdrawing a record removes it from active availability while keeping its history. Single EntryMulti Input FacultySelect active faculty…Start dateEnd dateReasonSelect a reason…University TravelVacationRSLMedicalMATSpecialOtherNotes Required for Special and Other · max 1,000 charactersSpecial Leave availabilityUnavailableAvailableFTE deductionCreate AFC Record Enter up to 20 records. Select a faculty member to choose a PDF for that row. After saving, select Upload PDF for each record. Faculty MemberStartEndPurposePDF (optional)Review Add rowClear entries Paste from Excel (optional)Faculty Member, Start, End, PurposePaste tab-separated rows. Dates accept YYYY-MM-DD or YYYY/M/D.Add pasted rows Save records"
+  },
+  {
+   "tag": "button",
+   "id": "afc-single-mode",
+   "type": "button",
+   "text": "Single Entry"
+  },
+  {
+   "tag": "button",
+   "id": "afc-batch-mode",
+   "type": "button",
+   "text": "Multi Input"
+  },
+  {
+   "tag": "label",
+   "text": "FacultySelect active faculty…"
+  },
+  {
+   "tag": "select",
+   "id": "afc-faculty",
+   "text": "Select active faculty…"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "Select active faculty…"
+  },
+  {
+   "tag": "label",
+   "text": "Start date"
+  },
+  {
+   "tag": "input",
+   "id": "afc-start-date",
+   "type": "date",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "End date"
+  },
+  {
+   "tag": "input",
+   "id": "afc-end-date",
+   "type": "date",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "ReasonSelect a reason…University TravelVacationRSLMedicalMATSpecialOther"
+  },
+  {
+   "tag": "select",
+   "id": "afc-reason",
+   "text": "Select a reason…University TravelVacationRSLMedicalMATSpecialOther"
+  },
+  {
+   "tag": "option",
+   "value": "",
+   "text": "Select a reason…"
+  },
+  {
+   "tag": "option",
+   "value": "university_travel",
+   "text": "University Travel"
+  },
+  {
+   "tag": "option",
+   "value": "vacation",
+   "text": "Vacation"
+  },
+  {
+   "tag": "option",
+   "value": "rsl",
+   "text": "RSL"
+  },
+  {
+   "tag": "option",
+   "value": "medical",
+   "text": "Medical"
+  },
+  {
+   "tag": "option",
+   "value": "mat",
+   "text": "MAT"
+  },
+  {
+   "tag": "option",
+   "value": "special",
+   "text": "Special"
+  },
+  {
+   "tag": "option",
+   "value": "other",
+   "text": "Other"
+  },
+  {
+   "tag": "label",
+   "text": "Notes Required for Special and Other · max 1,000 characters"
+  },
+  {
+   "tag": "label",
+   "text": "Special Leave availabilityUnavailableAvailable"
+  },
+  {
+   "tag": "select",
+   "id": "afc-special-availability",
+   "text": "UnavailableAvailable"
+  },
+  {
+   "tag": "option",
+   "value": "unavailable",
+   "text": "Unavailable"
+  },
+  {
+   "tag": "option",
+   "value": "available",
+   "text": "Available"
+  },
+  {
+   "tag": "label",
+   "text": "FTE deduction"
+  },
+  {
+   "tag": "button",
+   "id": "afc-submit",
+   "type": "submit",
+   "text": "Create AFC Record"
+  },
+  {
+   "tag": "section",
+   "id": "afc-batch-form",
+   "ariaLabel": "AFC multi input",
+   "hiddenClass": true,
+   "text": "Enter up to 20 records. Select a faculty member to choose a PDF for that row. After saving, select Upload PDF for each record. Faculty MemberStartEndPurposePDF (optional)Review Add rowClear entries Paste from Excel (optional)Faculty Member, Start, End, PurposePaste tab-separated rows. Dates accept YYYY-MM-DD or YYYY/M/D.Add pasted rows Save records"
+  },
+  {
+   "tag": "table",
+   "text": "Faculty MemberStartEndPurposePDF (optional)Review"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty Member"
+  },
+  {
+   "tag": "th",
+   "text": "Start"
+  },
+  {
+   "tag": "th",
+   "text": "End"
+  },
+  {
+   "tag": "th",
+   "text": "Purpose"
+  },
+  {
+   "tag": "th",
+   "text": "PDF (optional)"
+  },
+  {
+   "tag": "th",
+   "text": "Review"
+  },
+  {
+   "tag": "th",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "afc-batch-add-row",
+   "type": "button",
+   "text": "Add row"
+  },
+  {
+   "tag": "button",
+   "id": "afc-batch-clear",
+   "type": "button",
+   "text": "Clear entries"
+  },
+  {
+   "tag": "details",
+   "text": "Paste from Excel (optional)Faculty Member, Start, End, PurposePaste tab-separated rows. Dates accept YYYY-MM-DD or YYYY/M/D.Add pasted rows"
+  },
+  {
+   "tag": "summary",
+   "text": "Paste from Excel (optional)"
+  },
+  {
+   "tag": "label",
+   "text": "Faculty Member, Start, End, PurposePaste tab-separated rows. Dates accept YYYY-MM-DD or YYYY/M/D."
+  },
+  {
+   "tag": "button",
+   "id": "afc-batch-import-paste",
+   "type": "button",
+   "text": "Add pasted rows"
+  },
+  {
+   "tag": "button",
+   "id": "afc-batch-submit",
+   "type": "button",
+   "text": "Save records"
+  },
+  {
+   "tag": "dialog",
+   "id": "faculty-history-dialog",
+   "text": "Dashboard HistoryClose"
+  },
+  {
+   "tag": "h2",
+   "id": "faculty-history-title",
+   "text": "Dashboard History"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-history-close",
+   "type": "button",
+   "text": "Close"
+  },
+  {
+   "tag": "dialog",
+   "id": "faculty-record-editor",
+   "text": "Edit FacultyUpdate the canonical Faculty record and professional profile.CloseFaculty ID and linked records are preserved. Appointment, education and contact fields use the existing SQL profile contract. Location and internal notes are not supported by this editor.CancelSave Faculty"
+  },
+  {
+   "tag": "h2",
+   "id": "faculty-record-title",
+   "text": "Edit Faculty"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-record-close",
+   "type": "button",
+   "ariaLabel": "Close faculty editor",
+   "text": "Close"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-record-cancel",
+   "type": "button",
+   "text": "Cancel"
+  },
+  {
+   "tag": "button",
+   "id": "faculty-record-save",
+   "type": "submit",
+   "text": "Save Faculty"
+  }
+ ],
+ "teaching-assignments.html": [
+  {
+   "tag": "section",
+   "id": "auth-gate",
+   "text": "UCVM · PAWSTeaching AssignmentsRestoring your sign-in and checking access…Return to timetable"
+  },
+  {
+   "tag": "h1",
+   "text": "Teaching Assignments"
+  },
+  {
+   "tag": "a",
+   "href": "index.html",
+   "text": "Return to timetable"
+  },
+  {
+   "tag": "a",
+   "href": "index.html",
+   "text": "UCVMTeaching AssignmentsBeta · VetMed-Ops workflow"
+  },
+  {
+   "tag": "a",
+   "href": "faculty-admin.html",
+   "text": "Faculty Dashboard"
+  },
+  {
+   "tag": "a",
+   "href": "index.html",
+   "text": "Timetable"
+  },
+  {
+   "tag": "section",
+   "text": "PAWS · ACADEMIC YEAR WORKFLOWTeaching assignment work queueSee the next action, review history, final assignments, and what faculty can currently see.Academic yearRefresh"
+  },
+  {
+   "tag": "h1",
+   "text": "Teaching assignment work queue"
+  },
+  {
+   "tag": "label",
+   "for": "academic-year",
+   "text": "Academic year"
+  },
+  {
+   "tag": "input",
+   "id": "academic-year",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "reload-button",
+   "text": "Refresh"
+  },
+  {
+   "tag": "nav",
+   "ariaLabel": "Teaching assignment views",
+   "text": "Work queue Suggest contributions Published for faculty Release history Prepare publication"
+  },
+  {
+   "tag": "button",
+   "text": "Work queue"
+  },
+  {
+   "tag": "button",
+   "id": "contribution-tab",
+   "hiddenClass": true,
+   "text": "Suggest contributions"
+  },
+  {
+   "tag": "button",
+   "text": "Published for faculty"
+  },
+  {
+   "tag": "button",
+   "hiddenClass": true,
+   "text": "Release history"
+  },
+  {
+   "tag": "button",
+   "hiddenClass": true,
+   "text": "Prepare publication"
+  },
+  {
+   "tag": "section",
+   "text": "PackagesYour server-authorized scopeShowAll actionsWaiting for HICCWaiting for VISCReady for final submitADFAD reviewFinalizedLoading work queue…"
+  },
+  {
+   "tag": "h2",
+   "text": "Packages"
+  },
+  {
+   "tag": "label",
+   "text": "ShowAll actionsWaiting for HICCWaiting for VISCReady for final submitADFAD reviewFinalized"
+  },
+  {
+   "tag": "select",
+   "id": "queue-filter",
+   "text": "All actionsWaiting for HICCWaiting for VISCReady for final submitADFAD reviewFinalized"
+  },
+  {
+   "tag": "option",
+   "value": "all",
+   "text": "All actions"
+  },
+  {
+   "tag": "option",
+   "value": "hicc",
+   "text": "Waiting for HICC"
+  },
+  {
+   "tag": "option",
+   "value": "visc",
+   "text": "Waiting for VISC"
+  },
+  {
+   "tag": "option",
+   "value": "final",
+   "text": "Ready for final submit"
+  },
+  {
+   "tag": "option",
+   "value": "adfad",
+   "text": "ADFAD review"
+  },
+  {
+   "tag": "option",
+   "value": "published",
+   "text": "Finalized"
+  },
+  {
+   "tag": "section",
+   "id": "detail-panel",
+   "text": "↗Select a packageThe detail view separates the working proposal, VISC review, ADFAD final assignment, and published release."
+  },
+  {
+   "tag": "h2",
+   "text": "Select a package"
+  },
+  {
+   "tag": "section",
+   "id": "contributions-view",
+   "hiddenClass": true,
+   "text": "Suggest a faculty contributionSuggestions are attributed to your SQL office profile and are not assignments.Loading eligible open packages…"
+  },
+  {
+   "tag": "h2",
+   "text": "Suggest a faculty contribution"
+  },
+  {
+   "tag": "section",
+   "id": "published-view",
+   "hiddenClass": true,
+   "text": "Published assignmentsThis view is an immutable snapshot from the current explicit release.Loading published release…"
+  },
+  {
+   "tag": "h2",
+   "text": "Published assignments"
+  },
+  {
+   "tag": "section",
+   "id": "releases-view",
+   "hiddenClass": true,
+   "text": "Release historyEarlier releases remain available as historical snapshots.Loading release history…"
+  },
+  {
+   "tag": "h2",
+   "text": "Release history"
+  },
+  {
+   "tag": "section",
+   "id": "publish-view",
+   "hiddenClass": true,
+   "text": "Prepare publicationPublishing snapshots all finalized packages for this academic year. A new release is required for any later changes.Publication note Publish finalized assignments"
+  },
+  {
+   "tag": "h2",
+   "text": "Prepare publication"
+  },
+  {
+   "tag": "label",
+   "text": "Publication note"
+  },
+  {
+   "tag": "button",
+   "id": "publish-button",
+   "text": "Publish finalized assignments"
+  }
+ ],
+ "user-management.html": [
+  {
+   "tag": "nav",
+   "ariaLabel": "Portal navigation",
+   "text": "CalendarUser ManagementFaculty DashboardChange passwordSign out"
+  },
+  {
+   "tag": "a",
+   "href": "index.html",
+   "text": "Calendar"
+  },
+  {
+   "tag": "a",
+   "href": "user-management.html",
+   "text": "User Management"
+  },
+  {
+   "tag": "a",
+   "id": "directory-link",
+   "href": "faculty-admin.html",
+   "hidden": true,
+   "text": "Faculty Dashboard"
+  },
+  {
+   "tag": "a",
+   "href": "password.html",
+   "text": "Change password"
+  },
+  {
+   "tag": "button",
+   "id": "signout",
+   "type": "button",
+   "text": "Sign out"
+  },
+  {
+   "tag": "h1",
+   "text": "User Management"
+  },
+  {
+   "tag": "section",
+   "id": "self-summary",
+   "hidden": true,
+   "text": "My accessTeaching responsibilities apply only within their listed scope and effective dates, in the current academic year. Collaboration groups do not grant course, approval or DOE access."
+  },
+  {
+   "tag": "h2",
+   "text": "My access"
+  },
+  {
+   "tag": "section",
+   "id": "accounts",
+   "hidden": true,
+   "text": "Owner access controlAccounts Edit existing accounts. Each change requires a reason, an exact preview and saved confirmation. Account creation and password policies use their separate support process. Search accountsSearchClearRefresh PersonEffective roleStatusFaculty linkAction PreviousNext Edit access Effective roleCanonical faculty recordActive accountReason for changePreview changeCancel Teaching responsibilitiesKeep the base role above. Grant dated HICC / Course Coordinator or VISC access only from a recorded appointment and an explicit course or area definition. Academic yearLoad responsibilities Recorded appointmentAuthorized course / areaStart dateEnd date (inclusive)Use the academic-year default for an appointment with no recorded datesReason for changePreview responsibility Responsibility change history · selected academic yearSearch this history pageLoad history for yearWhen (Calgary)From · dates and scopeTo · dates and scopeReasonBy whomPreviousNext Account identifier"
+  },
+  {
+   "tag": "h2",
+   "text": "Accounts"
+  },
+  {
+   "tag": "label",
+   "text": "Search accounts"
+  },
+  {
+   "tag": "input",
+   "id": "account-search",
+   "type": "search",
+   "placeholder": "Name, email or role",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "Search"
+  },
+  {
+   "tag": "button",
+   "id": "account-reset",
+   "type": "button",
+   "text": "Clear"
+  },
+  {
+   "tag": "button",
+   "id": "refresh",
+   "type": "button",
+   "text": "Refresh"
+  },
+  {
+   "tag": "table",
+   "text": "PersonEffective roleStatusFaculty linkAction"
+  },
+  {
+   "tag": "th",
+   "text": "Person"
+  },
+  {
+   "tag": "th",
+   "text": "Effective role"
+  },
+  {
+   "tag": "th",
+   "text": "Status"
+  },
+  {
+   "tag": "th",
+   "text": "Faculty link"
+  },
+  {
+   "tag": "th",
+   "text": "Action"
+  },
+  {
+   "tag": "button",
+   "id": "account-prev",
+   "type": "button",
+   "text": "Previous"
+  },
+  {
+   "tag": "button",
+   "id": "account-next",
+   "type": "button",
+   "text": "Next"
+  },
+  {
+   "tag": "section",
+   "id": "account-editor",
+   "hidden": true,
+   "text": "Edit access Effective roleCanonical faculty recordActive accountReason for changePreview changeCancel Teaching responsibilitiesKeep the base role above. Grant dated HICC / Course Coordinator or VISC access only from a recorded appointment and an explicit course or area definition. Academic yearLoad responsibilities Recorded appointmentAuthorized course / areaStart dateEnd date (inclusive)Use the academic-year default for an appointment with no recorded datesReason for changePreview responsibility Responsibility change history · selected academic yearSearch this history pageLoad history for yearWhen (Calgary)From · dates and scopeTo · dates and scopeReasonBy whomPreviousNext Account identifier"
+  },
+  {
+   "tag": "h3",
+   "id": "edit-title",
+   "text": "Edit access"
+  },
+  {
+   "tag": "label",
+   "text": "Effective role"
+  },
+  {
+   "tag": "select",
+   "id": "account-role",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Canonical faculty record"
+  },
+  {
+   "tag": "select",
+   "id": "account-faculty",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Active account"
+  },
+  {
+   "tag": "input",
+   "id": "account-active",
+   "type": "checkbox",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Reason for change"
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "Preview change"
+  },
+  {
+   "tag": "button",
+   "id": "account-cancel",
+   "type": "button",
+   "text": "Cancel"
+  },
+  {
+   "tag": "section",
+   "text": "Teaching responsibilitiesKeep the base role above. Grant dated HICC / Course Coordinator or VISC access only from a recorded appointment and an explicit course or area definition. Academic yearLoad responsibilities Recorded appointmentAuthorized course / areaStart dateEnd date (inclusive)Use the academic-year default for an appointment with no recorded datesReason for changePreview responsibility Responsibility change history · selected academic yearSearch this history pageLoad history for yearWhen (Calgary)From · dates and scopeTo · dates and scopeReasonBy whomPreviousNext"
+  },
+  {
+   "tag": "h4",
+   "id": "leadership-title",
+   "text": "Teaching responsibilities"
+  },
+  {
+   "tag": "label",
+   "text": "Academic year"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-year",
+   "placeholder": "2026-27",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "leadership-load",
+   "type": "submit",
+   "text": "Load responsibilities"
+  },
+  {
+   "tag": "label",
+   "text": "Recorded appointment"
+  },
+  {
+   "tag": "select",
+   "id": "leadership-source",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Authorized course / area"
+  },
+  {
+   "tag": "select",
+   "id": "leadership-definition",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Start date"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-start",
+   "type": "date",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "End date (inclusive)"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-end",
+   "type": "date",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Use the academic-year default for an appointment with no recorded dates"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-default",
+   "type": "checkbox",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Reason for change"
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "Preview responsibility"
+  },
+  {
+   "tag": "details",
+   "text": "Responsibility change history · selected academic yearSearch this history pageLoad history for yearWhen (Calgary)From · dates and scopeTo · dates and scopeReasonBy whomPreviousNext"
+  },
+  {
+   "tag": "summary",
+   "text": "Responsibility change history · selected academic year"
+  },
+  {
+   "tag": "label",
+   "text": "Search this history page"
+  },
+  {
+   "tag": "input",
+   "id": "leadership-history-search",
+   "type": "search",
+   "placeholder": "Course, area, date, person or reason",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "id": "leadership-history-load",
+   "type": "button",
+   "text": "Load history for year"
+  },
+  {
+   "tag": "table",
+   "text": "When (Calgary)From · dates and scopeTo · dates and scopeReasonBy whom"
+  },
+  {
+   "tag": "th",
+   "text": "When (Calgary)"
+  },
+  {
+   "tag": "th",
+   "text": "From · dates and scope"
+  },
+  {
+   "tag": "th",
+   "text": "To · dates and scope"
+  },
+  {
+   "tag": "th",
+   "text": "Reason"
+  },
+  {
+   "tag": "th",
+   "text": "By whom"
+  },
+  {
+   "tag": "button",
+   "id": "leadership-history-prev",
+   "type": "button",
+   "text": "Previous"
+  },
+  {
+   "tag": "button",
+   "id": "leadership-history-next",
+   "type": "button",
+   "text": "Next"
+  },
+  {
+   "tag": "details",
+   "text": "Account identifier"
+  },
+  {
+   "tag": "summary",
+   "text": "Account identifier"
+  },
+  {
+   "tag": "section",
+   "id": "groups",
+   "hidden": true,
+   "text": "Collaboration onlyHICC groupsNew group HICCs manage membership in their own groups. Course references organize collaboration; they do not grant timetable, approval or DOE permissions. Group Group nameHICC ownerCourse referencesFaculty membersSave collaboration group"
+  },
+  {
+   "tag": "h2",
+   "id": "groups-title",
+   "text": "HICC groups"
+  },
+  {
+   "tag": "button",
+   "id": "group-new",
+   "type": "button",
+   "hidden": true,
+   "text": "New group"
+  },
+  {
+   "tag": "label",
+   "text": "Group"
+  },
+  {
+   "tag": "select",
+   "id": "group-picker",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Group name"
+  },
+  {
+   "tag": "input",
+   "id": "group-name",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "HICC owner"
+  },
+  {
+   "tag": "select",
+   "id": "group-owner",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Course references"
+  },
+  {
+   "tag": "input",
+   "id": "group-courses",
+   "placeholder": "301, 505",
+   "text": ""
+  },
+  {
+   "tag": "legend",
+   "text": "Faculty members"
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "Save collaboration group"
+  },
+  {
+   "tag": "section",
+   "id": "access-history",
+   "hidden": true,
+   "text": "All years · account operationsAccess historyLoad historyAccount access applies across academic years. Course and faculty business history continues to follow its selected academic year.When (Calgary)PersonBefore → afterReasonBy whomLoad history to review saved permission changes.PreviousNext Preserved legacy and collaboration activityLegacy profile activity is historical evidence. It does not establish effective SQL permissions.Load activityNext activity page"
+  },
+  {
+   "tag": "h2",
+   "text": "Access history"
+  },
+  {
+   "tag": "button",
+   "id": "history-load",
+   "type": "button",
+   "text": "Load history"
+  },
+  {
+   "tag": "table",
+   "text": "When (Calgary)PersonBefore → afterReasonBy whomLoad history to review saved permission changes."
+  },
+  {
+   "tag": "th",
+   "text": "When (Calgary)"
+  },
+  {
+   "tag": "th",
+   "text": "Person"
+  },
+  {
+   "tag": "th",
+   "text": "Before → after"
+  },
+  {
+   "tag": "th",
+   "text": "Reason"
+  },
+  {
+   "tag": "th",
+   "text": "By whom"
+  },
+  {
+   "tag": "button",
+   "id": "history-prev",
+   "type": "button",
+   "text": "Previous"
+  },
+  {
+   "tag": "button",
+   "id": "history-next",
+   "type": "button",
+   "text": "Next"
+  },
+  {
+   "tag": "details",
+   "id": "legacy-details",
+   "text": "Preserved legacy and collaboration activityLegacy profile activity is historical evidence. It does not establish effective SQL permissions.Load activityNext activity page"
+  },
+  {
+   "tag": "summary",
+   "text": "Preserved legacy and collaboration activity"
+  },
+  {
+   "tag": "button",
+   "id": "legacy-load",
+   "type": "button",
+   "text": "Load activity"
+  },
+  {
+   "tag": "button",
+   "id": "legacy-next",
+   "type": "button",
+   "hidden": true,
+   "text": "Next activity page"
+  }
+ ],
+ "password.html": [
+  {
+   "tag": "h1",
+   "text": "Change Password"
+  },
+  {
+   "tag": "nav",
+   "text": "TimetableUser ManagementFaculty DashboardChange passwordSign out"
+  },
+  {
+   "tag": "a",
+   "href": "index.html",
+   "text": "Timetable"
+  },
+  {
+   "tag": "a",
+   "id": "management-link",
+   "href": "user-management.html",
+   "hidden": true,
+   "text": "User Management"
+  },
+  {
+   "tag": "a",
+   "id": "directory-link",
+   "href": "faculty-admin.html",
+   "hidden": true,
+   "text": "Faculty Dashboard"
+  },
+  {
+   "tag": "a",
+   "href": "password.html",
+   "text": "Change password"
+  },
+  {
+   "tag": "button",
+   "id": "signout",
+   "text": "Sign out"
+  },
+  {
+   "tag": "section",
+   "text": "Enter your current password and choose a new password. Your current password is never shown to administrators.Current passwordNew passwordConfirm new passwordChange password"
+  },
+  {
+   "tag": "label",
+   "text": "Current password"
+  },
+  {
+   "tag": "input",
+   "id": "password-current",
+   "type": "password",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "New password"
+  },
+  {
+   "tag": "input",
+   "id": "password-new",
+   "type": "password",
+   "text": ""
+  },
+  {
+   "tag": "label",
+   "text": "Confirm new password"
+  },
+  {
+   "tag": "input",
+   "id": "password-confirm",
+   "type": "password",
+   "text": ""
+  },
+  {
+   "tag": "button",
+   "text": "Change password"
+  }
+ ]
+}

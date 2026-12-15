@@ -35,6 +35,19 @@ function createSqlTeachingAccessRepository(db){
    if(!Array.isArray(rows)||rows.length>1000)throw Error('Teaching authority exceeds its bounded contract.');
    return rows.map(assignment);
   },
+  // Calendar HICC Teaching (081): every HICC responsibility the person holds
+  // in the SELECTED academic year, each with its own effective period, as
+  // authorized by 061 on at least one day of that year. Display scope only.
+  async listYearResponsibilities(uid,academicYear){
+   const year=/^([1-9]\d{3})-(\d{2})$/.exec(academicYear||'');
+   if(!year||Number(year[2])!==(Number(year[1])+1)%100)throw Error('Canonical academic year required.');
+   const rows=await db.query(`SELECT TOP (1001) assignmentId,responsibilityId,kind,academicYear,startDate,endExclusive,coursesJson
+    FROM paws_api.TeachingResponsibilityYear(@uid,@academicYear)
+    ORDER BY startDate,assignmentId`,{uid,academicYear});
+   if(!Array.isArray(rows)||rows.length>1000)throw Error('Teaching responsibilities exceed their bounded contract.');
+   return rows.map(row=>({assignmentId:row.assignmentId,responsibilityId:row.responsibilityId,kind:row.kind,academicYear:row.academicYear,
+    startDate:row.startDate,endExclusive:row.endExclusive,courses:row.kind==='hicc'?scopeRows(row.coursesJson,['courseId','courseCode']):[]}));
+  },
   async snapshot(uid,context){
    const {academicYear,asOfDate}=validateContext(context);
    const rows=await db.query(`SELECT TOP (1001) state.authorityVersion,

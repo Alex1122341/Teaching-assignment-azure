@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UCVM Timetable - Workload Guideline DOE V9.7</title>
-  <link rel="stylesheet" href="timetable.css">
+  <link rel="stylesheet" href="timetable.css"><link rel="stylesheet" href="paws-presentation.css">
   <link rel="stylesheet" href="change-history.css">
   <link rel="stylesheet" href="calendar-activities.css">
   <link rel="stylesheet" href="ccc-schedule.css">
@@ -129,6 +129,16 @@
             <span class="fbar-label">Activity type</span>
             <div id="activity-type-filter"></div>
           </div>
+          <div class="fbar-item teaching-filter" id="teaching-filter-item" data-paws-standard-only hidden>
+            <span class="fbar-label" id="teaching-filter-label">Teaching Filter</span>
+            <div class="teaching-filter-modes" role="radiogroup" aria-labelledby="teaching-filter-label">
+              <button type="button" role="radio" class="active" aria-checked="true" data-teaching-filter="all">All Teaching</button>
+              <button type="button" role="radio" aria-checked="false" data-teaching-filter="mine">My Teaching</button>
+              <button type="button" role="radio" aria-checked="false" data-teaching-filter="hicc">HICC Teaching</button>
+              <!-- VISC Teaching is reserved for B03 (deferred until VISC subject tagging exists). -->
+            </div>
+            <span class="teaching-filter-note" id="teaching-filter-note" role="status" aria-live="polite"></span>
+          </div>
           <button class="fbar-reset" id="reset-filters" title="Reset all filters and return to Fall Week 1">Reset</button>
         </div>
         <div class="schedule-active-filters" id="schedule-active-filters" hidden></div>
@@ -238,7 +248,7 @@
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-<script src="paws-api-origin.js"></script><script src="paws-data-client.js"></script><script src="effective-access-guard.js"></script><script src="developer-support.js"></script><script src="paws-auth-continuity.js"></script><script src="paws-login-performance.js"></script><script src="session-guard.js"></script><script src="faculty-doe.js"></script><script src="scheduling-core.js"></script><script src="data-index.js"></script><script src="audit-details.js"></script><script src="approval-scheduling.js"></script><script src="faculty-route-access.js"></script><script src="faculty-access.js"></script><script src="maintenance-state.js"></script><script src="asset-loader.js"></script><script src="signature-capture.js"></script><script src="afc-form-state.js"></script><script src="information-center.js"></script><script src="availability-lookup.js"></script><script src="timetable-selection.js"></script>
+<script src="paws-api-origin.js"></script><script src="paws-data-client.js"></script><script src="paws-presentation.js"></script><script src="effective-access-guard.js"></script><script src="developer-support.js"></script><script src="paws-auth-continuity.js"></script><script src="paws-login-performance.js"></script><script src="session-guard.js"></script><script src="faculty-doe.js"></script><script src="scheduling-core.js"></script><script src="data-index.js"></script><script src="audit-details.js"></script><script src="approval-scheduling.js"></script><script src="faculty-route-access.js"></script><script src="faculty-access.js"></script><script src="maintenance-state.js"></script><script src="asset-loader.js"></script><script src="signature-capture.js"></script><script src="afc-form-state.js"></script><script src="information-center.js"></script><script src="availability-lookup.js"></script><script src="timetable-selection.js"></script>
   <script src="faculty-name.js"></script>
     <script src="adfa-swap-panel.js"></script>
     <script src="swap-workflow-sql.js"></script>

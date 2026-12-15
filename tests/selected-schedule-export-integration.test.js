@@ -27,9 +27,14 @@ test('selected report uses real client/API/repository/loader with server-resolve
  for(const role of ['faculty','hicc','visc','administrator','owner','adfa_general','adfa_regular','adc','lab']){
   const scoped=['faculty','hicc','visc'].includes(role),{context,calls}=pipeline({active:true,mustChangePassword:false,baseRole:role,facultyId:own});
   const rows=await context.ensureAllSessions({refresh:true,notify:false});const model=context.UCVM_TIMETABLE_SELECTION.createExport(rows);model.selectAll();
-  assert.equal(model.size,scoped?1:2,role);assert.equal(calls.tokens,1);assert.equal(calls.queries.length,1);
+  // PR 1 (Calendar P0): every role exports the whole authorized live timetable;
+  // Faculty-scoped reads identify the viewer by SQL-linked FacultyId only to
+  // mark their own sessions, and later years need a current publication.
+  assert.equal(model.size,2,role);assert.equal(calls.tokens,1);assert.equal(calls.queries.length,1);
   assert.match(calls.queries[0].sql,/FROM paws\.vCalendarSession/);
-  if(scoped){assert.equal(calls.queries[0].params.facultyId,own);assert.match(calls.queries[0].sql,/sa\.FacultyId = @facultyId/);}else assert.equal(calls.queries[0].params.facultyId,undefined);
+  assert.equal(calls.queries[0].params.facultyId,undefined);assert.doesNotMatch(calls.queries[0].sql,/sa\.FacultyId = @facultyId/);
+  if(scoped){assert.equal(calls.queries[0].params.viewerFacultyId,own);assert.match(calls.queries[0].sql,/mine\.FacultyId = @viewerFacultyId/);assert.match(calls.queries[0].sql,/TeachingAssignmentPublicationState/);}
+  else assert.equal(calls.queries[0].params.viewerFacultyId,undefined);
   assert.doesNotMatch(model.csv(),new RegExp(own+'|assignmentsJson|facultyId|UCID|Email|DOE'));
   assert.match(model.csv(),/"09:00","10:00"/);assert.equal(model.preview()[0].visc,'Not provided');
   await context.ensureAllSessions({refresh:true,notify:false});assert.equal(calls.queries.length,2,'download fresh-read path reaches API/SQL again');
@@ -42,6 +47,7 @@ test('unauthorized profiles fail before the session query and revocation defeats
   assert.equal(calls.queries.length,0);assert.equal(context.allSessionsCache,null);
  }
  const profile={active:true,mustChangePassword:false,baseRole:'faculty',facultyId:own},{context,calls}=pipeline(profile);
- assert.equal((await context.ensureAllSessions({refresh:true,notify:false})).length,1);profile.active=false;
+ // PR 1: the Faculty export reads the whole authorized live timetable.
+ assert.equal((await context.ensureAllSessions({refresh:true,notify:false})).length,2);profile.active=false;
  await assert.rejects(context.ensureAllSessions({refresh:true,notify:false}),error=>error.status===403);assert.equal(calls.queries.length,1);
 });

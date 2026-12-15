@@ -28,6 +28,35 @@ const SESSION_ASSIGNMENT_SQL_ERRORS = new Map([
   [56551, { status: 422, code: 'FACULTY_START_DATE_CONFLICT' }]
 ]);
 const { writeDisabled } = require('./write-gates');
+const { calgaryDate } = require('../roles/role-effective-status');
+
+// Calendar (PR 1): Faculty-scoped viewers read the whole live timetable. The
+// API marks the sessions they personally teach (canonical Faculty ID) and the
+// sessions of courses they hold as HICC in that session's academic year and
+// period. These are display scopes only; no write authority changes.
+function academicYearOfDate(date) {
+  const year = Number(date.slice(0, 4)) - (date.slice(5, 10) < '05-01' ? 1 : 0);
+  return `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
+}
+const courseKey = value => String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+const HICC_SCOPE_MAX_YEARS = 6;
+async function hiccTeachingScope({ uid, sessions, currentYear, listTeachingResponsibilities }) {
+  const years = [...new Set([currentYear, ...sessions.map(row => String(row.academicYear || '')).filter(year => /^\d{4}-\d{2}$/.test(year))])].sort();
+  if (years.length > HICC_SCOPE_MAX_YEARS) throw Error('Too many academic years for one Calendar read.');
+  const byYear = {};
+  for (const year of years) {
+    const rows = await listTeachingResponsibilities(uid, year);
+    byYear[year] = (Array.isArray(rows) ? rows : []).filter(row => row?.kind === 'hicc').map(row => ({
+      startDate: String(row.startDate), endExclusive: String(row.endExclusive),
+      courseCodes: [...new Set((row.courses || []).map(course => courseKey(course.courseCode)).filter(Boolean))].sort()
+    })).filter(period => period.courseCodes.length);
+  }
+  return byYear;
+}
+function isHiccSession(row, periods) {
+  const code = courseKey(row.courseCode), date = String(row.date || '');
+  return Boolean(code && date) && (periods || []).some(period => period.startDate <= date && date < period.endExclusive && period.courseCodes.includes(code));
+}
 const { sessionTimeKey, validSessionInterval } = require('../domain/session-time');
 
 const result = (status, body) => ({ status, body });
@@ -187,6 +216,8 @@ function createDataApi({
   createSessionBatch: insertSessionBatch = async () => [],
   replaceSessionAssignments: saveSessionAssignments = async () => null,
   recalculateSessionDoe = null,
+  listTeachingResponsibilities = null,
+  clock = Date.now,
   health = async () => true,
   writeGates = {}
 }) {
@@ -275,14 +306,29 @@ function createDataApi({
       }
 
       try {
+        const scoped = auth.facultyScoped === true;
+        const currentYear = scoped ? academicYearOfDate(calgaryDate(new Date(clock()))) : null;
         const sessions = await listSessions({
           start: normalized.start,
           end: normalized.end,
-          facultyId: auth.facultyId,
+          ...(scoped ? { viewerFacultyId: auth.facultyId, viewerCurrentYear: currentYear } : {}),
           includeAssignmentTargets: SESSION_EDIT_ROLES.has(auth.role),
           ...(SESSION_EDIT_ROLES.has(auth.role)&&writeGates.sessionEdit===true&&writeGates.sessionBatchEdit===true?{includeBatchEditToken:true}:{})
         });
-        return result(200, { sessions });
+        if (!scoped) return result(200, { sessions });
+        // HICC Teaching is optional: if the responsibility read is unavailable
+        // the timetable is still returned and the filter says so.
+        const teachingScope = { currentAcademicYear: currentYear, hicc: { available: false, periodsByYear: {} } };
+        if (typeof listTeachingResponsibilities === 'function') {
+          try {
+            teachingScope.hicc.periodsByYear = await hiccTeachingScope({ uid: auth.decoded.uid, sessions, currentYear, listTeachingResponsibilities });
+            teachingScope.hicc.available = true;
+            for (const row of sessions) row.isHiccTeaching = isHiccSession(row, teachingScope.hicc.periodsByYear[row.academicYear]);
+          } catch (_) {
+            teachingScope.hicc = { available: false, periodsByYear: {} };
+          }
+        }
+        return result(200, { sessions, teachingScope });
       } catch (_) {
         return result(503, { error: { code: 'SQL_UNAVAILABLE', message: 'The SQL read service is unavailable.' } });
       }

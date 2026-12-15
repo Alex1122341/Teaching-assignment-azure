@@ -245,5 +245,8 @@
   "publishedOfficeReadProcedures": [
     "paws_api.ListPublishedOfficeYears",
     "paws_api.GetPublishedOfficeTimetable"
+  ],
+  "calendarScopeReadFunctions": [
+    "paws_api.TeachingResponsibilityYear"
   ]
 }

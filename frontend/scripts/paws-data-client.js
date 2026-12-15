@@ -131,6 +131,7 @@
       return retryResponse;
     }
 
+    let lastSessionTeachingScope=null;
     async function request(path,options={}){
       const generation=path==='/api/v1/access/self'?undefined:guard()?.capture();
       const body=await settle(await authenticatedResponse(path,options),{path,method:options.method,generation});
@@ -447,8 +448,11 @@
         if(end)query.set('end',String(end));
         const suffix=query.toString()?'?'+query.toString():'';
         const body=await request('/api/v1/sessions'+suffix);
+        // Calendar P0: Faculty-scoped reads also return the person's HICC scope.
+        lastSessionTeachingScope=body.teachingScope&&typeof body.teachingScope==='object'?body.teachingScope:null;
         return Array.isArray(body.sessions)?body.sessions:[];
       },
+      sessionTeachingScope(){return lastSessionTeachingScope;},
       async patchSessionBatch(edits){
         return request('/api/v1/sessions/batch-edit',{method:'POST',body:{edits}});
       },

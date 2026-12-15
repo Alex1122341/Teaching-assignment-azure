@@ -49,7 +49,9 @@ test('HICC requires FacultyId and unsupported viewer role fails closed', async (
   assert.equal(scope, undefined);
 });
 
-test('Faculty-scoped session reads pass FacultyId to repository', async () => {
+// PR 1 (Calendar P0): Faculty-scoped roles read the whole live timetable; the
+// canonical Faculty ID marks their own sessions instead of filtering the read.
+test('Faculty-scoped session reads return the whole timetable and identify the viewer by canonical FacultyId', async () => {
   let scope;
   const api = createDataApi({
     verifyToken: async () => ({ uid: 'u' }),
@@ -58,8 +60,11 @@ test('Faculty-scoped session reads pass FacultyId to repository', async () => {
   });
   const out = await api.sessions('ok', { start: '2026-09-01', end: '2026-09-08' });
   assert.equal(out.status, 200);
-  assert.equal(scope.facultyId, 'f1');
+  assert.equal(scope.facultyId, undefined, 'no personal restriction on the read');
+  assert.equal(scope.viewerFacultyId, 'f1');
+  assert.match(scope.viewerCurrentYear, /^\d{4}-\d{2}$/);
   assert.equal(scope.start, '2026-09-01');
+  assert.equal(out.body.teachingScope.hicc.available, false, 'no HICC reader configured');
 });
 
 test('unbounded GET sessions is allowed for the canonical dataset', async () => {

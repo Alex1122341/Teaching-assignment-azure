@@ -145,6 +145,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     createSessionBatch: sessions.createBatch,
     replaceSessionAssignments: sessions.replaceAssignments,
     recalculateSessionDoe: doeSessionService.recalculate,
+    // PR 1: selected-year HICC courses for the Calendar's HICC Teaching filter (081).
+    listTeachingResponsibilities: (uid, academicYear) => teachingAccessRepository.listYearResponsibilities(uid, academicYear),
     health: () => db.health(),
     writeGates
   }) });

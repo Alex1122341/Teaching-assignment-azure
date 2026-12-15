@@ -1,0 +1,16 @@
+/* Faculty UX improvements: presentation scoping (see paws-presentation.js).
+   Revised-only elements are hidden unless the effective role's presentation is
+   "standard"; the Developer (and the signed-out / loading state) keeps the
+   original interface. Elements the revised interface retires are hidden only
+   in "standard". Feature styles for the revised interface must be scoped under
+   html[data-paws-presentation="standard"] so they cannot reach the Developer UI. */
+html:not([data-paws-presentation="standard"]) [data-paws-standard-only]{display:none !important}
+html[data-paws-presentation="standard"] [data-paws-developer-only]{display:none !important}
+/* PR 1 Calendar Teaching Filter (revised interface only). */
+html[data-paws-presentation="standard"] .teaching-filter-modes{display:inline-flex;border:1px solid var(--border,#cfd4dc);border-radius:6px;overflow:hidden}
+html[data-paws-presentation="standard"] .teaching-filter-modes button{border:0;border-right:1px solid var(--border,#cfd4dc);background:var(--surface,#fff);color:inherit;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+html[data-paws-presentation="standard"] .teaching-filter-modes button:last-child{border-right:0}
+html[data-paws-presentation="standard"] .teaching-filter-modes button.active{background:var(--uc-red,#c8102e);color:#fff;font-weight:600}
+html[data-paws-presentation="standard"] .teaching-filter-modes button:disabled{opacity:.5;cursor:not-allowed}
+html[data-paws-presentation="standard"] .teaching-filter-modes button:focus-visible{outline:2px solid var(--uc-gold,#ffcd00);outline-offset:-2px}
+html[data-paws-presentation="standard"] .teaching-filter-note{display:block;font-size:12px;color:var(--muted,#5b6472);margin-top:2px}

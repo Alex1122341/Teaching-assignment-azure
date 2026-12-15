@@ -56,7 +56,7 @@ function sessionEditToken(row) {
 
 function createSqlSessionRepository(db) {
   const repository = {
-    async list({ start = null, end = null, facultyId = null, academicYear = null, includeAssignmentTargets = false, includeUnresolvedAssignmentLabels = false, sessionId = null, includeBatchEditToken = false } = {}) {
+    async list({ start = null, end = null, facultyId = null, academicYear = null, viewerFacultyId = null, viewerCurrentYear = null, includeAssignmentTargets = false, includeUnresolvedAssignmentLabels = false, sessionId = null, includeBatchEditToken = false } = {}) {
       const predicates = [];
       const params = {};
 
@@ -77,6 +77,22 @@ function createSqlSessionRepository(db) {
         predicates.push('EXISTS (SELECT 1 FROM paws.SessionAssignment sa WHERE sa.SessionId = c.SessionId AND sa.FacultyId = @facultyId)');
         params.facultyId = facultyId;
       }
+
+      // Faculty-scoped viewers (Faculty, HICC, VISC) read the live timetable:
+      // every session up to the current academic year, and a later year only
+      // once its Teaching Assignments are published. Each row says whether the
+      // viewer is personally assigned (canonical Faculty ID, never a name).
+      const viewer = Boolean(viewerFacultyId);
+      if (viewer) {
+        if (!/^[1-9]\d{3}-\d{2}$/.test(String(viewerCurrentYear || ''))) throw new TypeError('The viewer academic year is required.');
+        params.viewerFacultyId = viewerFacultyId;
+        params.viewerCurrentYear = viewerCurrentYear;
+        predicates.push(`(c.AcademicYear <= @viewerCurrentYear OR EXISTS (SELECT 1 FROM paws.TeachingAssignmentPublicationState published
+          WHERE published.AcademicYear = c.AcademicYear AND published.CurrentReleaseId IS NOT NULL))`);
+      }
+      const viewerProjection = viewer
+        ? `CAST(CASE WHEN EXISTS (SELECT 1 FROM paws.SessionAssignment mine WHERE mine.SessionId = c.SessionId AND mine.FacultyId = @viewerFacultyId) THEN 1 ELSE 0 END AS bit) AS isMyTeaching,`
+        : '';
 
       const where = predicates.length ? ' WHERE ' + predicates.join(' AND ') : '';
       // Preserve selective reads, including the serializable batch snapshot path.
@@ -102,6 +118,7 @@ function createSqlSessionRepository(db) {
             CONVERT(varchar(8), c.StartTime, 108) AS startTime,
             CONVERT(varchar(8), c.EndTime, 108) AS endTime,
             c.Room AS room,
+            ${viewerProjection}
             COALESCE(${broad ? 'projected.InstructorNames' : scopedInstructorNames},
               CASE WHEN EXISTS(SELECT 1 FROM paws.SessionalAssignment contributor WHERE contributor.SessionId=c.SessionId) THEN N'' ELSE REPLACE(c.InstructorNames,N',',N' ') END) AS instructorNames,
             (SELECT contributor.ContributorName AS name, contributor.ContributorLabel AS label, contributor.SessionAssignmentId AS assignmentId FROM paws.SessionalAssignment contributor WHERE contributor.SessionId=c.SessionId ORDER BY contributor.ContributorName FOR JSON PATH) AS sessionalContributorsJson,
@@ -117,6 +134,7 @@ function createSqlSessionRepository(db) {
           const label = String(contributor.label || 'Sessional').replace(/[;\r\n]+/g, ' · ');
           return `${person} (${label === 'Sessional' ? 'Sessional' : 'Sessional · ' + label})`;
         });
+        if (viewer) row.isMyTeaching = row.isMyTeaching === true || row.isMyTeaching === 1;
         return { ...row, ...(includeAssignmentTargets&&includeBatchEditToken?{batchEditToken:sessionEditToken({...row,sessionalContributorsJson}),batchAssignmentReadOnly:batchAssignmentReadOnly(row,contributors)}:{}), instructorNames: [names.formatList(row.instructorNames), ...labels].filter(Boolean).join('; ') };
       });
     },

@@ -536,3 +536,18 @@ test('P3B4 artifact POST parses fixed JSON errors and never replays non-401 or t
 test('Other Office uses the canonical client methods and no separate published-office routes',async()=>{
  const calls=[];const client=createPawsDataClient({tokenProvider:async()=>'fixture-token',fetchImpl:async(url,init)=>{calls.push({url,init});return {ok:true,json:async()=>({sessions:[]})};}});await client.listSessions({start:'2026-09-01',end:'2026-09-02'});await client.leadershipDirectory('2026-27');assert.deepEqual(calls.map(x=>[new URL(x.url).pathname,x.init.method]),[['/api/v1/sessions','GET'],['/api/v1/dashboard/leadership-directory','GET']]);assert.equal(client.publishedOfficeYears,undefined);assert.equal(client.publishedOfficeTimetable,undefined);
 });
+
+test('session teaching metadata stays associated with its response rather than the last completed request',async()=>{
+  const firstScope={currentAcademicYear:'2026-27',hicc:{available:true,periodsByYear:{'2026-27':[]}}};
+  const secondScope={currentAcademicYear:'2026-27',hicc:{available:true,periodsByYear:{'2025-26':[]}}};
+  const client=createPawsDataClient({tokenProvider:async()=>'t',fetchImpl:async url=>{
+    const start=new URL(url).searchParams.get('start');
+    return {ok:true,json:async()=>({sessions:[{id:start||'office'}],...(start?{teachingScope:start==='2026-09-01'?firstScope:secondScope}:{})})};
+  }});
+  const [a,b]=await Promise.all([client.listSessions({start:'2026-09-01',end:'2026-09-02'}),client.listSessions({start:'2025-09-01',end:'2025-09-02'})]);
+  const office=await client.listSessions();
+  assert.deepEqual(client.sessionTeachingScope(a),firstScope);
+  assert.deepEqual(client.sessionTeachingScope(b),secondScope);
+  assert.equal(client.sessionTeachingScope(office),null);
+  assert.equal(client.sessionTeachingScope(),null);
+});

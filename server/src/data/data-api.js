@@ -39,10 +39,11 @@ function academicYearOfDate(date) {
   return `${year}-${String((year + 1) % 100).padStart(2, '0')}`;
 }
 const courseKey = value => String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
-const HICC_SCOPE_MAX_YEARS = 6;
 async function hiccTeachingScope({ uid, sessions, currentYear, listTeachingResponsibilities }) {
   const years = [...new Set([currentYear, ...sessions.map(row => String(row.academicYear || '')).filter(year => /^\d{4}-\d{2}$/.test(year))])].sort();
-  if (years.length > HICC_SCOPE_MAX_YEARS) throw Error('Too many academic years for one Calendar read.');
+  // The years come from the authorized SQL result (plus the current year),
+  // not an arbitrary client-supplied list. Keep each year's existing bounded
+  // responsibility read; additional historical years must not disable HICC.
   const byYear = {};
   for (const year of years) {
     const rows = await listTeachingResponsibilities(uid, year);

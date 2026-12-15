@@ -6,6 +6,7 @@
 // other browser tests do); PAWS_UI_BROWSER_PATH may name a Chromium binary.
 const test = require('node:test'), assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path');
 const { createDataApi } = require('../server/src/data/data-api');
+const { createCalendarActivityApi } = require('../server/src/calendar/calendar-activity-api');
 const modulePath = process.env.PAWS_UI_PLAYWRIGHT_MODULE, frontend = path.join(__dirname, '../frontend');
 const token = 'synthetic-only-token';
 const ME = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', OTHER = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', THIRD = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
@@ -14,7 +15,8 @@ const SESSIONS = [
   session('mine', 'VTMD 306', 'Taught by me', '2026-12-08', '09:00:00', [{ id: ME, name: 'Lindqvist, Avery' }]),
   session('shared', 'VTMD 306', 'Two instructors including me', '2026-12-09', '13:00:00', [{ id: OTHER, name: 'Baptiste, Kwame' }, { id: ME, name: 'Lindqvist, Avery' }]),
   session('hicc-course', 'VTMD 410', 'My HICC course, someone else teaches', '2026-12-10', '10:00:00', [{ id: OTHER, name: 'Baptiste, Kwame' }]),
-  session('other', 'VTMD 205', 'Not mine, not HICC', '2026-12-11', '11:00:00', [{ id: THIRD, name: 'Petrov, Rowan' }])
+  session('other', 'VTMD 205', 'Not mine, not HICC', '2026-12-11', '11:00:00', [{ id: THIRD, name: 'Petrov, Rowan' }]),
+  session('previous', 'VTMD 205', 'Historical course', '2025-12-10', '11:00:00', [{ id: THIRD, name: 'Petrov, Rowan' }], {academicYear:'2025-26'})
 ];
 const PROFILES = {
   'calendar-faculty': { firebaseUid: 'calendar-faculty', email: 'faculty@example.test', displayName: 'Lindqvist, Avery', baseRole: 'faculty', facultyId: ME, active: true, mustChangePassword: false, version: '0000000000000001' },
@@ -44,6 +46,11 @@ async function openCalendar(browser, uid, { support = null } = {}) {
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setFixedTime(new Date('2026-12-09T19:00:00Z'));
   const api = apiFor(uid, support);
+  const activityApi = createCalendarActivityApi({
+    verifyToken: async t => { if(t!==token) throw Error('invalid'); return {uid}; },
+    findUser: async who => PROFILES[who],
+    repository: {list: async ({actorFirebaseUid,start,end}) => ({activities: actorFirebaseUid===uid && PROFILES[uid].facultyId===ME && start<='2026-12-09' && end>'2026-12-09' ? [{activityId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',facultyKey:'ffffffff-ffff-4fff-8fff-ffffffffffff',facultyDisplayName:'Lindqvist, Avery',category:'ccc',label:'Synthetic personal CCC',startDate:'2026-12-09',endDate:'2026-12-09',timeEvidence:[{date:'2026-12-09',startTime:'08:30',endTime:'09:30'}]}] : [],nextCursor:null})}
+  });
   await page.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
     const headers = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'GET,POST,OPTIONS' };
@@ -54,6 +61,8 @@ async function openCalendar(browser, uid, { support = null } = {}) {
       let result;
       if (url.pathname === '/api/v1/me') { result = await api.currentUser(auth); if (support && result.status === 200) result.body.support = support; }
       else if (url.pathname === '/api/v1/sessions') result = await api.sessions(auth, { start: url.searchParams.get('start'), end: url.searchParams.get('end') });
+      else if (url.pathname === '/api/v1/calendar-activities') result = await activityApi.list(auth, Object.fromEntries(url.searchParams));
+      else if (url.pathname === '/api/v1/calendar-activities/capabilities') result = await activityApi.capabilities(auth);
       else if (url.pathname === '/api/v1/access/self') result = { status: 200, body: { access: { authority: 'University SQL', allowed: true, status: 'ready', role: PROFILES[uid].baseRole, facultyId: PROFILES[uid].facultyId, version: '0000000000000001', effectiveRoles: [PROFILES[uid].baseRole], responsibilities: [], scopeVersion: null, academicYear: null } } };
       // Empty, well-formed answers for the panels the index loads beside the Calendar.
       else if (url.pathname === '/api/v1/scheduling-tasks') result = { status: 200, body: { tasks: [], total: 0, nextCursor: null, filters: { faculty: [], courses: [] } } };
@@ -180,4 +189,46 @@ test('Developer keeps the original Calendar; Developer Support impersonating Fac
   await supported.page.locator('[data-teaching-filter="mine"]').click();
   assert.ok(!(await visible(supported.page, 'Not mine, not HICC')), 'scope follows the target Faculty identity');
   assert.deepEqual(supported.errors, []);
+});
+
+test('Faculty calendar keeps its own working activity and never requests administrator mapping in any teaching mode', {skip:!modulePath},async t=>{
+  const {chromium}=require(modulePath);
+  const browser=await chromium.launch({...(process.env.PAWS_UI_BROWSER_PATH?{executablePath:process.env.PAWS_UI_BROWSER_PATH}:{channel:process.env.PAWS_UI_BROWSER_CHANNEL||'chrome'}),headless:true});
+  t.after(()=>browser.close());
+  const {page,errors,calls}=await openCalendar(browser,'calendar-faculty');
+  await page.locator('#cal-week-btn').click();
+  await page.locator('#calendar-body').getByText('Not mine, not HICC').first().waitFor();
+  const work=page.locator('#activity-type-filter [data-type-key][value="work:ccc"]');
+  if(!await work.isChecked()){await page.locator('#activity-type-filter summary').click();await work.check();await page.locator('#activity-type-filter summary').click();}
+  for(const mode of ['all','mine','hicc']){
+    await page.locator('[data-teaching-filter="'+mode+'"]').click();
+    await page.locator('#calendar-body').getByText('Synthetic personal CCC').first().waitFor({timeout:10000});
+    assert.equal(await page.locator('#working-activities-lane .activity-error').count(),0,mode);
+  }
+  assert.ok(calls.some(p=>p.startsWith('/api/v1/calendar-activities?')));
+  assert.ok(!calls.some(p=>p.includes('includeFacultyKeys=true')),'personal activities must never request admin-only mapping');
+  assert.deepEqual(errors,[]);
+});
+
+test('changing List academic years from cached data refreshes the HICC filter availability and note', {skip:!modulePath},async t=>{
+  const {chromium}=require(modulePath);
+  const browser=await chromium.launch({...(process.env.PAWS_UI_BROWSER_PATH?{executablePath:process.env.PAWS_UI_BROWSER_PATH}:{channel:process.env.PAWS_UI_BROWSER_CHANNEL||'chrome'}),headless:true});
+  t.after(()=>browser.close());
+  const {page,errors}=await openCalendar(browser,'calendar-faculty');
+  await page.locator('#cal-list-btn').click();
+  await page.locator('#list-academic-year').selectOption('2026-27');
+  await page.locator('#calendar-body').getByText('My HICC course, someone else teaches').first().waitFor();
+  const hicc=page.locator('[data-teaching-filter="hicc"]');
+  assert.equal(await hicc.isDisabled(),false);
+  await page.locator('#list-academic-year').selectOption('2025-26');
+  await page.locator('#calendar-body').getByText('Historical course').first().waitFor();
+  assert.equal(await hicc.isDisabled(),true);
+  assert.match(await page.locator('#teaching-filter-note').innerText(),/No HICC courses assigned/);
+  await page.locator('#list-academic-year').selectOption('2026-27');
+  assert.equal(await hicc.isDisabled(),false);
+  assert.equal(await page.locator('#teaching-filter-note').innerText(),'');
+  await hicc.click();
+  await page.locator('#calendar-body').getByText('My HICC course, someone else teaches').first().waitFor();
+  assert.ok(!(await visible(page,'Taught by me')));
+  assert.deepEqual(errors,[]);
 });

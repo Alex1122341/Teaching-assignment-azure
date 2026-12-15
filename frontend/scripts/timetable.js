@@ -389,8 +389,9 @@
   }
   async function fetchPawsSessions(range={}){
     if(!window.UCVM_PAWS_DATA)throw new Error('The PAWS data client is unavailable.');
+    const actor=currentUser, supportId=String(window.PAWS_SUPPORT?.contextId?.()||'');
     const rows=await window.UCVM_PAWS_DATA.listSessions(range);
-    if(typeof rememberTeachingScope==='function')rememberTeachingScope(window.UCVM_PAWS_DATA.sessionTeachingScope?.());
+    if(actor===currentUser&&supportId===String(window.PAWS_SUPPORT?.contextId?.()||'')&&typeof rememberTeachingScope==='function')rememberTeachingScope(window.UCVM_PAWS_DATA.sessionTeachingScope?.(rows));
     return rows.map(mapPawsSessionRow).filter(row=>row.id);
   }
   async function ensureSessionsForRange(start,end){
@@ -1019,8 +1020,8 @@
       if(mode==='hicc'){button.disabled=!hasHicc&&!active;button.title=hasHicc?'Sessions of courses you hold as HICC in '+year:'No HICC courses assigned for this academic year.';}
     });
     const note=$('teaching-filter-note');
-    if(note)note.textContent=!teachingScope.available&&teachingFilter==='hicc'?'HICC Teaching is unavailable right now. All Teaching is still available.'
-      :!hasHicc&&(teachingFilter==='hicc'||teachingScope.available)?'No HICC courses assigned for this academic year.':'';
+    if(note)note.textContent=!teachingScope.available?'HICC Teaching is unavailable right now. All Teaching is still available.'
+      :!hasHicc?'No HICC courses assigned for this academic year.':'';
     const nav=$('my-teaching-btn');
     if(nav&&window.PAWS_PRESENTATION?.isStandard?.())nav.textContent='Teaching Schedule';
   }
@@ -1293,6 +1294,8 @@
   function render() {
     if(searchDebouncer)searchDebouncer.cancel();
     renderCalendarView();
+    // List view can change its academic year without a network request.
+    if(typeof renderTeachingFilter==='function')renderTeachingFilter();
     renderWorkingActivities();
     renderActiveContentFilters();
   }
@@ -1305,7 +1308,7 @@
   }
 
   function workingActivityScope(range) {
-    return {uid:String(currentUser?.uid||''),role:String(currentUser?.role||currentUser?.profile?.role||''),supportContextId:String(window.PAWS_SUPPORT?.contextId?.()||''),start:range?.start||'',end:range?.end||'',facultyId:(myTimetableOnly||['faculty','hicc','visc'].includes(String(currentUser?.role||'').trim().toLowerCase()))?String(currentUser?.profile?.facultyId||''):'',selfOnly:Boolean(myTimetableOnly&&roleIsFaculty(currentUser?.profile))};
+    return {uid:String(currentUser?.uid||''),role:String(currentUser?.role||currentUser?.profile?.role||''),supportContextId:String(window.PAWS_SUPPORT?.contextId?.()||''),start:range?.start||'',end:range?.end||'',facultyId:(myTimetableOnly||['faculty','hicc','visc'].includes(String(currentUser?.role||'').trim().toLowerCase()))?String(currentUser?.profile?.facultyId||''):'',selfOnly:Boolean(roleIsFaculty(currentUser))};
   }
 
   function resetWorkingCalendar() {

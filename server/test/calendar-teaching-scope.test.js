@@ -79,6 +79,18 @@ test('HICC Teaching marks every session of the HICC course in its year and perio
   assert.ok(calls.hicc.every(c => c[0] === 'faculty-uid'), 'scope follows the effective (support) identity');
 });
 
+test('a broad timetable spanning more than six academic years still marks current and historical HICC sessions', async () => {
+  const years=Array.from({length:8},(_,i)=>{const n=2019+i;return n+'-'+String((n+1)%100).padStart(2,'0');});
+  const sessions=years.map((year,i)=>row('year-'+i,'VTMD 306',year.slice(0,4)+'-11-30',year));
+  const responsibilities=Object.fromEntries(years.map(year=>[year,[{kind:'hicc',startDate:year.slice(0,4)+'-05-01',endExclusive:String(Number(year.slice(0,4))+1)+'-05-01',courses:[{courseCode:'VTMD 306'}]}]]));
+  const {instance,calls}=api({sessions,responsibilities});
+  const out=await instance.sessions('t',{});
+  assert.equal(out.status,200);
+  assert.equal(out.body.teachingScope.hicc.available,true);
+  assert.ok(out.body.sessions.every(s=>s.isHiccTeaching===true));
+  assert.deepEqual(calls.hicc.map(c=>c[1]).sort(),years);
+});
+
 test('an unavailable HICC read keeps the timetable and reports HICC Teaching as unavailable', async () => {
   const { instance } = api({ sessions: [row('a', 'VTMD 306', '2026-12-08', '2026-27')], failHicc: true });
   const out = await instance.sessions('t', {});

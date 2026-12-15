@@ -382,12 +382,16 @@
       assignmentManagementAvailable:canonicalAssignments.every(item=>item.active===true)&&Number(row?.unresolvedAssignmentCount||0)===0,
       batchEditToken:/^[a-f0-9]{64}$/i.test(String(row?.batchEditToken||''))?String(row.batchEditToken):'',
       batchAssignmentReadOnly:row?.batchAssignmentReadOnly!==false,
+      ...(typeof row?.isMyTeaching==='boolean'?{isMyTeaching:row.isMyTeaching}:{}),
+      ...(typeof row?.isHiccTeaching==='boolean'?{isHiccTeaching:row.isHiccTeaching}:{}),
       sourceSystem:'VetMed-Ops'
     };
   }
   async function fetchPawsSessions(range={}){
     if(!window.UCVM_PAWS_DATA)throw new Error('The PAWS data client is unavailable.');
+    const actor=currentUser, supportId=String(window.PAWS_SUPPORT?.contextId?.()||'');
     const rows=await window.UCVM_PAWS_DATA.listSessions(range);
+    if(actor===currentUser&&supportId===String(window.PAWS_SUPPORT?.contextId?.()||'')&&typeof rememberTeachingScope==='function')rememberTeachingScope(window.UCVM_PAWS_DATA.sessionTeachingScope?.(rows));
     return rows.map(mapPawsSessionRow).filter(row=>row.id);
   }
   async function ensureSessionsForRange(start,end){
@@ -456,7 +460,7 @@
     if(/^\d{4}-\d{2}-\d{2}$/.test(String(session.date||''))){
       const date=parseYmd(session.date);if(!Number.isNaN(date.getTime())){
         const position=academicPositionForDate(date);selectedSemester=position.semester;selectedWeek=Math.max(1,Math.min(WEEK_COUNT,position.week));selectedDayIndex=Math.max(0,Math.min(4,date.getDay()-1));
-        $('filter-month').value='all';$('search-input').value='';activityTypeFilter.reset();selectedYear='all';selectedCourses.clear();courseFilterActive=false;myTimetableOnly=false;populateCourseFilter();
+        $('filter-month').value='all';$('search-input').value='';activityTypeFilter.reset();selectedYear='all';selectedCourses.clear();courseFilterActive=false;myTimetableOnly=false;teachingFilter='all';populateCourseFilter();
         document.querySelectorAll('[data-year]').forEach(b=>b.classList.toggle('active',b.dataset.year==='all'));document.querySelectorAll('[data-semester]').forEach(b=>b.classList.toggle('active',b.dataset.semester===selectedSemester));renderWeekControls();syncWeekUI();await refreshSessionScope();
       }
     }
@@ -479,6 +483,14 @@
   let renderedSessions = [];
   let colorsOn = true;
   let myTimetableOnly = false;
+  // Calendar P0 (B01/B02): Faculty, HICC and VISC read the whole live
+  // timetable. One Teaching Filter mode is active at a time: all, mine
+  // (canonical assignment flag from the API) or hicc (sessions of courses the
+  // person holds as HICC in that year and period). VISC Teaching is reserved
+  // (B03, deferred). The Developer and office roles keep My Timetable.
+  const TEACHING_FILTER_MODES = ['all', 'mine', 'hicc'];
+  let teachingFilter = 'all';
+  let teachingScope = { available: false, periodsByYear: {}, currentAcademicYear: '' };
   const MAX_BULK_SESSION_ROWS = 200;
   let bulkRows = [];
   const sessionSelection = window.UCVM_TIMETABLE_SELECTION.create(20);
@@ -968,11 +980,50 @@
     if(!currentUser)return false;
     const facultyId=String(currentUser.profile?.facultyId||'').trim();
     if(s.isWorkingActivity)return s.activityOwnerUid===currentUser.uid&&Boolean(facultyId)&&s.activityFacultyId===facultyId;
+    // B01-4: Faculty-scoped rows carry the API's canonical assignment flag.
+    if(['faculty','hicc','visc'].includes(String(currentUser?.role||'').trim().toLowerCase())&&typeof s.isMyTeaching==='boolean')return s.isMyTeaching;
     const aliases=new Set([currentUser.instructorName,currentUser.name,currentUser.email].map(swapNameKey).filter(Boolean));
     const assignments=Array.isArray(s.assignments)?s.assignments:[];
     if(facultyId&&assignments.some(a=>String(a?.ucid||a?.facultyId||'').trim()===facultyId))return true;
     if(assignments.some(a=>aliases.has(swapNameKey(a?.name))))return true;
     return splitInstructorNames(s.instructor||'').some(name=>aliases.has(swapNameKey(name)));
+  }
+  function teachingFilterApplies(){return Boolean(currentUser)&&roleIsFaculty(currentUser);}
+  function teachingFilterAllows(s){
+    if(!teachingFilterApplies()||teachingFilter==='all'||s.isUniversityClosure||s.isWorkingActivity)return true;
+    if(teachingFilter==='mine')return s.isMyTeaching===true;
+    if(teachingFilter==='hicc')return s.isHiccTeaching===true;
+    return true;
+  }
+  function rememberTeachingScope(scope){
+    if(!scope||typeof scope!=='object')return;
+    const hicc=scope.hicc||{};
+    teachingScope={available:hicc.available===true,currentAcademicYear:String(scope.currentAcademicYear||''),
+      periodsByYear:hicc.available===true?{...teachingScope.periodsByYear,...(hicc.periodsByYear||{})}:{}};
+    renderTeachingFilter();
+  }
+  function teachingFilterYear(){
+    try{return String(window.UCVM_PAGE_DATA?.academicYear?.()||teachingScope.currentAcademicYear||'');}catch(_){return teachingScope.currentAcademicYear||'';}
+  }
+  function setTeachingFilter(mode){
+    if(!TEACHING_FILTER_MODES.includes(mode))return;
+    teachingFilter=mode;renderTeachingFilter();render();
+  }
+  function renderTeachingFilter(){
+    const host=$('teaching-filter-item');if(!host)return;
+    const applies=teachingFilterApplies();host.hidden=!applies;if(!applies)return;
+    const year=teachingFilterYear(),periods=teachingScope.periodsByYear[year];
+    const hasHicc=teachingScope.available&&Array.isArray(periods)&&periods.length>0;
+    host.querySelectorAll('[data-teaching-filter]').forEach(button=>{
+      const mode=button.dataset.teachingFilter,active=mode===teachingFilter;
+      button.setAttribute('aria-checked',String(active));button.classList.toggle('active',active);
+      if(mode==='hicc'){button.disabled=!hasHicc&&!active;button.title=hasHicc?'Sessions of courses you hold as HICC in '+year:'No HICC courses assigned for this academic year.';}
+    });
+    const note=$('teaching-filter-note');
+    if(note)note.textContent=!teachingScope.available?'HICC Teaching is unavailable right now. All Teaching is still available.'
+      :!hasHicc?'No HICC courses assigned for this academic year.':'';
+    const nav=$('my-teaching-btn');
+    if(nav&&window.PAWS_PRESENTATION?.isStandard?.())nav.textContent='Teaching Schedule';
   }
   function renderWeekControls() {
     const r1 = $('week-btn-row-1');
@@ -1079,6 +1130,8 @@
     // HICC–CC / VISC directory for the academic year the Teaching Schedule is showing.
     $('hicc-cc-list-btn').addEventListener('click', () => { if(currentUser) window.PAWS_LEADERSHIP_DIRECTORY?.open('hicc-cc', window.UCVM_PAGE_DATA.academicYear() || sqlAcademicYearForDate(ymd(new Date()))); });
     $('visc-list-btn').addEventListener('click', () => { if(currentUser) window.PAWS_LEADERSHIP_DIRECTORY?.open('visc', window.UCVM_PAGE_DATA.academicYear() || sqlAcademicYearForDate(ymd(new Date()))); });
+    document.querySelectorAll('[data-teaching-filter]').forEach(button=>button.addEventListener('click',()=>setTeachingFilter(button.dataset.teachingFilter)));
+    window.PAWS_PRESENTATION?.onChange?.(()=>renderTeachingFilter());
     $('export-csv').addEventListener('click', () => openExportDialog('csv'));
     $('export-calendar').addEventListener('click', () => openExportDialog('ics'));
     $('outlook-invite-btn').addEventListener('click', openOutlookInviteDialog);
@@ -1086,7 +1139,7 @@
     $('publish-firestore-schedule').addEventListener('click', initializeLiveSchedule);
     addEventListener('ucvm:show-teaching',()=>{
       if(!currentUser)return;
-      if(roleIsFaculty(currentUser)){viewMode=lastFacultyTeachingView;myTimetableOnly=true}
+      if(roleIsFaculty(currentUser)){viewMode=lastFacultyTeachingView;}
       setViewButtons();refreshSessionScope();
     });
     initializeWorkspaceNavigation();
@@ -1151,7 +1204,7 @@
     document.querySelectorAll('[data-semester]').forEach(x => x.classList.toggle('active', x.dataset.semester === 'fall'));
     $('search-input').value = ''; $('filter-month').value = 'all'; activityTypeFilter.reset();
     selectedCourses.clear(); courseFilterActive=false; populateCourseFilter();
-    myTimetableOnly = roleIsFaculty(currentUser); if (currentUser) $('my-timetable-btn').textContent = myTimetableOnly ? 'Show All Timetable' : 'My Timetable';
+    myTimetableOnly = false; teachingFilter = 'all'; if (typeof renderTeachingFilter === 'function') renderTeachingFilter(); if (currentUser) $('my-timetable-btn').textContent = myTimetableOnly ? 'Show All Timetable' : 'My Timetable';
     selectedWeek = 1; renderWeekControls();
     refreshSessionScope();
   }
@@ -1206,6 +1259,7 @@
       if (!options.ignorePeriod && month !== 'all' && String(parseYmd(s.date).getMonth()) !== month) return false;
       if (courseFilterActive && !selectedCourses.has(String(s.course))) return false;
       if (myTimetableOnly && currentUser && !sessionBelongsToCurrentFaculty(s)) return false;
+      if (typeof teachingFilterAllows === 'function' && !teachingFilterAllows(s)) return false;
       if (searchWords.length && !searchWords.every(word=>`${s.course} ${s.topic} ${displayFacultyList(s.instructor||'')} ${s.room} ${s.type}`.toLowerCase().includes(word))) return false;
       return true;
     });
@@ -1240,6 +1294,8 @@
   function render() {
     if(searchDebouncer)searchDebouncer.cancel();
     renderCalendarView();
+    // List view can change its academic year without a network request.
+    if(typeof renderTeachingFilter==='function')renderTeachingFilter();
     renderWorkingActivities();
     renderActiveContentFilters();
   }
@@ -1252,7 +1308,7 @@
   }
 
   function workingActivityScope(range) {
-    return {uid:String(currentUser?.uid||''),role:String(currentUser?.role||currentUser?.profile?.role||''),supportContextId:String(window.PAWS_SUPPORT?.contextId?.()||''),start:range?.start||'',end:range?.end||'',facultyId:myTimetableOnly?String(currentUser?.profile?.facultyId||''):'',selfOnly:Boolean(myTimetableOnly&&roleIsFaculty(currentUser?.profile))};
+    return {uid:String(currentUser?.uid||''),role:String(currentUser?.role||currentUser?.profile?.role||''),supportContextId:String(window.PAWS_SUPPORT?.contextId?.()||''),start:range?.start||'',end:range?.end||'',facultyId:(myTimetableOnly||['faculty','hicc','visc'].includes(String(currentUser?.role||'').trim().toLowerCase()))?String(currentUser?.profile?.facultyId||''):'',selfOnly:Boolean(roleIsFaculty(currentUser))};
   }
 
   function resetWorkingCalendar() {
@@ -1299,7 +1355,9 @@
     const range=workingActivityRange();if(!range){host.textContent='Select an academic year to view working activities.';return;}
     const filters={typeKeys:activityTypeFilter.selectedKeys(),search:$('search-input').value.trim()};
     if(!filters.typeKeys.some(key=>key.startsWith('work:'))){view.clear();host.innerHTML='';return;}
-    const facultyId=myTimetableOnly?String(currentUser.profile?.facultyId||''):'';
+    // Faculty-scoped roles keep their own working activities in every Teaching Filter mode.
+    const personalScope=myTimetableOnly||['faculty','hicc','visc'].includes(String(currentUser?.role||'').trim().toLowerCase());
+    const facultyId=personalScope?String(currentUser.profile?.facultyId||''):'';
     // Calendar activity rows are scoped by identity, support context, requested
     // range and faculty scope. Search text and activity-type filters are applied
     // by renderRangeLane to rows already in memory, so they deliberately do not
@@ -1309,7 +1367,7 @@
     const paint=rows=>{if(current())setCalendarActivityRows(rows,{range,scope,filters});};
     // A faculty-scoped view without a linked faculty id legitimately has no rows;
     // it is not an empty cache entry and must not be requested.
-    if(myTimetableOnly&&!facultyId){paint([]);return;}
+    if(personalScope&&!facultyId){paint([]);return;}
     if(workingActivityCache&&!refresh){
       const cached=workingActivityCache.peek(scope);
       if(cached){paint(cached);return;}
@@ -2302,7 +2360,7 @@
           if(initialRead&&initialRead.actor!==currentUser)return;
           publishPageData();
           setViewButtons();
-          myTimetableOnly = roleIsFaculty(currentUser);
+          myTimetableOnly = false; teachingFilter = 'all';
           updateAuthUI();
           const initialSessionLoad=initialRead?subscribeSessions(initialRead):subscribeSessions();
           unsubscribeFacultyDirectory();
@@ -2388,7 +2446,7 @@
           resetWorkingCalendar();
           if($('working-activities-lane'))$('working-activities-lane').innerHTML='';
           viewMode = 'week'; setViewButtons();
-          myTimetableOnly = false;
+          myTimetableOnly = false; teachingFilter = 'all'; teachingScope = { available: false, periodsByYear: {}, currentAcademicYear: '' };
           if (sessionUnsubscribe) { try { sessionUnsubscribe(); } catch (_) {} sessionUnsubscribe = null; }
           sessionRangeKey='';
           sessionCache.clear();sessionRangeLoads.clear();sessionDateLoads.clear();
@@ -2734,6 +2792,7 @@
     updateScheduleSourceUI();
     $('my-timetable-btn').classList.toggle('hidden', !currentUser || office || roleIsFaculty(currentUser));
     $('my-timetable-btn').textContent = currentUser && myTimetableOnly ? 'Show All Timetable' : 'My Timetable';
+    if (typeof renderTeachingFilter === 'function') renderTeachingFilter();
     scheduleWorkspace?.sync(Boolean(currentUser));
   }
 
@@ -2743,7 +2802,7 @@
 
   function openExportDialog(format){
     const today=ymd(new Date());
-    showModal(`<div class="modal-header"><div class="modal-title">Export ${format==='ics'?'Calendar':'Schedule Data'}</div><div class="modal-subtitle">Exports teaching sessions using the current course, type, search and My Timetable filters. CCC and Rotation are working activities, so they are not included in this teaching-only export.</div></div><form id="export-form"><div class="modal-body">
+    showModal(`<div class="modal-header"><div class="modal-title">Export ${format==='ics'?'Calendar':'Schedule Data'}</div><div class="modal-subtitle">Exports teaching sessions using the current course, type, search and ${(typeof window!=='undefined'&&window.PAWS_PRESENTATION?.isStandard?.())?'Teaching Filter':'My Timetable'} filters. CCC and Rotation are working activities, so they are not included in this teaching-only export.</div></div><form id="export-form"><div class="modal-body">
       <div class="login-cheatsheet"><label><input type="radio" name="scope" value="date" checked> Date range</label> &nbsp; <label><input type="radio" name="scope" value="academic"> Academic period</label> &nbsp; <label><input type="radio" name="scope" value="all"> All dates</label></div>
       <div class="form-grid" id="export-date-fields">${input('export-start','Start date','date',today)}${input('export-end','End date','date','2027-08-31')}</div>
       <div class="form-grid hidden" id="export-academic-fields">${select('export-semester','Semester',['fall','winter','spring'],selectedSemester)}${select('export-week','Week',['all',...Array.from({length:WEEK_COUNT},(_,i)=>String(i+1))],'all')}${select('export-year','Year',['all','1','2','3','4'],selectedYear)}</div>

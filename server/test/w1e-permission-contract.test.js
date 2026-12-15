@@ -29,7 +29,7 @@ test('W1E permission contract covers every SQL repository object and stored proc
   procedures.push(...[...sources.matchAll(/\brun\(\s*'(SetRoleAppointmentPeriods|SetFacultyTeachingDoeInputs|SetFacultyContractAllocations|CheckFacultyContractDoeCap)'/g)]
     .map(match => `paws_api.${match[1]}`));
   const expectedObjects = [
-    ...contract.leadershipAccessProcedures, ...contract.teachingAccessReadFunctions, ...contract.accessWriteProcedures, ...contract.ownerDirectoryReadProcedures, ...contract.ownerDeveloperSupportReadFunctions, ...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects, ...contract.rolePeriodWriteProcedures,
+    ...contract.leadershipAccessProcedures, ...contract.teachingAccessReadFunctions, ...contract.calendarScopeReadFunctions, ...contract.accessWriteProcedures, ...contract.ownerDirectoryReadProcedures, ...contract.ownerDeveloperSupportReadFunctions, ...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects, ...contract.rolePeriodWriteProcedures,
     ...contract.readProcedures, ...contract.p2ReadProcedures,
     ...contract.facultyDoeWriteProcedures, ...contract.facultyContractWriteProcedures, ...contract.afcSpecialLeaveWriteProcedures,
     ...Object.values(contract.writeSets).flat(), ...Object.values(contract.p2WriteSets).flat(),
@@ -38,7 +38,7 @@ test('W1E permission contract covers every SQL repository object and stored proc
     ...contract.schedulingReadProcedures,...Object.values(contract.schedulingWriteSets).flat(),
     ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures
   ];
-  assert.deepEqual([...new Set(objects)].sort(), [...new Set([...contract.teachingAccessReadFunctions,...contract.accessReadObjects,...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects,...contract.afcRecordDocumentReadObjects,...contract.masterRefreshReadObjects,...contract.afcSpecialLeaveReadObjects])].sort());
+  assert.deepEqual([...new Set(objects)].sort(), [...new Set([...contract.teachingAccessReadFunctions, ...contract.calendarScopeReadFunctions,...contract.accessReadObjects,...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects,...contract.afcRecordDocumentReadObjects,...contract.masterRefreshReadObjects,...contract.afcSpecialLeaveReadObjects])].sort());
   assert.deepEqual([...new Set(procedures)].sort(), [...new Set(expectedObjects.filter(name => name.startsWith('paws_api.')))].sort());
 });
 
@@ -219,4 +219,11 @@ test('Published Other Office grants exactly two read procedures to its dedicated
   assert.deepEqual(contract.publishedOfficeReadProcedures, ['paws_api.ListPublishedOfficeYears', 'paws_api.GetPublishedOfficeTimetable']);
   assert.deepEqual(grants, contract.publishedOfficeReadProcedures.map(name => 'EXECUTE ON OBJECT::' + name + ' TO paws_runtime_published_office_read'));
   assert.doesNotMatch(sql, /\bALTER\s+ROLE\b[^;]*\bADD\s+MEMBER\b|\bCREATE\s+USER\b|\bGRANT\s+[^;]*\bON\s+SCHEMA\b/i);
+});
+
+test('PR 1 081 grants only SELECT on the Calendar teaching scope function to the 061 reader role',()=>{
+ const sql=fs.readFileSync(path.join(root,'database/azure-sql/081_calendar_teaching_scope.sql'),'utf8');
+ assert.deepEqual([...sql.matchAll(/^GRANT [^\r\n]+/gm)].map(m=>m[0]),['GRANT SELECT ON OBJECT::paws_api.TeachingResponsibilityYear TO paws_runtime_account_access;']);
+ assert.deepEqual(contract.calendarScopeReadFunctions,['paws_api.TeachingResponsibilityYear']);
+ assert.doesNotMatch(sql,/ALTER ROLE|CREATE USER|CREATE ROLE|CREATE TABLE|GRANT[^;]*ON SCHEMA|GRANT\s+(?:INSERT|UPDATE|DELETE|EXECUTE)/i);
 });

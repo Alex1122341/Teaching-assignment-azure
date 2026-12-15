@@ -29,7 +29,9 @@ test('Firebase identity is mapped through the SQL UserProfile; token and client 
   assert.equal(me.body.profile.role, 'faculty');
   assert.equal(me.body.profile.email, 'canonical@example.test');
   assert.equal(sessions.status, 200);
-  assert.equal(sessionScope.facultyId, FACULTY_ID);
+  // The viewer is the SQL-linked Faculty member, never the forged token value.
+  assert.equal(sessionScope.viewerFacultyId, FACULTY_ID);
+  assert.equal(sessionScope.facultyId, undefined);
 });
 
 test('SQL administrator authority is not reduced or selected from Firebase/Firestore role claims', async () => {
@@ -42,7 +44,8 @@ test('SQL administrator authority is not reduced or selected from Firebase/Fires
 
   const result = await api.sessions('valid-token', { role: 'faculty', facultyId: 'forged-faculty' });
   assert.equal(result.status, 200);
-  assert.equal(sessionScope.facultyId, null);
+  assert.equal(sessionScope.facultyId ?? null, null);
+  assert.equal(sessionScope.viewerFacultyId, undefined, 'administrators keep their unscoped projection');
 });
 
 test('authenticated /me returns canonical Developer identity and SQL role, not a lower Firestore compatibility role', async () => {

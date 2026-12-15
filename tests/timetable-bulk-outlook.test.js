@@ -6,9 +6,12 @@ const fs=require('node:fs');
 const root=repositoryPath(__dirname,'..');
 const timetable=['index.html','timetable.js','afc-timetable-panel.js'].map(name=>fs.readFileSync(repositoryPath(root,name),'utf8')).join('\n');
 
-test('faculty accounts land on their own teaching in day view',()=>{
+// PR 1 (Calendar P0, B01-2): Faculty accounts still land in day view, but on
+// All Teaching; My Teaching is an explicit Teaching Filter mode.
+test('faculty accounts land in day view on All Teaching, never a forced personal filter',()=>{
  assert.match(timetable,/viewMode\s*=\s*roleIsFaculty\(currentUser\)\s*\?\s*'day'\s*:\s*'week'/);
- assert.match(timetable,/myTimetableOnly\s*=\s*roleIsFaculty\(currentUser\)/);
+ assert.doesNotMatch(timetable,/myTimetableOnly\s*=\s*roleIsFaculty\(currentUser\)/);
+ assert.match(timetable,/myTimetableOnly = false; teachingFilter = 'all';/);
  assert.match(timetable,/currentUser\.profile\?\.facultyId|currentUser\.profile\.facultyId/);
 });
 

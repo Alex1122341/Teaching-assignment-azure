@@ -56,3 +56,13 @@ Each section is added when the PR is prepared, with the same fields: Branch, Com
 | PR4 | H01–H11 My Change History | API (personal history projection) + Hosting |
 | PR5 | F, P, D Faculty Dashboard, Profile, DOE | Hosting (reuses existing APIs) |
 | PR6 | R01–R18 Availability, Roles, Teaching relocation | Hosting; API only if a read endpoint is extended |
+
+### Independent PR #203 acceptance corrections (2026-12-15)
+
+Correction product `2e94827ccab79be9d30c30f9e2f1b6752c4d7119`; immutable freeze promotion `a5190528ab71ebeaa9c2e51dc08708be8a9a4e25`. The existing migration 081 and rollback are unchanged. The deployment order remains SQL 081 -> University API -> Owner restart -> Hosting.
+
+The fixes preserve the Faculty self-service Working Activities path in all Teaching Filter modes, refresh HICC availability on cached year switches, retain per-response scope across concurrent reads, and remove the six-year global HICC cutoff. Six Calendar Playwright cases passed locally on VET-C31293; the test file now runs in the dedicated browser CI job. Focused tests and repository freezes passed. See the implementation checklist and exact-head CI for detailed results.
+
+Read-only server preflight confirmed Migration 061 present, runtime role present, Migration 081 not installed; current API and SQL health OK. No migration, service restart, live deployment or production data changes were performed.
+
+Add to live acceptance: confirm personal working activities (e.g. CCC) remain visible for an authorized Faculty account across All/My/HICC Teaching modes, with no 403; select a year with no HICC responsibility and return to the year with a responsibility; confirm accurate filter status. Live Developer Support exit and actual future-year publication visibility remain live checks.

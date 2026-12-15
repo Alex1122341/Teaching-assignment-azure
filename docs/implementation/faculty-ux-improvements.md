@@ -212,3 +212,14 @@ Scripts verified in `package.json` before running: `test` = `node --test tests/*
 Before the promotion commit the root suite had 60 failures: 59 protected-runtime freeze and governance checks that are cleared by the promotion, and `startup-recovery.test.js`, which needs PowerShell on `PATH` (it fails the same way on `main` without PowerShell and passes with it).
 
 Browser coverage (synthetic fixtures, real `index.html`, real server `createDataApi`): All Teaching default; My Teaching in Day, List, Month and Week; HICC Teaching; search combined with the mode; Reset back to All Teaching; Calendar export under My Teaching; Faculty with no teaching; Faculty whose preferred name differs from the recorded name; two instructors on one session; Developer presentation unchanged (no filter, original export wording); Developer Support as Faculty gets the Faculty presentation and the target's scope.
+
+## PR #203 independent acceptance corrections (2026-12-15)
+
+- Original reviewed head: `64734b13b67d8d93cf8b2ab364eb38c3e501cb61`.
+- Correction product: `2e94827ccab79be9d30c30f9e2f1b6752c4d7119`; immutable freeze promotion: `a5190528ab71ebeaa9c2e51dc08708be8a9a4e25`.
+- B01/B02: Faculty/HICC/VISC Working Activities use the personal read path independent of the Teaching Filter. No admin-only faculty mapping request is made by the self-service Calendar.
+- B02: Cached List academic-year changes refresh HICC filter availability and the explanatory note. HICC scope is associated with the corresponding session response; the UI rejects scope from a stale actor/support context. More than six authorized years no longer disables valid HICC responsibilities.
+- B01/B02 regression: the new Calendar browser test file is explicitly included in the existing GitHub browser_regression job.
+- VET-C31293: focused API/client/calendar/Developer tests 94/94 passed; client test suite after adding response-scope isolation regression 30/30 passed (overlapping suites; do not add counts). Chrome/Playwright 6/6 passed, including real Calendar Activity API authorization with a synthetic repository, and cached academic-year switching. No skipped browser cases. Static (89 paths) and API repository freezes passed at the corrected product anchor.
+- Production read-only preflight: University API and SQL health returned status ok; 061 function and runtime role exist; 081 function is not yet installed. No production changes.
+- Exact-head full suite/build/CI and live acceptance results are recorded separately when completed. The older Claude local results above remain historical evidence, not evidence for the corrected head.

@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "73e4539539d036e7af3749ab0363389b03c805b7",
+  "sourceCommit": "970e15eb451ba801b681b9b6005ebd36b78a696f",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -77,8 +77,8 @@
     "scheduling-core.js": "d8e1321c42aa63c617668d86787d562fc1ba347ba8f5001c9671faf6b3e8ae3a",
     "session-guard.js": "fd8e2415ed80d1eac771246be1e4c78910ce5c1101ac2bd147e56b84e56af78e",
     "signature-capture.js": "3e3c2334c3c173a1eace4dcba189c216aa4a67bc107198dc9c9548f1888524bf",
-    "swap-workflow-sql.css": "55dc480e301bd8e435aaaa6d808198a95dfd45868da62e7c82a9aeceafdad660",
-    "swap-workflow-sql.js": "8d472b411e941439fa624342356c3b964dd91af8660e30cd132d40085c2d9a3a",
+    "swap-workflow-sql.css": "a31421301c12b96d41605824be85a471f4b35511264402f5bd7203319eecf210",
+    "swap-workflow-sql.js": "2f2c52278c27d069973639ad4b2cf1118791d40cb583074866fa388e4472e65f",
     "teaching-assignments.css": "f6d5058523b5d78316b7935496370ef52663a8794b20987986affa52c5b0a4ac",
     "teaching-assignments.html": "af0aa40c34e17c1d3ac549810961223d8eba871fdb2dbdeee92fee55636fbad9",
     "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",

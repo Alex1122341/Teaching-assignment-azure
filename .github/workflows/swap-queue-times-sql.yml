@@ -20,11 +20,11 @@ jobs:
           $testPassword='Synthetic-'+[guid]::NewGuid().ToString()+'!Aa1'
           Write-Output "::add-mask::$testPassword"
           "PAWS_SQL_TEST_PASSWORD=$testPassword" >> $env:GITHUB_ENV
-          docker run --name paws-swap-queue-test --label paws.calendar-test=1 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$testPassword" -d mcr.microsoft.com/mssql/server:2022-latest@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718
+          docker run --name paws-calendar-swap-queue-test --label paws.calendar-test=1 -e ACCEPT_EULA=Y -e "MSSQL_SA_PASSWORD=$testPassword" -d mcr.microsoft.com/mssql/server:2022-latest@sha256:cf8f0ab2ebe61feec2eed2629061a07d247f791c2a8ddda74a4ac9f06a291718
           if($LASTEXITCODE -ne 0){throw 'Synthetic SQL start failed.'}
           $ready=$false
           for($attempt=0;$attempt -lt 60;$attempt++){
-            docker exec -e "SQLCMDPASSWORD=$testPassword" paws-swap-queue-test /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' 2>$null | Out-Null
+            docker exec -e "SQLCMDPASSWORD=$testPassword" paws-calendar-swap-queue-test /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -b -Q 'SELECT 1' 2>$null | Out-Null
             if($LASTEXITCODE -eq 0){$ready=$true;break}
             Start-Sleep -Seconds 2
           }
@@ -32,7 +32,7 @@ jobs:
       - name: Verify original queue times, exact projection and rollback (082)
         shell: pwsh
         run: |
-          ./tools/test-swap-queue-times-sql.ps1 -ContainerName paws-swap-queue-test | Tee-Object -Variable output
+          ./tools/test-swap-queue-times-sql.ps1 -ContainerName paws-calendar-swap-queue-test | Tee-Object -Variable output
           foreach($marker in @('REAPPLY_OK','ORIGINAL_TIMES','PROJECTION_EXACT','SCOPE_UNCHANGED','ACCEPTANCE_OK','OTHER_MODULES_AND_GRANTS_UNCHANGED','ROLLBACK_OK','REAPPLY_AFTER_ROLLBACK_OK')){
             if(($output -join "`n") -notmatch ('SWAP_QUEUE_082_'+$marker)){throw "Missing 082 acceptance marker: $marker"}
           }
@@ -40,5 +40,5 @@ jobs:
         if: always()
         shell: pwsh
         run: |
-          $container=docker inspect paws-swap-queue-test 2>$null | ConvertFrom-Json
-          if($container -and $container[0].Config.Labels.'paws.calendar-test' -eq '1'){docker rm -f paws-swap-queue-test}
+          $container=docker inspect paws-calendar-swap-queue-test 2>$null | ConvertFrom-Json
+          if($container -and $container[0].Config.Labels.'paws.calendar-test' -eq '1'){docker rm -f paws-calendar-swap-queue-test}

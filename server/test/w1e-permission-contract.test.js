@@ -223,7 +223,7 @@ test('Published Other Office grants exactly two read procedures to its dedicated
 
 test('PR 1 081 grants only SELECT on the Calendar teaching scope function to the 061 reader role',()=>{
  const sql=fs.readFileSync(path.join(root,'database/azure-sql/081_calendar_teaching_scope.sql'),'utf8');
- assert.deepEqual([...sql.matchAll(/^GRANT [^\n]+/gm)].map(m=>m[0]),['GRANT SELECT ON OBJECT::paws_api.TeachingResponsibilityYear TO paws_runtime_account_access;']);
+ assert.deepEqual([...sql.matchAll(/^GRANT [^\r\n]+/gm)].map(m=>m[0]),['GRANT SELECT ON OBJECT::paws_api.TeachingResponsibilityYear TO paws_runtime_account_access;']);
  assert.deepEqual(contract.calendarScopeReadFunctions,['paws_api.TeachingResponsibilityYear']);
  assert.doesNotMatch(sql,/ALTER ROLE|CREATE USER|CREATE ROLE|CREATE TABLE|GRANT[^;]*ON SCHEMA|GRANT\s+(?:INSERT|UPDATE|DELETE|EXECUTE)/i);
 });

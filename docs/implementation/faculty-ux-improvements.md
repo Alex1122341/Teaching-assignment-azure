@@ -27,12 +27,12 @@ Deployment and live acceptance are performed by Codex; see [faculty-ux-codex-han
 |---|---|---|---|---|---|---|
 | PR | (opened by Owner) | (opened by Owner) | — | — | — | — |
 | Branch | `feat/faculty-ux-pr1-calendar` | `feat/faculty-ux-pr2-swap-requests` | — | — | — | — |
-| Commit | `d1a053e` product + freeze promotion + evidence | product + freeze promotion (see `git log`) | — | — | — | — |
+| Commit | `d1a053e` product + freeze promotion + evidence | `970e15e` product + `6e90063` freeze promotion + evidence | — | — | — | — |
 | Task IDs | B01-1..7, B02-1..6, B03 (deferred), F15–F17 (verified N/A), Developer UI protection | S01–S19 | A01–A15 | H01–H11 | F, P, D | R01–R18 |
 | Frontend | Teaching Filter, All Teaching default, presentation mechanism | Swap Requests list and details (standard presentation only) | yes | yes | yes | yes |
 | API | `/api/v1/sessions` complete scope + `isMyTeaching`/`isHiccTeaching` + `teachingScope` | swap-view queue passes snapshot `startTime`/`endTime` | none expected | personal history projection | reuse existing | read extensions only if needed |
 | SQL | Migration 081 (read-only function + grant) | Migration 082 (read-only procedure change, no grants) | — | — | — | — |
-| Tests | root 1433/0/71, server 1162/0/8, browser 4/0 | see PR2 evidence | — | — | — | — |
+| Tests | root 1433/0/71, server 1162/0/8, browser 4/0 | root 1445/0/75, server 1166/0/8, browser 8/0 | — | — | — | — |
 | CI | `calendar-teaching-scope-sql.yml` + existing workflows | `swap-queue-times-sql.yml`; browser test added to `browser_regression` | — | — | — | — |
 | Deployment Type | SQL + API + Frontend | SQL + API + Frontend | — | — | — | — |
 | Server Action | Apply 081, restart API (Owner), release Hosting | Apply 082, release API (Owner restart), release Hosting | — | — | — | — |
@@ -231,3 +231,25 @@ Browser coverage (synthetic fixtures, real `index.html`, real server `createData
 - Exact correction head `c426c91e880c4df3843147458ec0bb8b7a7165bd`: [Beta Build CI](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/49631011454) passed; root 1434/0/73, server 1163/0/8, emulator 1470/0/37 (pass/fail/skip), baseline/deployment 71/71, browser_regression 36/36 with no skips (includes all six Calendar cases). [Migration 081 CI](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/49631011395) passed.
 - Clean isolated Windows checkout of that head: release build succeeded; artifact freeze passed for 89 static assets and 140 API runtime files.
 - Concurrent local Windows full test runs encountered slow-worker timeouts (AFC PDF, workbook, scheduling) and a CRLF-specific exact grant assertion. The unchanged SQL statement is now checked with a CRLF-aware line match; permission tests passed 17/17 locally. No SQL, authorization or runtime bytes changed in this test-only follow-up. The earlier local concurrent build collided with the root test's generated directory; the clean isolated build above passed. Do not count these environmental failures as passing local tests or as production validation.
+
+## PR2 test evidence
+
+Branch `feat/faculty-ux-pr2-swap-requests` from `main` @ `925bc29` (after PR #203 and #204).
+
+1. `970e15e` — product commit (Swap Requests presentation, migration 082, tests, docs).
+2. `6e90063` — freeze promotion: `BASELINE_COMMIT` → `970e15e` in `tools/beta-freeze.js` and `tests/beta-baseline.test.js`; `tools/beta-baseline.json` sourceCommit plus `swap-workflow-sql.js` and `swap-workflow-sql.css`. Protected static count unchanged (89). No drift exceptions.
+3. This evidence update (docs only).
+
+| Check | Result |
+|---|---|
+| `npm test` (after promotion) | 1520 tests · 1445 pass · 0 fail · 75 skipped |
+| `npm --prefix server test` | 1174 tests · 1166 pass · 0 fail · 8 skipped |
+| `npm run build` | exit 0 · 89 files |
+| `npm run build:release` | exit 0 |
+| `node tools/beta-freeze.js` / `node tools/beta-api-freeze.js` | ok · baseline 970e15e · 89 protected |
+| `tests/swap-requests-standard.test.js` | 11 pass (S01–S19, both decisions, Developer path unchanged) |
+| `tests/swap-requests-browser.test.js` + Calendar browser tests (Playwright, Chromium) | 8 pass · 0 fail; list and details screenshots reviewed (found and fixed an always-visible Archive year selector) |
+| `server/test/swap-queue-times.test.js` | 3 pass (view pass-through; 082 = 059 + two fields; hash guard; rollback restores 059) |
+| Migration 082 acceptance | Not run locally (no SQL Server here). Runs in the `swap-queue-times-sql` workflow on the PR; all eight `SWAP_QUEUE_082_` markers required. |
+
+Before the promotion the root suite had 57 failures, all protected-runtime freeze and governance checks, cleared by the promotion.

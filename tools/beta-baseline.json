@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "2e94827ccab79be9d30c30f9e2f1b6752c4d7119",
+  "sourceCommit": "73e4539539d036e7af3749ab0363389b03c805b7",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -67,7 +67,7 @@
     "office-workspace.js": "c42ebc68d3420d62b5205f1cf7f1d2f69f4d4a5816112ab75f8e80dca88ace7f",
     "password.html": "329d3b10211f99a5d13290a52352594da62eee4abf051767bddd0ecd1cc7620d",
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
-    "paws-api-origin.js": "908ea9ead9c7229783fbfa82c2b497f19a94d8b4759a075023c61664d9ca9d1c",
+    "paws-api-origin.js": "d0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a",
     "paws-auth-continuity.js": "7e82474e110046104c46a31ada66d76fa0589e1816c3a7a7bf31ed8a047aa94c",
     "paws-data-client.js": "af90558a1605cb3dd3136ae4cfe184e934d9aa31a7fabbb1c4510566f38b2b9e",
     "paws-login-performance.js": "2cf6cee463e8983f52b0e4e7f34f771aa2b51f3a56040dd447cbde15c6163170",

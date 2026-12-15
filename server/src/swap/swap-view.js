@@ -51,6 +51,6 @@ function detail(body={}){
     notifications:list(body.notifications).map(row=>pick(row,['revision','status']))};
 }
 function queue(body={}){
-  return {requests:list(body.requests).map(row=>({...publicRequest(row),canDecide:row.canDecide===true,requiresOverride:row.requiresOverride===true})),notifications:list(body.notifications).map(row=>pick(row,['requestId','revision','status']))};
+  return {requests:list(body.requests).map(row=>({...publicRequest(row),...pick(row,['startTime','endTime']),canDecide:row.canDecide===true,requiresOverride:row.requiresOverride===true})),notifications:list(body.notifications).map(row=>pick(row,['requestId','revision','status']))};
 }
 module.exports={detail,queue};

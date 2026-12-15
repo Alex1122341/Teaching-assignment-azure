@@ -45,13 +45,40 @@ SELECT Stream, Rank, COUNT(*) AS FacultyCount FROM paws.Faculty GROUP BY Stream,
 
 PR5 recognizes Teaching-Focused, teaching_focused, Teaching Focused and the legacy Stream "Teaching" (case-insensitive, whitespace/hyphen/underscore normalized). Any other stored spelling should be reported before PR5 is accepted.
 
-## PR2–PR6
+## PR2 — Swap Requests (S01–S19)
+
+**Branch:** `feat/faculty-ux-pr2-swap-requests` · **Deployment type:** SQL + API + Frontend
+
+### Order
+
+1. **SQL — migration 082** (`database/azure-sql/082_swap_queue_times.sql`)
+   - Changes only the read procedure `paws_api.GetSessionSwapQueue`: each row gains `startTime` and `endTime` from the request's stored original snapshot. Row scope, ordering, `canDecide`, `requiresOverride` and notifications are byte-identical to 059.
+   - It refuses to run unless the current procedure is exactly the 059 (or already the 082) definition, using the same normalized definition hash 059 uses. No table, data or permission change.
+   - Rollback: `database/azure-sql/rollback_082_swap_queue_times.sql` restores the exact 059 definition.
+   - Evidence before applying: the `swap-queue-times-sql` workflow on the PR must be green with all eight `SWAP_QUEUE_082_` markers (disposable SQL Server only).
+2. **API** — changed: `server/src/swap/swap-view.js` (passes the two fields through). Owner restarts the API.
+3. **Hosting** — changed: `swap-workflow-sql.js`, `swap-workflow-sql.css`.
+
+If the API or Hosting is released before 082, the list shows "Time not available" instead of times; nothing else is affected. Apply 082 first anyway.
+
+### Live acceptance
+
+Use a Faculty account that has swap requests (Emma Vaasjo via Developer Support if she has any) and an ADFAD account:
+
+1. Developer (not in support): the Workflows entry still reads "SWAP & Approvals", and the list and details look exactly as before.
+2. Faculty / ADFAD: the entry reads "Swap Requests"; the dialog title, introduction, "Find a Swap Request" field and "Filter by Status" selector (seven options) appear.
+3. The list opens on the current academic year; earlier-year requests are under **Archive**, except those awaiting this account's decision.
+4. Each row shows course, topic, the original session date and start–end time, one status badge, requester, submission date and **View Full Details**; the count reads "N results".
+5. ADFAD account: **Pending My Approval** lists only requests at the stage this account normally approves; an Owner's override-only requests are not listed there but remain under All Requests.
+6. Details: title "Swap Request Details", Approval Progress in route order with approver and date, comments beneath their stage, Requester Notes, Requested changes, and the account's usual Approve / Reject / Push back / Revise / Withdraw actions.
+7. **Back to All Swap Requests** restores the previous filters; **Close** returns to the Calendar.
+
 
 Each section is added when the PR is prepared, with the same fields: Branch, Commit, Task IDs, Frontend, API, SQL, Tests, CI, Deployment Type, Server Action, Developer Regression, Live Acceptance, Limitations.
 
 | PR | Scope | Expected server action |
 |---|---|---|
-| PR2 | S01–S19 Swap Requests | Hosting; API only if snapshot fields are added |
+| PR2 | S01–S19 Swap Requests | SQL 082 + API + Hosting (section below) |
 | PR3 | A01–A15 AFC Requests | Hosting (frontend-only expected) |
 | PR4 | H01–H11 My Change History | API (personal history projection) + Hosting |
 | PR5 | F, P, D Faculty Dashboard, Profile, DOE | Hosting (reuses existing APIs) |

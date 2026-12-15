@@ -70,7 +70,10 @@ IF (SELECT COUNT(*) FROM sys.database_permissions p WHERE p.major_id=OBJECT_ID(N
  OR NOT EXISTS(SELECT 1 FROM sys.database_permissions p WHERE p.major_id=OBJECT_ID(N'paws_api.TeachingResponsibilityYear')
    AND p.grantee_principal_id=DATABASE_PRINCIPAL_ID(N'paws_runtime_account_access') AND p.permission_name=N'SELECT' AND p.state=N'G')
  OR EXISTS(SELECT 1 FROM sys.database_permissions WHERE grantee_principal_id=DATABASE_PRINCIPAL_ID(N'paws_runtime_account_access')
-   AND class=1 AND major_id IN(OBJECT_ID(N'paws.TeachingResponsibilityAssignee'),OBJECT_ID(N'paws.TeachingResponsibility'),OBJECT_ID(N'paws.UserProfile')))
+   AND class=1 AND major_id IN(OBJECT_ID(N'paws.TeachingResponsibilityAssignee'),OBJECT_ID(N'paws.TeachingResponsibility')))
+ -- 060 grants this role SELECT on paws.UserProfile (AccessVersion) only; no table-wide grant is allowed.
+ OR EXISTS(SELECT 1 FROM sys.database_permissions WHERE grantee_principal_id=DATABASE_PRINCIPAL_ID(N'paws_runtime_account_access')
+   AND class=1 AND major_id=OBJECT_ID(N'paws.UserProfile') AND minor_id=0)
  THROW 58102,'081 permissions are wider than one read function.',1;
 -- A member of the role can read through the function without raw table access.
 IF DATABASE_PRINCIPAL_ID(N'calendar081-reader') IS NULL CREATE USER [calendar081-reader] WITHOUT LOGIN;

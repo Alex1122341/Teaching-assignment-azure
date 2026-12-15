@@ -25,12 +25,12 @@ Deployment and live acceptance are performed by Codex; see [faculty-ux-codex-han
 |---|---|---|---|---|---|---|
 | PR | (opened by Owner) | — | — | — | — | — |
 | Branch | `feat/faculty-ux-pr1-calendar` | — | — | — | — | — |
-| Commit | product + freeze promotion (see `git log`) | — | — | — | — | — |
+| Commit | `d1a053e` product + freeze promotion + evidence | — | — | — | — | — |
 | Task IDs | B01-1..7, B02-1..6, B03 (deferred), F15–F17 (verified N/A), Developer UI protection | S01–S19 | A01–A15 | H01–H11 | F, P, D | R01–R18 |
 | Frontend | Teaching Filter, All Teaching default, presentation mechanism | yes | yes | yes | yes | yes |
 | API | `/api/v1/sessions` complete scope + `isMyTeaching`/`isHiccTeaching` + `teachingScope` | snapshot fields if needed | none expected | personal history projection | reuse existing | read extensions only if needed |
 | SQL | Migration 081 (read-only function + grant) | — | — | — | — | — |
-| Tests | see PR1 evidence | — | — | — | — | — |
+| Tests | root 1433/0/71, server 1162/0/8, browser 4/0 | — | — | — | — | — |
 | CI | `calendar-teaching-scope-sql.yml` + existing workflows | — | — | — | — | — |
 | Deployment Type | SQL + API + Frontend | — | — | — | — | — |
 | Server Action | Apply 081, restart API (Owner), release Hosting | — | — | — | — | — |
@@ -190,4 +190,25 @@ Deployment and live acceptance are performed by Codex; see [faculty-ux-codex-han
 
 ## PR1 test evidence
 
-TEST_EVIDENCE_PLACEHOLDER
+Commits on `feat/faculty-ux-pr1-calendar` (from `main` @ e3cb723):
+
+1. `d1a053e` — product commit (runtime, migration 081, tests, these docs).
+2. Freeze promotion — pins `BASELINE_COMMIT` to `d1a053e` in `tools/beta-freeze.js` and `tests/beta-baseline.test.js`, refreshes `tools/beta-baseline.json` (sourceCommit plus the eight changed or new assets: faculty-admin.html, index.html, teaching-assignments.html, user-management.html, paws-data-client.js, timetable.js, paws-presentation.js, paws-presentation.css), and raises the current protected static count from 87 to 89 in `tests/beta-baseline.test.js` and the six governance tests that assert the current count (same pattern as `dc1ccec` and `4ed4ff6`). No drift exceptions.
+3. This evidence update (docs only).
+
+Scripts verified in `package.json` before running: `test` = `node --test tests/*.test.js`, `build` = `node tools/build-static.js`, `build:release` = `node tools/build-beta-release.js`; server `test` via `npm --prefix server test`.
+
+| Check | Result |
+|---|---|
+| `npm test` (after promotion) | 1504 tests · 1433 pass · 0 fail · 71 skipped |
+| `npm --prefix server test` | 1170 tests · 1162 pass · 0 fail · 8 skipped |
+| `npm run build` | exit 0 · 89 files |
+| `npm run build:release` | exit 0 |
+| `node tools/beta-freeze.js` | ok · baseline d1a053e · 89 protected |
+| `node tools/beta-api-freeze.js` | ok · baseline d1a053e |
+| `tests/calendar-teaching-filter-browser.test.js` (Playwright, Chromium) | 4 pass · 0 fail (run with `PAWS_UI_PLAYWRIGHT_MODULE` set; skipped in the plain `npm test` run above, like the other browser tests) |
+| Migration 081 acceptance | Not run locally (no SQL Server in the development environment). Runs in the `calendar-teaching-scope-sql` workflow on the PR; all eight `CALENDAR_SCOPE_081_` markers must be present. |
+
+Before the promotion commit the root suite had 60 failures: 59 protected-runtime freeze and governance checks that are cleared by the promotion, and `startup-recovery.test.js`, which needs PowerShell on `PATH` (it fails the same way on `main` without PowerShell and passes with it).
+
+Browser coverage (synthetic fixtures, real `index.html`, real server `createDataApi`): All Teaching default; My Teaching in Day, List, Month and Week; HICC Teaching; search combined with the mode; Reset back to All Teaching; Calendar export under My Teaching; Faculty with no teaching; Faculty whose preferred name differs from the recorded name; two instructors on one session; Developer presentation unchanged (no filter, original export wording); Developer Support as Faculty gets the Faculty presentation and the target's scope.

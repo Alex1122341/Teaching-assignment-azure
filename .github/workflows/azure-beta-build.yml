@@ -32,6 +32,7 @@ jobs:
           node --test --test-concurrency=1
           tests/calendar-activity-type-filter-ui.test.js
           tests/calendar-teaching-filter-browser.test.js
+          tests/swap-requests-browser.test.js
           tests/selected-schedule-export-ui.test.js
           tests/scheduling-task-ui.test.js
           tests/teaching-assignment-scope-browser.test.js

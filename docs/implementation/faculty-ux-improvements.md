@@ -31,12 +31,12 @@ Deployment and live acceptance are performed by Codex; see [faculty-ux-codex-han
 |---|---|---|---|---|---|---|
 | PR | (opened by Owner) | (opened by Owner) | — | — | — | — |
 | Branch | `feat/faculty-ux-pr1-calendar` | `feat/faculty-ux-pr2-swap-requests` | — | `feat/faculty-ux-pr4-change-history` | — | — |
-| Commit | `d1a053e` product + freeze promotion + evidence | `970e15e` product + `6e90063` freeze promotion + evidence | — | product + freeze promotion + evidence (see `git log`) | — | — |
+| Commit | `d1a053e` product + freeze promotion + evidence | `970e15e` product + `6e90063` freeze promotion + evidence | — | `301e561` product + `e0939b7` freeze promotion + evidence | — | — |
 | Task IDs | B01-1..7, B02-1..6, B03 (deferred), F15–F17 (verified N/A), Developer UI protection | S01–S19 | A01–A15 | H01 (already done in PR3), H02–H11 | F, P, D | R01–R18 |
 | Frontend | Teaching Filter, All Teaching default, presentation mechanism | Swap Requests list and details (standard presentation only) | yes | Standard My Change History view (`change-history.js` / `.css`) | yes | yes |
 | API | `/api/v1/sessions` complete scope + `isMyTeaching`/`isHiccTeaching` + `teachingScope` | swap-view queue passes snapshot `startTime`/`endTime` | none expected | New `personal` history scope, projection and export; route/client accept the new filters | reuse existing | read extensions only if needed |
 | SQL | Migration 081 (read-only function + grant) | Migration 082 (read-only procedure change, no grants) | — | None | — | — |
-| Tests | root 1433/0/71, server 1162/0/8, browser 4/0 | root 1445/0/75, server 1166/0/8, browser 8/0 | — | see PR4 evidence | — | — |
+| Tests | root 1433/0/71, server 1162/0/8, browser 4/0 | root 1445/0/75, server 1166/0/8, browser 8/0 | — | root 1451/0/80, server 1178/0/8, browser 4/0 (history) | — | — |
 | CI | `calendar-teaching-scope-sql.yml` + existing workflows | `swap-queue-times-sql.yml`; browser test added to `browser_regression` | — | browser test added to `browser_regression` | — | — |
 | Deployment Type | SQL + API + Frontend | SQL + API + Frontend | — | API + Frontend | — | — |
 | Server Action | Apply 081, restart API (Owner), release Hosting | Apply 082, release API (Owner restart), release Hosting | — | Release API (Owner restart), then Hosting | — | — |
@@ -257,3 +257,23 @@ Branch `feat/faculty-ux-pr2-swap-requests` from `main` @ `925bc29` (after PR #20
 | Migration 082 acceptance | Not run locally (no SQL Server here). Runs in the `swap-queue-times-sql` workflow on the PR; all eight `SWAP_QUEUE_082_` markers required. |
 
 Before the promotion the root suite had 57 failures, all protected-runtime freeze and governance checks, cleared by the promotion.
+
+## PR4 test evidence
+
+Branch `feat/faculty-ux-pr4-change-history` from `main` @ `0456f33` (after PR #205 and #206).
+
+1. `301e561` — product commit (personal history scope and projection, standard My Change History view, tests, docs).
+2. `e0939b7` — freeze promotion: `BASELINE_COMMIT` → `301e561` in `tools/beta-freeze.js` and `tests/beta-baseline.test.js`; `tools/beta-baseline.json` sourceCommit plus `change-history.js`, `change-history.css`, `paws-data-client.js` (static count unchanged, 89). The new API runtime module raises the current API runtime count from 140 to 141 and protected API inputs from 142 to 143; the nine tests asserting the current counts were updated in the same commit (same pattern as `4ed4ff6`). No drift exceptions.
+3. This evidence update (docs only).
+
+| Check | Result |
+|---|---|
+| `npm test` (after promotion) | 1531 tests · 1451 pass · 0 fail · 80 skipped |
+| `npm --prefix server test` | 1186 tests · 1178 pass · 0 fail · 8 skipped |
+| `npm run build` / `npm run build:release` | exit 0 · 89 files / exit 0 |
+| `node tools/beta-freeze.js` / `node tools/beta-api-freeze.js` | ok · baseline 301e561 · 89 protected static |
+| `server/test/change-history-personal.test.js` | 12 pass (categories, Q8 and AFC field rules, ownership incl. administrators, Calgary dates, prior-year correction, closed filters, export) |
+| `tests/change-history-personal-browser.test.js` + `tests/change-history-browser.test.js` (Playwright, Chromium) | 4 pass · 0 fail; layout screenshot reviewed (column widths adjusted) |
+| Existing history server tests | 78 pass, unchanged |
+
+Before the promotion the root suite had 59 failures, all protected-runtime freeze and governance checks, cleared by the promotion.

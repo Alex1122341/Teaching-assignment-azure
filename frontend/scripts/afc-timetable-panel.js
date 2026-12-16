@@ -84,7 +84,7 @@
         if (generation === panelGeneration && owner === identity()) content.textContent = 'Change history could not be loaded. Close and reopen to retry.';
       }
     } else {
-      title.textContent = 'Absence from Campus (AFC) Requests';
+      title.textContent = window.PAWS_PRESENTATION?.isStandard?.() ? 'Absence from Campus (AFC) Requests' : 'AFC Request';
       window.UCVM_AFC.resetView?.(requestView);
       const event = new Event('ucvm:afc-open');
       event.ucvmForce = true;

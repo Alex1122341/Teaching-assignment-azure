@@ -27,7 +27,7 @@ function createSqlAfcRequestRepository(db) {
            ar.UpdatedAtUtc AS updatedAtUtc,
            ar.ReplacesAfcRequestId AS replacesAfcRequestId,
            ar.SupersededByAfcRequestId AS supersededByAfcRequestId,
-           CONVERT(varchar(16), ar.AfcVersion, 2) AS versionToken
+           CONVERT(varchar(16), CONVERT(binary(8), ar.AfcVersion), 2) AS versionToken
          FROM paws.AfcRequest AS ar
          WHERE @administrator = 1
             OR ar.RequesterFirebaseUid = @actorFirebaseUid

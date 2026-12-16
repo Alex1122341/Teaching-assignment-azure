@@ -68,7 +68,7 @@ BEGIN CATCH
 END CATCH;
 SET @Id=NEWID();
 EXEC paws_api.ApproveAfcRequest @Original,@Id,N'typed',N'Fixture','2099-01-01',@Fp,NULL,N'g083';
-SELECT @Version=CONVERT(varchar(16),AfcVersion,2) FROM paws.AfcRequest WHERE AfcRequestId=@Original;
+SELECT @Version=CONVERT(varchar(16),CONVERT(binary(8),AfcVersion),2) FROM paws.AfcRequest WHERE AfcRequestId=@Original;
 SET @Id=NEWID();
 EXEC paws_api.UpdateAfcDates @Original,N'request',@Version,'2099-11-09','2099-11-10',2,N'g083',@Id;
 BEGIN TRY

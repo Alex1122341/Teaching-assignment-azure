@@ -8,6 +8,17 @@ IF DB_NAME()<>N'VetMed-Ops' OR OBJECT_ID(N'paws_api.SubmitAfcDateChange',N'P') I
 IF OBJECT_ID(N'paws.AfcRequireAssignedAD') IS NOT NULL OR OBJECT_ID(N'paws.AfcRequireDecisionSigner') IS NOT NULL
  THROW 58300,'Inspect the existing AFC guards before applying 083.',1;
 BEGIN TRANSACTION;
+-- Change only the request result projection in the exact 064 procedure.
+-- SQL Server needs an explicit binary conversion before hex encoding rowversion.
+DECLARE @definition nvarchar(max)=REPLACE(OBJECT_DEFINITION(OBJECT_ID(N'paws_api.UpdateAfcDates')),CHAR(13),N'');
+DECLARE @start int=CHARINDEX(N'@AfcRecordId uniqueidentifier',@definition);
+DECLARE @body nvarchar(max)=TRIM(CHAR(9)+CHAR(10)+N' ' FROM SUBSTRING(@definition,@start,LEN(@definition)));
+IF @start IS NULL OR @start=0 OR HASHBYTES('SHA2_256',@body)<>0xc7d2e9eea1d8206940e3605b2995d6dd448b6517bf3ea9d33d90c4fbd5eba312
+ THROW 58305,'Unexpected AFC date procedure. Review the installed definition.',1;
+DECLARE @ddl nvarchar(max)=N'ALTER PROCEDURE paws_api.UpdateAfcDates '+REPLACE(@body,
+ N'CONVERT(varchar(16),AfcVersion,2) AS versionToken,WorkDays AS workDays',
+ N'CONVERT(varchar(16),CONVERT(binary(8),AfcVersion),2) AS versionToken,WorkDays AS workDays');
+EXEC sys.sp_executesql @ddl;
 GO
 CREATE TRIGGER paws.AfcRequireAssignedAD ON paws.AfcRequest AFTER INSERT AS
 BEGIN

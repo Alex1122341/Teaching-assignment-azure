@@ -185,6 +185,11 @@ test('Developer keeps the original Calendar; Developer Support impersonating Fac
   await dev.page.locator('#export-calendar').click();
   assert.match(await dev.page.locator('#modal').innerText(), /My Timetable filters/, 'Developer export wording unchanged');
   await dev.page.locator('#export-cancel').click();
+  await dev.page.locator('#afc-request-btn').click();
+  await dev.page.locator('#afc-sql-refresh').waitFor();
+  assert.equal(await dev.page.locator('#afc-panel-title').innerText(),'AFC Request');
+  assert.equal(await dev.page.locator('[data-afc-view]').count(),0);
+  await dev.page.locator('#afc-panel-close').click();
   assert.deepEqual(dev.errors, []);
   // Support: /api/v1/me returns the target Faculty account and a support record.
   const supported = await openCalendar(browser, 'calendar-faculty', { support: { id: 'ctx-1', actorName: 'Developer, Synthetic', targetName: 'Lindqvist, Avery', targetRole: 'faculty', expiresAtUtc: '2026-12-09T19:30:00Z' } });

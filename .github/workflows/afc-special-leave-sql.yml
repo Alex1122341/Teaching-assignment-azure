@@ -101,7 +101,8 @@ jobs:
           }
           Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/083_afc_assigned_approval_acceptance.sql' -Raw) 'VetMed-Ops' | Tee-Object -Variable afc083
           if(($afc083 -join "`n") -notmatch 'AFC_083_ACCEPTANCE_OK'){throw 'Missing assigned AD acceptance marker.'}
-          Write-Output 'AFC_083_ACCEPTANCE_OK'
+          node tools/test-afc-special-leave-integration.cjs --request-dates
+          if($LASTEXITCODE -ne 0){throw 'AFC request date integration failed.'}
       - name: Verify per-record multi-input PDF attachment and rollback
         shell: pwsh
         run: |

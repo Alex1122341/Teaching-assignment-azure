@@ -65,7 +65,11 @@
       if(!writeCapabilities.approvedArtifactCreation)messages.push('Creating a missing approved AFC PDF is currently unavailable; existing approved PDFs remain downloadable.');
       return messages.length?'<p class="afc-note" role="status">'+messages.map(e).join(' ')+'</p>':'';
     }
-    function statusLabel(value){return({pending_report_to:'Pending · Assigned AD',pending_admin:'Pending · ADFA General',approved:'Approved',rejected:'Rejected',withdrawn:'Withdrawn',superseded:'Replaced by new dates'}[value]||value||'Unknown')}
+    const standardView=()=>root.PAWS_PRESENTATION?.isStandard?.()??(actorRole()!=='developer');
+    function statusLabel(value){
+      if(!standardView()&&value==='pending_report_to')return 'Pending Reports To approval';
+      if(!standardView()&&value==='pending_admin')return 'Pending ADMIN approval';
+      return({pending_report_to:'Pending · Assigned AD',pending_admin:'Pending · ADFA General',approved:'Approved',rejected:'Rejected',withdrawn:'Withdrawn',superseded:'Replaced by new dates'}[value]||value||'Unknown')}
     const PENDING=['pending_report_to','pending_admin'];
     function openChangeFor(id){return requests.find(row=>String(row.replacesAfcRequestId??'')===String(id)&&PENDING.includes(String(row.status??'')))||null}
     function formHtml(){
@@ -91,10 +95,11 @@
 
     function card(request,index){
       const id=String(request.afcRequestId??''),a=actionsFor(request),status=String(request.status??'');
-      const details=['<p>'+e(request.startDate)+' – '+e(request.endDate)+' · '+e(request.workDays)+(Number(request.workDays)===1?' workday · ':' workdays · ')+e(request.reason==='vacation'?'Vacation':'Business / Other')+'</p>'];
+      const details=['<p>'+e(request.startDate)+' – '+e(request.endDate)+' · '+e(request.workDays)+(!standardView()?' workday(s) · ':Number(request.workDays)===1?' workday · ':' workdays · ')+e(request.reason==='vacation'?'Vacation':'Business / Other')+'</p>'];
       if(request.purposeDestination)details.push('<p><b>Purpose/destination:</b> '+e(request.purposeDestination)+'</p>');
       if(request.coverage)details.push('<p><b>Coverage:</b> '+e(request.coverage)+'</p>');
       if(request.rejectionReason)details.push('<p class="error"><b>Rejected:</b> '+e(request.rejectionReason)+'</p>');
+      if(!standardView()&&status==='approved')details.push('<p class="afc-note" role="status">Approved.</p>');
       const pendingChange=status==='approved'?openChangeFor(id):null;
       if(pendingChange)details.push('<p class="afc-note" role="status">A date change to '+e(pendingChange.startDate)+' – '+e(pendingChange.endDate)+' is waiting for approval. These dates stay in effect until it is approved.</p>');
       if(request.replacesAfcRequestId&&PENDING.includes(status))details.push('<p class="afc-note">Date change for an earlier approved request. The earlier dates stay in effect until this is approved.</p>');
@@ -105,7 +110,7 @@
       if(a.canRecommend&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="recommend" data-afc-id="'+e(id)+'">Sign &amp; recommend</button>');
       if(a.canApprove&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="approve" data-afc-id="'+e(id)+'">Sign &amp; approve</button>');
       if(a.canReject&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="reject" data-afc-id="'+e(id)+'">Sign &amp; reject</button>');
-      if(status==='approved'&&AFC_REQUEST_UUID.test(id))controls.push('<button type="button" class="btn btn-primary" data-afc-download="'+e(id)+'">Download Approved PDF</button>');
+      if(status==='approved'&&AFC_REQUEST_UUID.test(id))controls.push('<button type="button" data-afc-download="'+e(id)+'">Download Approved PDF</button>');
       if(a.canChangeDates&&!pendingChange&&writeCapabilities.requestLifecycle&&writeCapabilities.dateChange)controls.push('<button type="button" data-afc-change-dates="'+e(id)+'">Change dates</button>');
       if(a.canOfficeChangeDates&&!pendingChange&&writeCapabilities.dateChange&&request.versionToken)controls.push('<button type="button" data-afc-office-dates="'+e(id)+'">Edit dates</button>');
       const officeEditor=officeEditId===id&&a.canOfficeChangeDates&&!pendingChange&&writeCapabilities.dateChange?'<div class="afc-grid" data-afc-office-editor="'+e(id)+'"><label>New start date<input type="date" data-afc-office-start value="'+e(request.startDate)+'"></label><label>New end date<input type="date" data-afc-office-end value="'+e(request.endDate)+'"></label><span><button type="button" data-afc-office-save="'+e(id)+'">Save dates</button> <button type="button" data-afc-office-cancel="'+e(id)+'">Cancel</button></span><p class="afc-note">The ADFA office change applies immediately without a new approval. Change History records the old and new dates; the approved PDF keeps the originally approved dates.</p><p class="afc-note" role="status" id="afc-office-status-'+e(id)+'"></p></div>':'';
@@ -147,6 +152,11 @@
       const form=formHtml();
       if(!form&&view==='new')view='pending';
       applicantSignature=null;
+      if(!standardView()){
+        target.innerHTML='<div class="dashboard-heading"><div><h2>Absence from Campus</h2><p>Requests and approvals are stored in VetMed-Ops.</p></div><button type="button" id="afc-sql-refresh">Refresh</button></div>'+
+          unavailableMessage()+'<div class="afc-list">'+(requests.map(card).join('')||'<p>No AFC requests are visible to this account.</p>')+'</div>';
+        bind();return;
+      }
       target.innerHTML=(mode==='timetable'?'':'<h2>Absence from Campus (AFC) Requests</h2>')+
         '<div class="afc-tools" role="group" aria-label="Request views">'+
         (form?'<button type="button" data-afc-view="new">'+(changeTargetId?'Change dates':'New Request')+'</button>':'')+

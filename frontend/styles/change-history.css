@@ -67,3 +67,25 @@
 .paws-change-history .history-details-table th{position:static}
 
 .history-reset-note{margin:3px 0 8px;padding:7px 10px;border-left:3px solid #8995a6;background:#f5f7fa;font-size:12px;color:#4b5b70}
+/* Faculty UX PR 4 (H01–H11): My Change History, standard presentation only. The Developer view is unchanged. */
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-intro{margin:0 0 14px;font-size:14px;line-height:1.5}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-filters{display:grid;grid-template-columns:minmax(200px,2fr) repeat(2,minmax(160px,1.3fr)) repeat(2,minmax(130px,1fr));gap:10px;align-items:end}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-filters label{display:grid;gap:4px;font-size:12px;font-weight:600}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-filters input,html[data-paws-presentation="standard"] .paws-personal-history .history-personal-filters select{font:inherit;font-weight:400;font-size:13px;padding:7px 8px;border:1px solid #c8cdd3;border-radius:5px;min-width:0}
+html[data-paws-presentation="standard"] .paws-personal-history [data-personal-year-field][hidden]{display:none}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-actions{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+html[data-paws-presentation="standard"] .paws-personal-history button{font:inherit;font-size:13px;border:1px solid #c8cdd3;border-radius:5px;background:#fff;padding:7px 12px;cursor:pointer}
+html[data-paws-presentation="standard"] .paws-personal-history button[type=submit]{background:#d80022;border-color:#d80022;color:#fff}
+html[data-paws-presentation="standard"] .paws-personal-history button:disabled{opacity:.55;cursor:default}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-toolbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:10px;margin:18px 0 8px}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-toolbar h4{margin:0;font-size:14px}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-toolbar p{margin:2px 0 0;font-size:13px;color:#58687b}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-exports{display:flex;gap:8px}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table{width:100%;border-collapse:collapse;font-size:13px;line-height:1.45}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table th,html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid #e3e6ea}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table td:first-child{white-space:nowrap}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table td:nth-child(3){overflow-wrap:anywhere;min-width:280px}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-more{display:flex;justify-content:center;margin:12px 0}
+@media(max-width:760px){html[data-paws-presentation="standard"] .paws-personal-history .history-personal-filters{grid-template-columns:1fr 1fr}html[data-paws-presentation="standard"] .paws-personal-history .history-personal-search{grid-column:1/-1}}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table{table-layout:fixed;min-width:720px}
+html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table th:nth-child(1){width:14%}html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table th:nth-child(2){width:19%}html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table th:nth-child(3){width:47%}html[data-paws-presentation="standard"] .paws-personal-history .history-personal-table th:nth-child(4){width:20%}

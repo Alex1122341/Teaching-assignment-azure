@@ -47,6 +47,26 @@ function summaryRows(operations){
  return operations.map((operation,index)=>({...operation,index:index+1,actor:names.format(operation.actor),affectedFaculty:names.formatList(operation.affectedFaculty)}));
 }
 function quote(value){return '"'+value.replaceAll('"','""')+'"';}
+// Faculty UX PR 4: My Change History (standard presentation). The rows were already reduced
+// to faculty-safe summaries by the personal projection; the export adds nothing else.
+const PERSONAL_COLUMNS=Object.freeze([['changeDate','Date of Change (Calgary)'],['category','Change Category'],['summary','What Changed?'],['changedBy','Changed By'],['academicYear','Academic year']].map(([key,header])=>Object.freeze({key,header})));
+const calgaryDate=value=>{const date=new Date(value);return Number.isFinite(date.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit',day:'2-digit'}).format(date):'N/A';};
+async function renderPersonalExport(rows,format){
+ const items=rows.map(row=>({...row,changeDate:calgaryDate(row.changeDate)}));
+ let bytes,contentType;
+ if(format==='csv'){
+  bytes=Buffer.from('\uFEFF'+[PERSONAL_COLUMNS.map(column=>column.header),...items.map(row=>PERSONAL_COLUMNS.map(column=>safeCell(row[column.key]??'N/A')))].map(row=>row.map(quote).join(',')).join('\r\n')+'\r\n','utf8');
+  contentType='text/csv; charset=utf-8';
+ }else{
+  const ExcelJS=require('exceljs');
+  const book=new ExcelJS.Workbook();book.creator='PAWS';
+  writeSheet(book,'My Change History',PERSONAL_COLUMNS,items);
+  bytes=Buffer.from(await book.xlsx.writeBuffer());
+  contentType='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+ }
+ if(bytes.length>6*1024*1024)throw limit();
+ return {bytes,contentType,fileName:'paws-my-change-history.'+format};
+}
 function writeSheet(book,title,columns,items){
  const sheet=book.addWorksheet(title,{views:[{state:'frozen',ySplit:1}]});
  sheet.addRow(columns.map(column=>column.header));
@@ -87,9 +107,10 @@ async function renderOperationExport(operations,format){
  return {bytes,contentType,fileName:'paws-change-history.'+format};
 }
 
-async function renderHistoryExport(rows,format,{grouped=false}={}){
+async function renderHistoryExport(rows,format,{grouped=false,personal=false}={}){
  if(!['csv','xlsx'].includes(format))throw Object.assign(Error('Unsupported format.'),{code:'INVALID_FORMAT'});
  if(!Array.isArray(rows)||rows.length>10000)throw limit();
+ if(personal)return renderPersonalExport(rows,format);
  if(grouped||rows.some(row=>Array.isArray(row.records)))return renderOperationExport(rows,format);
  const values=rows.map(row=>COLUMNS.map(column=>safeCell(column.key==='start'?endpoint(row):column.key==='end'?endpoint(row,true):displayValue(column.key,row[column.key])??'N/A')));
  let bytes,contentType;
@@ -116,4 +137,4 @@ async function renderHistoryExport(rows,format,{grouped=false}={}){
  if(bytes.length>6*1024*1024)throw limit();
  return {bytes,contentType,fileName:'paws-change-history.'+format};
 }
-module.exports={COLUMNS,OP_COLUMNS,DETAIL_COLUMNS,renderHistoryExport,renderOperationExport};
+module.exports={COLUMNS,OP_COLUMNS,DETAIL_COLUMNS,PERSONAL_COLUMNS,renderHistoryExport,renderOperationExport};

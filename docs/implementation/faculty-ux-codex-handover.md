@@ -75,13 +75,45 @@ Use a Faculty account that has swap requests (Emma Vaasjo via Developer Support 
 8. On a narrow screen, confirm the details button is visible without horizontal scrolling. For an Owner with override-only access, confirm the reason is marked required and the confirmation step is retained. Cancel without submitting a live decision.
 
 
+## PR4 — My Change History (H01–H11)
+
+**Branch:** `feat/faculty-ux-pr4-change-history` · **Deployment type:** API + Frontend · **SQL:** none
+
+### Order
+
+1. **API** — release the server files from the merged commit; the Owner restarts the API. New: `server/src/history/change-history-personal.js`. Changed: `server/src/history/change-history-api.js`, `server/src/history/change-history-export.js`, `server/src/runtime/swa-change-history-functions.js`.
+2. **Hosting** — changed: `change-history.js`, `change-history.css`, `paws-data-client.js`.
+
+Release the API first: the new page asks for the `personal` history scope, which an older API rejects as an invalid query.
+
+### What the server now does
+
+- `GET /api/v1/change-history?scope=personal` (standard presentation only) reads the existing personal and Dashboard history procedures, keeps only events whose recorded audit proves they affected the signed-in account's own faculty record (administrators included), and returns faculty-safe summaries in five categories.
+- AFC: dates, status and a neutral reason label only. DOE: numeric values; Office override reasons and notes are replaced by "Office Teaching target adjusted."
+- CSV/Excel exports of that view contain the same rows (`paws-my-change-history.csv/.xlsx`).
+- The Developer's My Change History (`scope=mine`), Calendar Changes and Dashboard History are unchanged.
+
+### Live acceptance
+
+With a Faculty account that has recorded changes (Emma Vaasjo via Developer Support where her history allows):
+
+1. Developer (not in support): My Change History looks exactly as before.
+2. Faculty: one "My Change History" heading and the approved explanation; four columns; newest first; the current academic year by default.
+3. Filter by each category, Changed By, Start/End Date (Calgary dates, end date included) and keyword; **Archive** shows earlier years.
+4. A prior-year record corrected after May 1 (if one exists) appears in its own year under Archive with the actual correction date.
+5. AFC rows show dates, status and a general reason only; no purpose, notes or document names. Workload rows show numbers; no override reason text.
+6. **Load More** appears only when more rows exist; CSV and Excel downloads contain the same rows as the page.
+7. Changed By shows names ("Last, First") or "Not recorded", never an email or identifier.
+
+Known limits (by decision, no migration): HICC/VISC role grants, faculty record creation/activation and Special Leave deduction confirmations are not shown. An administrator account with a faculty link reads every Dashboard event before ownership filtering, so very large ranges can return the existing "narrow the history" limit.
+
 Each section is added when the PR is prepared, with the same fields: Branch, Commit, Task IDs, Frontend, API, SQL, Tests, CI, Deployment Type, Server Action, Developer Regression, Live Acceptance, Limitations.
 
 | PR | Scope | Expected server action |
 |---|---|---|
 | PR2 | S01–S19 Swap Requests | SQL 082 + API + Hosting (section below) |
 | PR3 | A01–A15 AFC Requests | Hosting (frontend-only expected) |
-| PR4 | H01–H11 My Change History | API (personal history projection) + Hosting |
+| PR4 | H01–H11 My Change History | API + Hosting, no SQL (section above) |
 | PR5 | F, P, D Faculty Dashboard, Profile, DOE | Hosting (reuses existing APIs) |
 | PR6 | R01–R18 Availability, Roles, Teaching relocation | Hosting; API only if a read endpoint is extended |
 

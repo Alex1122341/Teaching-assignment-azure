@@ -278,3 +278,28 @@ body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);colo
 
 /* Selection eligibility is distinct from the normal read-only detail view. */
 .session-selection-mode .selection-unavailable {cursor:not-allowed;opacity:.72}
+
+html[data-paws-presentation="standard"] :is(.afc-tools){display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+html[data-paws-presentation="standard"] :is(.afc-tools label){display:grid;gap:5px;min-width:0;font-weight:600}
+html[data-paws-presentation="standard"] :is(.afc-tools input,.afc-tools button,.afc-review button){padding:9px 12px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text);font:inherit;min-width:0}
+html[data-paws-presentation="standard"] :is(.afc-tools button,.afc-review button){font-weight:650;cursor:pointer}
+html[data-paws-presentation="standard"] :is(.afc-tools [aria-pressed=true]){border-color:currentColor;color:var(--accent);box-shadow:inset 0 -3px currentColor}
+html[data-paws-presentation="standard"] :is(#afc-sql-refresh,.afc-review [data-afc-download]){background:#a80d25;color:white;border-color:#a80d25}
+html[data-paws-presentation="standard"] :is(#afc-sql-refresh){margin-left:auto}
+html[data-paws-presentation="standard"] :is(.afc-note:empty){display:none}
+html[data-paws-presentation="standard"] :is(.afc-review){margin-top:12px}
+html[data-paws-presentation="standard"] :is(.afc-card header){flex-wrap:wrap;align-items:center}
+html[data-paws-presentation="standard"] :is(.afc-card,.afc-new){overflow-wrap:anywhere}
+html[data-paws-presentation="standard"] :is(.afc-status.pending_report_to,.afc-status.pending_admin){color:#854d0e;background:#fef3c7}
+html[data-paws-presentation="standard"] :is(.afc-status.withdrawn,.afc-status.superseded){color:#374151;background:#e5e7eb}
+html[data-paws-presentation="standard"] :is(.afc-timetable-content [hidden],.afc-new [hidden]){display:none}
+html[data-paws-presentation="standard"] :is(.afc-new input,.afc-new textarea,.afc-new select,.afc-grid>*){min-width:0;max-width:100%;box-sizing:border-box}
+html[data-paws-presentation="standard"] :is(.afc-new .afc-terms){display:block}
+@media(max-width:560px){
+html[data-paws-presentation="standard"] :is(.afc-tools){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+html[data-paws-presentation="standard"] :is(.afc-tools label:first-child,.afc-tools [data-clear-filters]){grid-column:1/-1}
+html[data-paws-presentation="standard"] :is(.afc-tools input){width:100%;box-sizing:border-box}
+html[data-paws-presentation="standard"] :is(#afc-sql-refresh){margin:0}
+html[data-paws-presentation="standard"] :is(.afc-timetable-shell){min-width:0}
+html[data-paws-presentation="standard"] :is(.afc-grid){grid-template-columns:minmax(0,1fr)}
+}

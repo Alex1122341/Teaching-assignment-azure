@@ -27,7 +27,32 @@ const input = { facultyId, startDate:'2098-06-01', endDate:'2098-06-30', reasonC
   notes:'Synthetic special leave', availability:'available', specialLeave:{fteDeduction:.25,
     allocationsByYear:{'2098-99':{teaching:15,service:5,research:5}}} };
 
+// Run only after the isolated 083 SQL fixture. Exercise the actual request
+// repository with the disposable runtime principal, including a stale edit.
+async function verifyRequestDates() {
+  const { createSqlAfcRequestRepository } = require('../server/src/data/sql-afc-request-repository');
+  await connection.query(`
+    IF OBJECT_ID(N'dbo.Synthetic083Only',N'U') IS NULL THROW 58301,'Missing disposable marker.',1;
+    ALTER ROLE paws_runtime_afc_edit_write ADD MEMBER [paws-calendar-test-runtime];`);
+  const requests=createSqlAfcRequestRepository(db);
+  const list=()=>requests.listRequests({actorFirebaseUid:'g083',administrator:true});
+  const original=(await list()).find(r=>r.requesterFirebaseUid==='f083'&&r.status==='approved');
+  assert.match(original.versionToken,/^[0-9A-F]{16}$/);
+  const edit={afcRequestId:original.afcRequestId,expectedVersion:original.versionToken,actorFirebaseUid:'g083',
+    startDate:'2099-12-07',endDate:'2099-12-08',workDays:2,requestId:randomUUID()};
+  const saved=await requests.updateApprovedRequestDates(edit);
+  assert.match(saved.versionToken,/^[0-9A-F]{16}$/);
+  assert.notEqual(saved.versionToken,original.versionToken);
+  const current=(await list()).find(r=>r.afcRequestId===original.afcRequestId);
+  assert.equal(current.versionToken,saved.versionToken);
+  assert.equal(current.startDate,edit.startDate);
+  await assert.rejects(requests.updateApprovedRequestDates({...edit,requestId:randomUUID(),endDate:'2099-12-09'}),
+    error=>error.number===56404);
+  console.log('AFC_083_REPOSITORY_OK');
+}
+
 (async () => {
+  if(process.argv[2]==='--request-dates')return verifyRequestDates();
   await connection.query(`
     DECLARE @batch uniqueidentifier=NEWID();
     INSERT staging.ImportBatch(ImportBatchId,StartedAtUtc,Status,SourceManifestSha256,ImporterVersion,ValidationSummaryJson)

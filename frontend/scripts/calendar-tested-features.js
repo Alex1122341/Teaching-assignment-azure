@@ -73,7 +73,11 @@
   function dismiss(){if(generation!==token)return;panel?.remove();panel=null;try{root.sessionStorage.setItem(key,'1');}catch(_){}}
   for(const row of rows){const item=doc.createElement('li'),label=doc.createElement('span'),open=doc.createElement('button');
    label.textContent=row.count+' '+row.label;open.type='button';open.className='btn btn-secondary';open.textContent='Open';open.setAttribute('aria-label','Open '+row.label);
-   open.onclick=()=>{if(generation!==token||getUser()?.uid!==uid)return;const target=doc.getElementById(row.target);if(target){dismiss();target.click();}};
+   open.onclick=()=>{if(generation!==token||getUser()?.uid!==uid)return;const target=doc.getElementById(row.target);if(target){
+    dismiss();
+    if(row.key==='afc-decided'&&root.UCVM_AFC_TIMETABLE_PANEL)root.UCVM_AFC_TIMETABLE_PANEL.open('history');
+    else target.click();
+   }};
    item.append(label,open);list.append(item);
   }
   panel.append(list);const close=doc.createElement('button');close.type='button';close.className='btn btn-secondary';close.textContent='Dismiss';close.onclick=dismiss;panel.append(close);doc.body.append(panel);

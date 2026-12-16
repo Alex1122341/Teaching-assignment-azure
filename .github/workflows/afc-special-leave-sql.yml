@@ -6,6 +6,8 @@ on:
       - 'database/azure-sql/069_*'
       - 'database/azure-sql/071_*'
       - 'database/azure-sql/075_*'
+      - 'database/azure-sql/083_*'
+      - 'database/azure-sql/rollback_083_*'
       - 'server/test/fixtures/history-*.sql'
       - 'database/azure-sql/rollback_075_*'
       - 'database/azure-sql/rollback_071_*'
@@ -20,6 +22,8 @@ on:
       - 'database/azure-sql/069_*'
       - 'database/azure-sql/071_*'
       - 'database/azure-sql/075_*'
+      - 'database/azure-sql/083_*'
+      - 'database/azure-sql/rollback_083_*'
       - 'server/test/fixtures/history-*.sql'
       - 'database/azure-sql/rollback_075_*'
       - 'database/azure-sql/rollback_071_*'
@@ -91,6 +95,14 @@ jobs:
           $contract=@(Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/069_faculty_contract_allocations_acceptance.sql' -Raw) 'VetMed-Ops')
           $contract
           if(($contract -join "`n") -notmatch 'FACULTY_CONTRACT_069_ACCEPTANCE_OK'){throw 'Missing contract DOE acceptance marker.'}
+          Invoke-TestSql 'CREATE TABLE dbo.Synthetic083Only(id int);' 'VetMed-Ops'
+          foreach($file in @('083_afc_assigned_approval','rollback_083_afc_assigned_approval','083_afc_assigned_approval')){
+            Invoke-TestSql (Get-Content -LiteralPath "database/azure-sql/$file.sql" -Raw) 'VetMed-Ops'
+          }
+          Invoke-TestSql (Get-Content -LiteralPath 'database/azure-sql/083_afc_assigned_approval_acceptance.sql' -Raw) 'VetMed-Ops' | Tee-Object -Variable afc083
+          if(($afc083 -join "`n") -notmatch 'AFC_083_ACCEPTANCE_OK'){throw 'Missing assigned AD acceptance marker.'}
+          node tools/test-afc-special-leave-integration.cjs --request-dates
+          if($LASTEXITCODE -ne 0){throw 'AFC request date integration failed.'}
       - name: Verify per-record multi-input PDF attachment and rollback
         shell: pwsh
         run: |

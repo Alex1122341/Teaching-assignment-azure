@@ -46,7 +46,7 @@ test('SQL AFC workflow lists scoped API rows, escapes content, and never referen
   assert.equal(calls.filter(x=>x[0]==='list').length,1);
   assert.match(panel.innerHTML,/A &lt;B&gt;/);
   assert.doesNotMatch(panel.innerHTML,/A <B>/);
-  assert.match(panel.innerHTML,/Approved\./);
+  assert.match(panel.innerHTML,/afc-status approved">Approved/);
   assert.doesNotMatch(panel.innerHTML,/PDF delivery is pending/);
   const source=fs.readFileSync(repositoryPath(process.cwd(), 'afc-workflow-sql.js'),'utf8');
   assert.doesNotMatch(source,/db\\.collection|pdf_chunks|afc_audit/i);
@@ -56,9 +56,9 @@ test('request action policy limits withdraw, Reports-To decisions and final appr
   const row={status:'pending_report_to',requesterFirebaseUid:'u1',reportToFirebaseUid:'u2'};
   assert.deepEqual(requestActions(row,{uid:'u1',role:'faculty'}),{canWithdraw:true,canRecommend:false,canReject:false,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
   assert.deepEqual(requestActions(row,{uid:'u2',role:'faculty'}),{canWithdraw:false,canRecommend:true,canReject:true,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
-  assert.deepEqual(requestActions(row,{uid:'admin',role:'adfa_general'}),{canWithdraw:false,canRecommend:true,canReject:true,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
+  assert.deepEqual(requestActions(row,{uid:'admin',role:'adfa_general'}),{canWithdraw:false,canRecommend:false,canReject:false,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
   assert.deepEqual(requestActions({...row,status:'pending_admin'},{uid:'u1',role:'faculty'}),{canWithdraw:true,canRecommend:false,canReject:false,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
-  assert.deepEqual(requestActions({...row,status:'pending_admin'},{uid:'admin',role:'admin'}),{canWithdraw:false,canRecommend:false,canReject:true,canApprove:true,canChangeDates:false,canOfficeChangeDates:false});
+  assert.deepEqual(requestActions({...row,status:'pending_admin'},{uid:'admin',role:'admin'}),{canWithdraw:false,canRecommend:false,canReject:false,canApprove:false,canChangeDates:false,canOfficeChangeDates:false});
   assert.deepEqual(requestActions({...row,status:'approved'},{uid:'u1',role:'faculty'}),{canWithdraw:false,canRecommend:false,canReject:false,canApprove:false,canChangeDates:true,canOfficeChangeDates:false});
 });
 
@@ -74,7 +74,7 @@ test('submit, requester withdrawal, Reports-To recommendation, and Admin approva
   await reportTo.workflow.recommend('r1',signature);
   assert.deepEqual(reportTo.calls.find(x=>x[0]==='recommend').slice(1),['r1',{signature}]);
 
-  const admin=harness({profile:()=>({role:'admin',displayName:'Admin'})});
+  const admin=harness({profile:()=>({role:'adfa_general',displayName:'Admin'})});
   await admin.workflow.load(true);
   await admin.workflow.approve('r2',signature);
   assert.deepEqual(admin.calls.find(x=>x[0]==='approve').slice(1),['r2',{signature}]);
@@ -89,7 +89,7 @@ test('workflow refuses UI actions outside the current server-returned ownership 
   const {workflow,calls}=harness();
   await workflow.load(true);
   await assert.rejects(workflow.withdraw('r2'),/requester.*pending/i);
-  await assert.rejects(workflow.approve('r1',{uid:'u2'}),/administrator/i);
+  await assert.rejects(workflow.approve('r1',{uid:'u2'}),/ADFA General/i);
   assert.equal(calls.filter(x=>['withdraw','approve'].includes(x[0])).length,0);
 });
 
@@ -251,4 +251,16 @@ test('SQL AFC form treats a numeric server failure as uncertain and does not rep
   await h.form.onsubmit(event);await h.form.onsubmit(event);
   assert.equal(h.calls.submissions,1);assert.equal(h.submitButton.disabled,true);
   assert.match(h.status.textContent,/Refresh the request list before trying again/);
+});
+
+test('AFC decisions require distinct assigned AD and General signers',()=>{
+  const row={status:'pending_admin',requesterFirebaseUid:'self',reportToFirebaseUid:'ad'};
+  for(const role of ['adfa_general','owner']){
+    for(const uid of ['self','ad','','office']){
+      assert.equal(requestActions(row,{uid,role}).canApprove,uid==='office');
+    }
+    assert.equal(requestActions({...row,reportToFirebaseUid:''},{uid:'office',role}).canApprove,false);
+    assert.equal(requestActions({...row,status:'approved'},{uid:'office',role}).canOfficeChangeDates,true);
+  }
+  assert.equal(requestActions({...row,status:'pending_report_to',reportToFirebaseUid:'self'},{uid:'self',role:'faculty'}).canRecommend,false);
 });

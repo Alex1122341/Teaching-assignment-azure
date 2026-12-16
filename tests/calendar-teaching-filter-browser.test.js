@@ -23,6 +23,7 @@ const PROFILES = {
   // Preferred and recorded names differ: matching must not use names at all.
   'calendar-renamed': { firebaseUid: 'calendar-renamed', email: 'renamed@example.test', displayName: 'Lindqvist-Ng, Ave', baseRole: 'faculty', facultyId: ME, active: true, mustChangePassword: false, version: '0000000000000001' },
   'calendar-no-teaching': { firebaseUid: 'calendar-no-teaching', email: 'none@example.test', displayName: 'Mbeki, Clara', baseRole: 'faculty', facultyId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', active: true, mustChangePassword: false, version: '0000000000000001' },
+  'afc-general': { firebaseUid: 'afc-general', email: 'general@example.test', displayName: 'Office', baseRole: 'adfa_general', facultyId: null, active: true, mustChangePassword: false, version: '0000000000000001' },
   'calendar-developer': { firebaseUid: 'calendar-developer', email: 'dev@example.test', displayName: 'Developer, Synthetic', baseRole: 'developer', facultyId: null, active: true, mustChangePassword: false, version: '0000000000000001' }
 };
 const HICC = { 'calendar-faculty': { '2026-27': [{ kind: 'hicc', startDate: '2026-05-01', endExclusive: '2027-05-01', courses: [{ courseId: 'c-410', courseCode: 'VTMD 410' }] }] } };
@@ -40,7 +41,7 @@ function apiFor(uid, support) {
 
 const sdk = uid => `(()=>{if(window.firebase)return;const user={uid:'${uid}',email:'synthetic@ucalgary.ca',getIdToken:async()=> '${token}'};const listeners=new Set();const auth={currentUser:user,setPersistence:async()=>{},onAuthStateChanged(cb){listeners.add(cb);queueMicrotask(()=>cb(auth.currentUser));return()=>listeners.delete(cb);},async signOut(){this.currentUser=null;for(const cb of listeners)cb(null);}};const db={enablePersistence:async()=>{},collection(){return {doc(){return {onSnapshot(_next,error){queueMicrotask(()=>error?.({code:'permission-denied'}));return()=>{};}};}};}};const authFn=Object.assign(()=>auth,{Auth:{Persistence:{LOCAL:'local'}}});window.firebase={apps:[{}],auth:authFn,firestore:()=>db,initializeApp(){}};})();`;
 
-async function openCalendar(browser, uid, { support = null } = {}) {
+async function openCalendar(browser, uid, { support = null, afc } = {}) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   const errors = [], calls = [];
   page.on('pageerror', e => errors.push(e.message));
@@ -67,6 +68,11 @@ async function openCalendar(browser, uid, { support = null } = {}) {
       // Empty, well-formed answers for the panels the index loads beside the Calendar.
       else if (url.pathname === '/api/v1/scheduling-tasks') result = { status: 200, body: { tasks: [], total: 0, nextCursor: null, filters: { faculty: [], courses: [] } } };
       else if (url.pathname === '/api/v1/swaps/queue') result = { status: 200, body: { requests: [] } };
+      else if (afc && url.pathname.startsWith('/api/v1/afc-requests')) {
+        if (url.pathname.endsWith('/approved-artifact')) return route.fulfill({ headers, contentType:'application/pdf', body:'%PDF-1.4 synthetic' });
+        if (req.method()==='POST') afc.posts.push({path:url.pathname,body:req.postDataJSON()});
+        result={status:200,body:{afcRequest:afc.rows[0],afcRequests:afc.rows,writeCapabilities:{requestLifecycle:true,decisions:true,dateChange:true,approvedArtifactCreation:true}}};
+      }
       else if (url.pathname === '/api/v1/afc-requests') result = { status: 200, body: { afcRequests: [] } };
       else if (url.pathname === '/api/v1/access/announcements') result = { status: 200, body: { messages: [] } };
       else result = { status: 404, body: { error: { code: 'NOT_FOUND', message: 'Not part of this synthetic fixture.' } } };
@@ -179,6 +185,11 @@ test('Developer keeps the original Calendar; Developer Support impersonating Fac
   await dev.page.locator('#export-calendar').click();
   assert.match(await dev.page.locator('#modal').innerText(), /My Timetable filters/, 'Developer export wording unchanged');
   await dev.page.locator('#export-cancel').click();
+  await dev.page.locator('#afc-request-btn').click();
+  await dev.page.locator('#afc-sql-refresh').waitFor();
+  assert.equal(await dev.page.locator('#afc-panel-title').innerText(),'AFC Request');
+  assert.equal(await dev.page.locator('[data-afc-view]').count(),0);
+  await dev.page.locator('#afc-panel-close').click();
   assert.deepEqual(dev.errors, []);
   // Support: /api/v1/me returns the target Faculty account and a support record.
   const supported = await openCalendar(browser, 'calendar-faculty', { support: { id: 'ctx-1', actorName: 'Developer, Synthetic', targetName: 'Lindqvist, Avery', targetRole: 'faculty', expiresAtUtc: '2026-12-09T19:30:00Z' } });
@@ -232,3 +243,84 @@ test('changing List academic years from cached data refreshes the HICC filter av
   assert.ok(!(await visible(page,'Taught by me')));
   assert.deepEqual(errors,[]);
 });
+
+for (const [uid,width] of [['calendar-faculty',390],['afc-general',1440]]) {
+  test('AFC panel via timetable navigation '+uid, {skip:!modulePath}, async t=>{
+    const browser=await require(modulePath).chromium.launch(process.env.PAWS_UI_BROWSER_PATH
+      ? {executablePath:process.env.PAWS_UI_BROWSER_PATH} : {channel:process.env.PAWS_UI_BROWSER_CHANNEL||'chrome'});
+    t.after(()=>browser.close());
+    const general=uid==='afc-general';
+    const row={afcRequestId:ME,facultyName:'Lindqvist, Avery',requesterFirebaseUid:'calendar-faculty',reportToFirebaseUid:'ad',
+      status:'approved',startDate:'2027-02-01',endDate:'2027-02-05',workDays:5,reason:'vacation',versionToken:'0000000000000001'};
+    const afc={posts:[],rows:[row,{...row,afcRequestId:OTHER,status:'pending_admin'},
+      {...row,afcRequestId:THIRD,status:'pending_report_to',facultyName:'Other',requesterFirebaseUid:'peer',reportToFirebaseUid:'calendar-faculty'}]};
+    const {page,errors}=await openCalendar(browser,uid,{afc});
+    page.setDefaultTimeout(4000);
+    await page.setViewportSize({width,height:850});
+    const menu=page.locator('.paws-navigation-toggle');
+    if(await menu.isVisible())await menu.click();
+    await page.click('#afc-request-btn');
+    await page.waitForSelector('[data-afc-view="history"]');
+    assert.equal(await page.locator('#afc-panel h2:visible').count(),1);
+    assert.equal(await page.locator('[data-afc-action="recommend"]').count(),general?0:1);
+    assert.equal(await page.locator('[data-afc-action="approve"]').count(),general?1:0);
+    assert.equal(await page.locator('[data-afc-withdraw]').count(),general?0:1);
+    await page.fill('[data-filter=name]','other');
+    assert.equal(await page.locator('.afc-card:visible').count(),1);
+    await page.click('[data-clear-filters]');
+    await page.click('[data-afc-view=history]');
+    await page.fill('[data-filter=from]','2027-02-06');
+    assert.equal(await page.locator('.afc-card:visible').count(),0);
+    await page.fill('[data-filter=from]','2027-02-05');
+    assert.equal(await page.locator('.afc-card:visible').count(),1);
+    const fits=()=>page.locator('#afc-panel-content').evaluate(el=>el.scrollWidth<=el.clientWidth);
+    assert.ok(await fits());
+    if(process.env.AFC_SCREENSHOTS)await page.screenshot({path:'../afc-'+width+'.png'});
+    const [download]=await Promise.all([page.waitForEvent('download'),page.click('[data-afc-download]')]);
+    assert.equal(download.suggestedFilename(),'afc-approved-'+ME+'.pdf');
+    if(general){
+      await page.click('[data-afc-office-dates]');
+      await page.fill('[data-afc-office-end]','2027-02-08');
+      await page.click('[data-afc-office-save]');
+      await page.waitForSelector('[data-afc-office-save]',{state:'detached'});
+      assert.equal(afc.posts[0].path,'/api/v1/afc-requests/'+ME+'/dates');
+      assert.equal(afc.posts[0].body.expectedVersion,row.versionToken);
+    }else{
+      await page.click('[data-afc-change-dates]');
+      assert.ok(await fits());
+      await page.fill('[name=endDate]','2027-02-08');
+      await page.fill('[name=contactAddress]','Office');
+      await page.fill('[name=contactPhone]','000');
+      await page.check('[name=termsAccepted]');
+      await page.click('#afc-sql-sign');
+      await page.keyboard.press('Escape');
+      for(const mode of ['typed','drawn','uploaded']){
+        await page.click('#afc-sql-sign');
+        await page.click('[data-mode='+mode+']');
+        if(mode==='drawn'){
+          const box=await page.locator('.ucvm-signature-canvas').boundingBox();
+          await page.mouse.move(box.x+10,box.y+12);await page.mouse.down();
+          await page.mouse.move(box.x+45,box.y+30);await page.mouse.up();
+        }
+        if(mode==='uploaded'){
+          const buffer=await page.locator('[data-mode=typed]').screenshot();
+          await page.setInputFiles('#ucvm-signature-file',{name:'test.png',mimeType:'image/png',buffer});
+        }
+        await page.check('#ucvm-signature-attest');
+        await page.click('[data-sign]');
+        await page.waitForSelector('.ucvm-signature-layer',{state:'detached'});
+        assert.equal(await page.textContent('#afc-sql-signature-status'),'Signature ready');
+      }
+      await page.click('#afc-sql-form [type=submit]');
+      await page.getByText('Date change submitted',{exact:false}).waitFor();
+      assert.equal(afc.posts[0].path,'/api/v1/afc-requests/'+ME+'/date-change');
+      const evidence=afc.posts[0].body.applicantSignature;
+      assert.equal(evidence.mode,'uploaded');
+      assert.equal(evidence.uid,uid);
+      assert.match(evidence.fingerprint,/^[a-f0-9]{64}$/);
+      assert.ok(evidence.attested&&evidence.signedAt&&evidence.imageDataUrl);
+    }
+    assert.equal(afc.posts.length,1);
+    assert.deepEqual(errors,[]);
+  });
+}

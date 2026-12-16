@@ -19,15 +19,17 @@
     const status=String(request?.status??'').trim();
     const requester=String(request?.requesterFirebaseUid??'').trim();
     const reportTo=String(request?.reportToFirebaseUid??'').trim();
-    const canWithdraw=SELF_ROLES.has(normalizedRole)&&requester===actor&&['pending_report_to','pending_admin'].includes(status);
-    const canRecommend=status==='pending_report_to'&&(isAdmin||(SELF_ROLES.has(normalizedRole)&&reportTo===actor));
-    const canApprove=status==='pending_admin'&&isAdmin;
+    const own=Boolean(actor)&&requester===actor&&SELF_ROLES.has(normalizedRole);
+    const canWithdraw=own&&['pending_report_to','pending_admin'].includes(status);
+    const routed=Boolean(actor&&requester&&reportTo)&&requester!==actor&&reportTo!==requester;
+    const canRecommend=routed&&status==='pending_report_to'&&SELF_ROLES.has(normalizedRole)&&reportTo===actor;
+    const canApprove=routed&&status==='pending_admin'&&actor!==reportTo&&['owner','adfa_general'].includes(normalizedRole);
     const canReject=canRecommend||canApprove;
     // UX-07: an approved request can change dates. Faculty start a new approval;
     // the ADFA office changes them directly. Pending requests are withdrawn instead.
     const approved=status==='approved'&&!String(request?.supersededByAfcRequestId??'').trim();
-    const canChangeDates=approved&&SELF_ROLES.has(normalizedRole)&&requester===actor;
-    const canOfficeChangeDates=approved&&isAdmin;
+    const canChangeDates=approved&&own;
+    const canOfficeChangeDates=approved&&isAdmin&&Boolean(actor);
     return{canWithdraw,canRecommend,canReject,canApprove,canChangeDates,canOfficeChangeDates};
   }
 
@@ -63,7 +65,7 @@
       if(!writeCapabilities.approvedArtifactCreation)messages.push('Creating a missing approved AFC PDF is currently unavailable; existing approved PDFs remain downloadable.');
       return messages.length?'<p class="afc-note" role="status">'+messages.map(e).join(' ')+'</p>':'';
     }
-    function statusLabel(value){return({pending_report_to:'Pending Reports To approval',pending_admin:'Pending ADMIN approval',approved:'Approved',rejected:'Rejected',withdrawn:'Withdrawn',superseded:'Replaced by new dates'}[value]||value||'Unknown')}
+    function statusLabel(value){return({pending_report_to:'Pending · Assigned AD',pending_admin:'Pending · ADFA General',approved:'Approved',rejected:'Rejected',withdrawn:'Withdrawn',superseded:'Replaced by new dates'}[value]||value||'Unknown')}
     const PENDING=['pending_report_to','pending_admin'];
     function openChangeFor(id){return requests.find(row=>String(row.replacesAfcRequestId??'')===String(id)&&PENDING.includes(String(row.status??'')))||null}
     function formHtml(){
@@ -72,28 +74,27 @@
       const original=changeTargetId?findRequest(changeTargetId):null;
       const reason=original?.reason==='business_other'?'business_other':'vacation';
       const changeNote=original?'<p class="afc-note" role="status">Changing the dates of your approved request ('+e(original.startDate)+' – '+e(original.endDate)+'). Enter the new dates, sign again and submit. It goes through approval again; your current approved dates stay in effect until the new dates are approved. <button type="button" id="afc-sql-change-cancel">Cancel date change</button></p>':'';
-      return '<details class="afc-new"'+(original?' open':'')+'><summary>'+(original?'Change dates of an approved AFC request':'New AFC request')+'</summary><form id="afc-sql-form">'+changeNote+
-        '<p class="afc-autofill">Submitting as '+e(showFaculty(displayName))+'. The University API determines faculty identity and workflow routing.</p>'+
+      return '<div class="afc-new"><form id="afc-sql-form">'+changeNote+
+        '<p>Submitting as '+e(showFaculty(displayName))+'.</p>'+
         '<div class="afc-grid"><label>'+(original?'New start date':'Start date')+'<input type="date" name="startDate" required value="'+e(original?.startDate||'')+'"></label>'+
         '<label>'+(original?'New end date':'End date')+'<input type="date" name="endDate" required value="'+e(original?.endDate||'')+'"></label>'+
         '<label>Reason<select name="reason" required><option value="vacation"'+(reason==='vacation'?' selected':'')+'>Vacation</option><option value="business_other"'+(reason==='business_other'?' selected':'')+'>Business / Other</option></select></label></div>'+
         '<label>Contact address<textarea name="contactAddress" required maxlength="500"></textarea></label>'+
         '<label>Phone number<input type="tel" name="contactPhone" required maxlength="50"></label>'+
         '<label id="afc-sql-purpose-wrap"'+(reason==='business_other'?'':' hidden')+'>Purpose and destination<textarea name="purposeDestination" maxlength="1000">'+e(original?.purposeDestination||'')+'</textarea></label>'+
-        '<label>Coverage arrangements (required when the server finds teaching during this period)<textarea name="coverage" maxlength="2000">'+e(original?.coverage||'')+'</textarea></label>'+
-        '<label class="afc-terms"><input type="checkbox" name="termsAccepted" required> I have reviewed and accept the <a href="absence-from-campus-app.pdf#page=2" target="_blank" rel="noopener">AFC Terms &amp; Conditions (page 2)</a>.</label>'+
+        '<label>Coverage arrangements (required if you teach on these dates)<textarea name="coverage" maxlength="2000">'+e(original?.coverage||'')+'</textarea></label>'+
+        '<label class="afc-terms"><input type="checkbox" name="termsAccepted" required> I accept the <a href="absence-from-campus-app.pdf#page=2" target="_blank" rel="noopener">Terms &amp; Conditions</a>.</label>'+
         '<div class="afc-signature-control"><button class="btn btn-secondary" type="button" id="afc-sql-sign">Choose signature</button><span><strong id="afc-sql-signature-status">Not signed</strong><small>Type, draw, or upload a signature image.</small></span></div>'+
         '<div class="afc-submit-row"><button class="btn btn-primary" type="submit">'+(original?'Submit date change for approval':'Submit AFC request')+'</button><span id="afc-sql-submit-status" role="status"></span></div>'+
-      '</form></details>';
+      '</form></div>';
     }
 
-    function card(request){
+    function card(request,index){
       const id=String(request.afcRequestId??''),a=actionsFor(request),status=String(request.status??'');
-      const details=['<p>'+e(request.startDate)+' – '+e(request.endDate)+' · '+e(request.workDays)+' workday(s) · '+e(request.reason==='vacation'?'Vacation':'Business / Other')+'</p>'];
+      const details=['<p>'+e(request.startDate)+' – '+e(request.endDate)+' · '+e(request.workDays)+(Number(request.workDays)===1?' workday · ':' workdays · ')+e(request.reason==='vacation'?'Vacation':'Business / Other')+'</p>'];
       if(request.purposeDestination)details.push('<p><b>Purpose/destination:</b> '+e(request.purposeDestination)+'</p>');
       if(request.coverage)details.push('<p><b>Coverage:</b> '+e(request.coverage)+'</p>');
       if(request.rejectionReason)details.push('<p class="error"><b>Rejected:</b> '+e(request.rejectionReason)+'</p>');
-      if(status==='approved')details.push('<p class="afc-note" role="status">Approved.</p>');
       const pendingChange=status==='approved'?openChangeFor(id):null;
       if(pendingChange)details.push('<p class="afc-note" role="status">A date change to '+e(pendingChange.startDate)+' – '+e(pendingChange.endDate)+' is waiting for approval. These dates stay in effect until it is approved.</p>');
       if(request.replacesAfcRequestId&&PENDING.includes(status))details.push('<p class="afc-note">Date change for an earlier approved request. The earlier dates stay in effect until this is approved.</p>');
@@ -104,21 +105,61 @@
       if(a.canRecommend&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="recommend" data-afc-id="'+e(id)+'">Sign &amp; recommend</button>');
       if(a.canApprove&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="approve" data-afc-id="'+e(id)+'">Sign &amp; approve</button>');
       if(a.canReject&&writeCapabilities.decisions)controls.push('<button type="button" data-afc-action="reject" data-afc-id="'+e(id)+'">Sign &amp; reject</button>');
-      if(status==='approved'&&AFC_REQUEST_UUID.test(id))controls.push('<button type="button" data-afc-download="'+e(id)+'">Download Approved PDF</button>');
+      if(status==='approved'&&AFC_REQUEST_UUID.test(id))controls.push('<button type="button" class="btn btn-primary" data-afc-download="'+e(id)+'">Download Approved PDF</button>');
       if(a.canChangeDates&&!pendingChange&&writeCapabilities.requestLifecycle&&writeCapabilities.dateChange)controls.push('<button type="button" data-afc-change-dates="'+e(id)+'">Change dates</button>');
       if(a.canOfficeChangeDates&&!pendingChange&&writeCapabilities.dateChange&&request.versionToken)controls.push('<button type="button" data-afc-office-dates="'+e(id)+'">Edit dates</button>');
       const officeEditor=officeEditId===id&&a.canOfficeChangeDates&&!pendingChange&&writeCapabilities.dateChange?'<div class="afc-grid" data-afc-office-editor="'+e(id)+'"><label>New start date<input type="date" data-afc-office-start value="'+e(request.startDate)+'"></label><label>New end date<input type="date" data-afc-office-end value="'+e(request.endDate)+'"></label><span><button type="button" data-afc-office-save="'+e(id)+'">Save dates</button> <button type="button" data-afc-office-cancel="'+e(id)+'">Cancel</button></span><p class="afc-note">The ADFA office change applies immediately without a new approval. Change History records the old and new dates; the approved PDF keeps the originally approved dates.</p><p class="afc-note" role="status" id="afc-office-status-'+e(id)+'"></p></div>':'';
-      if(a.canRecommend&&ADMIN_ROLES.has(actorRole()))details.push('<p class="afc-note">An administrator may sign on behalf of Reports To; the server remains authoritative.</p>');
-      return '<article class="afc-card"><header><strong>'+e(showFaculty(request.facultyName))+'</strong><span class="afc-status '+e(status)+'">'+e(statusLabel(status))+'</span></header>'+
+      return '<article class="afc-card" data-afc-index="'+index+'"><header><strong>'+e(showFaculty(request.facultyName))+'</strong><span class="afc-status '+e(status)+'">'+e(statusLabel(status))+'</span></header>'+
         details.join('')+(status==='approved'?'<p class="afc-note" role="status" id="afc-download-status-'+e(id)+'"></p>':'')+
         (controls.length?'<div class="afc-review">'+controls.join('')+'</div>':'')+officeEditor+'</article>';
     }
 
+    let view='pending';
+    const filters={name:'',from:'',to:''};
+    function resetView(next){
+      view=next==='history'?'history':'pending';
+      filters.name=filters.from=filters.to='';
+      officeEditId=changeTargetId='';
+      applicantSignature=null;
+    }
+    function showView(){
+      const target=panel();
+      if(!target?.querySelector)return;
+      const creating=view==='new',invalid=filters.from&&filters.to&&filters.from>filters.to;
+      const name=filters.name.trim().toLowerCase();
+      target.querySelectorAll('[data-afc-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.afcView===view)));
+      const form=target.querySelector('.afc-new');
+      if(form)form.hidden=!creating;
+      target.querySelector('.afc-browse').hidden=creating;
+      let count=0;
+      target.querySelectorAll('[data-afc-index]').forEach(node=>{
+        const row=requests[node.dataset.afcIndex];
+        node.hidden=Boolean(invalid||PENDING.includes(row.status)!==(view==='pending')||
+          (filters.from&&row.endDate<filters.from)||(filters.to&&row.startDate>filters.to)||
+          ![row.facultyName,showFaculty(row.facultyName)].some(value=>String(value||'').toLowerCase().includes(name)));
+        if(!node.hidden)count++;
+      });
+      target.querySelector('.afc-results').textContent=invalid?'Choose an end date on or after the start date.':
+        count?count+(count===1?' request':' requests'):'No matching requests.';
+    }
     function render(){
       const target=panel();if(!target)return;
-      target.innerHTML='<div class="dashboard-heading"><div><h2>Absence from Campus</h2><p>Requests and approvals are stored in VetMed-Ops.</p></div><button type="button" id="afc-sql-refresh">Refresh</button></div>'+
-        unavailableMessage()+formHtml()+'<div class="afc-list">'+(requests.map(card).join('')||'<p>No AFC requests are visible to this account.</p>')+'</div>';
-      bind();
+      const form=formHtml();
+      if(!form&&view==='new')view='pending';
+      applicantSignature=null;
+      target.innerHTML=(mode==='timetable'?'':'<h2>Absence from Campus (AFC) Requests</h2>')+
+        '<div class="afc-tools" role="group" aria-label="Request views">'+
+        (form?'<button type="button" data-afc-view="new">'+(changeTargetId?'Change dates':'New Request')+'</button>':'')+
+        '<button type="button" data-afc-view="pending">Pending Requests</button>'+
+        '<button type="button" data-afc-view="history">Historical Requests</button>'+
+        '<button type="button" class="btn btn-primary" id="afc-sql-refresh">Refresh</button></div>'+
+        unavailableMessage()+form+'<div class="afc-browse"><div class="afc-tools">'+
+        '<label>Faculty Name<input type="search" data-filter="name"></label>'+
+        '<label>From<input type="date" data-filter="from"></label>'+
+        '<label>To<input type="date" data-filter="to"></label>'+
+        '<button type="button" data-clear-filters>Clear filters</button></div>'+
+        '<p class="afc-results" role="status"></p><div class="afc-list">'+requests.map(card).join('')+'</div></div>';
+      bind();showView();
     }
 
     function findRequest(id){return requests.find(row=>String(row.afcRequestId??'')===String(id??''))}
@@ -131,7 +172,7 @@
       if(action==='recommend'&&allowed.canRecommend)return row;
       if(action==='approve'&&allowed.canApprove)return row;
       if(action==='reject'&&allowed.canReject)return row;
-      if(action==='approve')throw Error('Only an administrator can approve a pending Admin-stage request.');
+      if(action==='approve')throw Error('Only ADFA General can approve after the assigned AD.');
       if(action==='withdraw')throw Error('Only the requester may withdraw a request in a pending state.');
       throw Error('This account cannot make that decision at the current workflow stage.');
     }
@@ -147,7 +188,11 @@
       }
       catch(error){
         loaded=false;requests=[];writeCapabilities={};
-        if(target)target.innerHTML='<p class="error">'+e(error?.message||'AFC requests could not be loaded.')+'</p>';
+        if(target){
+          target.innerHTML='<p class="error">'+e(error?.message||'AFC requests could not be loaded.')+'</p><button type="button" id="afc-sql-refresh">Refresh</button>';
+          const retry=target.querySelector?.('#afc-sql-refresh');
+          if(retry)retry.onclick=()=>load(true).catch(()=>{});
+        }
         throw error;
       }
       finally{busy=false}
@@ -335,12 +380,23 @@
           }finally{submitInFlight=false;syncSubmitButton()}
         };
         const sign=doc.getElementById('afc-sql-sign');
-        if(sign)sign.onclick=async()=>{const status=doc.getElementById('afc-sql-signature-status'),activeUser=user();try{if(typeof signatureCapture!=='function')throw Error('The signature chooser did not load.');applicantSignature=await signatureCapture({name:profile().displayName||activeUser?.displayName||activeUser?.email||'',email:activeUser?.email||'',uid:uid(),title:'Sign AFC request'});if(status)status.textContent=applicantSignature?applicantSignature.mode+' signature ready · '+new Date(applicantSignature.signedAt).toLocaleString('en-CA'):'Not signed'}catch(error){if(status)status.textContent=error?.message||'Signature capture failed.'}};
+        if(sign)sign.onclick=async()=>{const status=doc.getElementById('afc-sql-signature-status'),activeUser=user();try{if(typeof signatureCapture!=='function')throw Error('The signature chooser did not load.');applicantSignature=await signatureCapture({name:profile().displayName||activeUser?.displayName||activeUser?.email||'',email:activeUser?.email||'',uid:uid(),title:'Sign AFC request'});if(status)status.textContent=applicantSignature?'Signature ready':'Not signed'}catch(error){if(status)status.textContent=error?.message||'Signature capture failed.'}};
       }
       const target=panel();if(!target?.querySelectorAll)return;
-      const refresh=doc.getElementById('afc-sql-refresh');if(refresh)refresh.onclick=()=>load(true);
-      const changeCancel=doc.getElementById('afc-sql-change-cancel');if(changeCancel)changeCancel.onclick=()=>{changeTargetId='';applicantSignature=null;render()};
-      target.querySelectorAll('[data-afc-change-dates]').forEach(button=>button.onclick=()=>{changeTargetId=button.dataset.afcChangeDates;applicantSignature=null;render();doc.getElementById('afc-sql-form')?.scrollIntoView?.({block:'start'})});
+      target.querySelectorAll('[data-afc-view]').forEach(button=>button.onclick=()=>{
+        view=button.dataset.afcView;showView();
+      });
+      const fields=target.querySelectorAll('[data-filter]');
+      fields.forEach(field=>{
+        const key=field.dataset.filter;
+        field.value=filters[key];
+        field.oninput=()=>{filters[key]=field.value;showView()};
+      });
+      const clear=target.querySelector?.('[data-clear-filters]');
+      if(clear)clear.onclick=()=>{fields.forEach(field=>filters[field.dataset.filter]=field.value='');showView()};
+      const refresh=doc.getElementById('afc-sql-refresh');if(refresh)refresh.onclick=()=>{if(!submitInFlight)return load(true).catch(()=>{})};
+      const changeCancel=doc.getElementById('afc-sql-change-cancel');if(changeCancel)changeCancel.onclick=()=>{view='history';changeTargetId='';applicantSignature=null;render()};
+      target.querySelectorAll('[data-afc-change-dates]').forEach(button=>button.onclick=()=>{view='new';changeTargetId=button.dataset.afcChangeDates;applicantSignature=null;render();doc.getElementById('afc-sql-form')?.scrollIntoView?.({block:'start'})});
       target.querySelectorAll('[data-afc-office-dates]').forEach(button=>button.onclick=()=>{officeEditId=button.dataset.afcOfficeDates;render()});
       target.querySelectorAll('[data-afc-office-cancel]').forEach(button=>button.onclick=()=>{officeEditId='';render()});
       target.querySelectorAll('[data-afc-office-save]').forEach(button=>button.onclick=async()=>{
@@ -365,7 +421,7 @@
       panelId=nextPanel;mode=nextMode;return api;
     }
 
-    const api={mount,load,submit,withdraw,changeDates,officeChangeDates,startDateChange:id=>{changeTargetId=String(id??'');render()},recommend:(id,signature)=>decide(id,'recommend',signature),reject:(id,signature,reason)=>decide(id,'reject',signature,reason),approve:(id,signature)=>decide(id,'approve',signature),downloadApprovedArtifact,decide,actionsFor,formPayload,getRequests:()=>[...requests],teachingListHtml:()=>'',unavailable:false};
+    const api={mount,resetView,load,submit,withdraw,changeDates,officeChangeDates,startDateChange:id=>{view='new';changeTargetId=String(id??'');render()},recommend:(id,signature)=>decide(id,'recommend',signature),reject:(id,signature,reason)=>decide(id,'reject',signature,reason),approve:(id,signature)=>decide(id,'approve',signature),downloadApprovedArtifact,decide,actionsFor,formPayload,getRequests:()=>[...requests],teachingListHtml:()=>'',unavailable:false};
     return api;
   }
 

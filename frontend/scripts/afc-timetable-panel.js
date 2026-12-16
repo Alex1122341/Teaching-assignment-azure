@@ -48,7 +48,7 @@
     });
   }
 
-  async function showPanel(view) {
+  async function showPanel(view,requestView) {
     const generation = ++panelGeneration;
     if (panel.hidden) {
       previousFocus = document.activeElement;
@@ -84,7 +84,8 @@
         if (generation === panelGeneration && owner === identity()) content.textContent = 'Change history could not be loaded. Close and reopen to retry.';
       }
     } else {
-      title.textContent = 'AFC Request';
+      title.textContent = 'Absence from Campus (AFC) Requests';
+      window.UCVM_AFC.resetView?.(requestView);
       const event = new Event('ucvm:afc-open');
       event.ucvmForce = true;
       dispatchEvent(event);
@@ -127,7 +128,7 @@
   });
 
   window.UCVM_AFC_TIMETABLE_PANEL = {
-    open: () => showPanel('afc'),
+    open: requestView => showPanel('afc',requestView),
     close,
     isOpen: () => !panel.hidden
   };

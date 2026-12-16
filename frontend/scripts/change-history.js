@@ -93,20 +93,102 @@
     '</span><span>'+esc(missing(names.format(operation.actor)))+'</span></summary><div class="history-operation-details">'+details+'</div></details></td></tr>';
   }).join('')||'<tr><td colspan="6">No recorded operations to display.</td></tr>';
  }
- function browserDownload(file,format){
+ function browserDownload(file,format,baseName='paws-change-history'){
   const types={csv:'text/csv; charset=utf-8',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'};
   if(file.contentType!==types[format]||typeof file.fileBase64!=='string'||file.fileBase64.length>8388608)throw Error('The history download could not be validated. Refresh and retry.');
   const raw=root.atob(file.fileBase64),bytes=Uint8Array.from(raw,c=>c.charCodeAt(0));
   if(bytes.length>6291456)throw Error('Narrow the filters before exporting.');
   const url=root.URL.createObjectURL(new root.Blob([bytes],{type:types[format]}));
-  const link=root.document.createElement('a');link.href=url;link.download='paws-change-history.'+format;
+  const link=root.document.createElement('a');link.href=url;link.download=baseName+'.'+format;
   root.document.body.appendChild(link);link.click();link.remove();root.setTimeout(()=>root.URL.revokeObjectURL(url),1000);
+ }
+ // Faculty UX PR 4 (H01–H11): My Change History for every role except the Developer.
+ // Rows arrive already reduced to faculty-safe summaries by the API's personal scope.
+ const PERSONAL_CATEGORIES=Object.freeze(['Teaching Assignment','Workload','Personal or Background Information','Roles & Appointments','AFC']);
+ const PERSONAL_EXPLANATION='This page shows selected changes to your faculty record, teaching assignments, workload, and schedule. History for faculty profile, AFC, and DOE changes is available from October 5, 2026. HICC/VISC role grants and faculty record creation and activation are not shown.';
+ const personalPresentation=()=>root.PAWS_PRESENTATION?.isStandard?.()===true;
+ function changeDay(value){const date=new Date(value);if(!Number.isFinite(date.getTime()))return 'N/A';return `<time datetime="${esc(date.toISOString())}" title="${esc(date.toLocaleString('en-CA',{timeZone:'America/Edmonton',hour12:false}))} Calgary">${esc(new Intl.DateTimeFormat('en-US',{timeZone:'America/Edmonton',month:'short',day:'numeric',year:'numeric'}).format(date))}</time>`;}
+ function renderPersonalRows(rows){
+  return rows.map(row=>`<tr><td>${changeDay(row.changeDate)}</td><td>${esc(missing(row.category))}</td><td>${esc(missing(row.summary))}</td><td>${esc(missing(row.changedBy))}</td></tr>`).join('');
+ }
+ function mountPersonal(host,{api,currentYear}){
+  const startOf=year=>Number(String(year).slice(0,4));
+  host.innerHTML=`<section class="paws-change-history paws-personal-history" aria-label="My Change History"><p class="history-personal-intro">${esc(PERSONAL_EXPLANATION)}</p>
+   <form class="history-personal-filters" role="search"><label class="history-personal-search">Search<input type="search" data-personal="keyword" maxlength="256" placeholder="Search changes"></label>
+   <label>Change Category<select data-personal="category"><option value="">All categories</option>${PERSONAL_CATEGORIES.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('')}</select></label>
+   <label>Changed By<select data-personal="changedBy"><option value="">Anyone</option></select></label>
+   <label>Start Date<input type="date" data-personal="from"></label><label>End Date<input type="date" data-personal="to"></label>
+   <label data-personal-year-field hidden>Archive academic year<select data-personal="year"></select></label>
+   <div class="history-personal-actions"><button type="submit">Search</button><button type="button" data-personal-archive>Archive</button><button type="button" data-personal-reset>Reset Filters</button></div></form>
+   <div class="history-personal-toolbar"><div><h4 data-personal-heading></h4><p data-personal-status role="status" aria-live="polite"></p></div><div class="history-personal-exports"><button type="button" data-personal-export="csv" disabled>Download CSV</button><button type="button" data-personal-export="xlsx" disabled>Download Excel</button></div></div>
+   <div class="history-table-scroll" tabindex="0" role="region" aria-label="My Change History table"><table class="history-personal-table"><thead><tr><th scope="col">Date of Change</th><th scope="col">Change Category</th><th scope="col">What Changed?</th><th scope="col">Changed By</th></tr></thead><tbody data-personal-rows></tbody></table></div>
+   <div class="history-personal-more"><button type="button" data-personal-more hidden>Load More</button></div>
+   <details class="history-coverage"><summary>About this history</summary><ul data-personal-coverage></ul></details></section>`;
+  const find=selector=>host.querySelector(selector),field=key=>find(`[data-personal="${key}"]`);
+  let state={rows:[],total:0,snapshot:null,busy:false,archive:false,archiveYears:[],coverage:[]},sequence=0,destroyed=false;
+  const year=()=>state.archive?field('year').value:currentYear;
+  function render(message){
+   find('[data-personal-heading]').textContent=state.archive?`Archive · ${field('year').value||'No earlier academic years'}`:`Academic year ${currentYear}`;
+   find('[data-personal-status]').textContent=message??(state.busy?'Loading recorded changes…':state.total?`${state.total} change${state.total===1?'':'s'}`:'No recorded changes match these filters.');
+   find('[data-personal-rows]').innerHTML=state.rows.length?renderPersonalRows(state.rows):`<tr><td colspan="4">${state.busy?'Loading…':'No recorded changes to display.'}</td></tr>`;
+   find('[data-personal-more]').hidden=state.busy||!state.snapshot||state.rows.length>=state.total;
+   host.querySelectorAll('[data-personal-export]').forEach(button=>button.disabled=state.busy||!state.snapshot||!state.total);
+   find('[data-personal-year-field]').hidden=!state.archive;
+   find('[data-personal-archive]').textContent=state.archive?'Back to Current Year':'Archive';
+   find('[data-personal-coverage]').innerHTML=state.coverage.map(value=>`<li>${esc(value)}</li>`).join('');
+  }
+  function syncOptions(facets={}){
+   const changedBy=field('changedBy'),chosen=changedBy.value,people=Array.isArray(facets.changedBy)?facets.changedBy:[];
+   changedBy.innerHTML='<option value="">Anyone</option>'+[...new Set([...people,...(chosen?[chosen]:[])])].map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');changedBy.value=chosen;
+   const years=(Array.isArray(facets.academicYears)?facets.academicYears:[]).filter(value=>/^\d{4}-\d{2}$/.test(value)&&startOf(value)<startOf(currentYear)).sort().reverse();
+   state.archiveYears=[...new Set([...state.archiveYears,...years])].sort().reverse();
+   const select=field('year'),picked=select.value;select.innerHTML=state.archiveYears.map(value=>`<option value="${esc(value)}">${esc(value)}</option>`).join('');
+   select.value=state.archiveYears.includes(picked)?picked:state.archiveYears[0]||'';
+  }
+  async function load(){
+   if(destroyed)return;const version=++sequence;
+   if(state.archive&&!field('year').value){state={...state,rows:[],total:0,snapshot:null,busy:false};render('No earlier academic years have recorded changes.');return;}
+   state={...state,busy:true,rows:[],total:0,snapshot:null};render();
+   const filters={scope:'personal',academicYear:year()};
+   for(const key of ['keyword','category','changedBy','from','to']){const value=field(key).value.trim();if(value)filters[key]=value;}
+   try{const result=await api.changeHistory(filters);if(destroyed||version!==sequence)return;
+    state={...state,busy:false,rows:Array.isArray(result.rows)?result.rows:[],total:Number(result.total)||0,snapshot:result.snapshot||null,coverage:Array.isArray(result.coverage)?result.coverage:[]};syncOptions(result.facets);render();
+   }catch(error){if(destroyed||version!==sequence)return;state={...state,busy:false,rows:[],total:0,snapshot:null};render(error?.message||'Could not load history. Try again.');}
+  }
+  async function more(){
+   if(destroyed||state.busy||!state.snapshot)return;const version=sequence,snapshot=state.snapshot;
+   find('[data-personal-more]').disabled=true;
+   try{const result=await api.changeHistoryPage(snapshot,state.rows.length);if(destroyed||version!==sequence)return;
+    state={...state,rows:[...state.rows,...(Array.isArray(result.rows)?result.rows:[])],total:Number(result.total)||state.total};render();
+   }catch(error){if(!destroyed&&version===sequence){state={...state,snapshot:null};render(error?.message||'Could not load more changes. Search again.');}}
+   finally{find('[data-personal-more]').disabled=false;}
+  }
+  async function exportAs(format){
+   if(destroyed||state.busy||!state.snapshot)return;const version=sequence;
+   render('Preparing your download…');
+   try{const file=await api.changeHistoryExport(state.snapshot,format);if(destroyed||version!==sequence)return;browserDownload(file,format,'paws-my-change-history');render(`Downloaded ${file.rowCount} change${file.rowCount===1?'':'s'}.`);}
+   catch(error){if(!destroyed&&version===sequence)render(error?.message||'The download could not be prepared. Search again.');}
+  }
+  find('form').addEventListener('submit',event=>{event.preventDefault();load();});
+  for(const key of ['category','changedBy','from','to','year'])field(key).addEventListener('change',load);
+  find('[data-personal-archive]').addEventListener('click',()=>{state.archive=!state.archive;if(state.archive)field('year').value=state.archiveYears[0]||'';load();});
+  find('[data-personal-reset]').addEventListener('click',()=>{find('form').reset();state.archive=false;load();});
+  find('[data-personal-more]').addEventListener('click',more);
+  host.querySelectorAll('[data-personal-export]').forEach(button=>button.addEventListener('click',()=>exportAs(button.dataset.personalExport)));
+  const clear=()=>{sequence++;state={...state,rows:[],total:0,snapshot:null,busy:false};render('Authorization changed. Search again to reload your permitted history.');};
+  const profileChanged=()=>clear();root.addEventListener?.('paws-profile',profileChanged);
+  const auth=root.firebase?.auth?.();let authUid=auth?.currentUser?.uid||null;
+  const detach=auth?.onAuthStateChanged?.(user=>{const next=user?.uid||null;if(next!==authUid){authUid=next;clear();}});
+  render();load();
+  return {refresh:load,clear,destroy(){destroyed=true;sequence++;root.removeEventListener?.('paws-profile',profileChanged);if(typeof detach==='function')detach();host.innerHTML='';}};
  }
  function mount(host,{api=root.UCVM_PAWS_DATA,scope='mine',academicYear=null}={}){
   if(!host)throw Error('A history container is required.');
   const title={mine:'My Change History',timetable:'Calendar Changes',dashboard:'Dashboard History'}[scope];
   const local=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit'}).formatToParts(new Date()),parts=Object.fromEntries(local.map(p=>[p.type,p.value])),yearStart=Number(parts.year)-(parts.month<'05'?1:0);
   const defaultYear=scope==='dashboard'?'all':/^\d{4}-\d{2}$/.test(academicYear||'')?academicYear:`${yearStart}-${String((yearStart+1)%100).padStart(2,'0')}`;
+  // H04: the standard presentation opens on the current academic year (Calgary), with earlier years in the Archive.
+  if(scope==='mine'&&personalPresentation())return mountPersonal(host,{api,currentYear:`${yearStart}-${String((yearStart+1)%100).padStart(2,'0')}`});
   const field=(key,label,type='search',value='')=>`<label>${label}<input data-history-filter="${key}" type="${type}" value="${esc(value)}" maxlength="256"></label>`;
   host.innerHTML=`<section class="paws-change-history" aria-label="${title}"><div class="history-heading"><h3>${title}</h3><p>${scope==='timetable'?'Recorded teaching changes across the authorized timetable. Private AFC and DOE values are excluded.':scope==='mine'?'Changes affecting your teaching and working schedule, including changes made by others.':'Recorded Lookup, AFC and DOE Rule Book changes within your permissions.'}</p>${scope==='dashboard'?'<p class="history-reset-note" data-history-archive-note hidden></p>':''}</div>
    <form class="history-filters"><div class="history-search-row">${field('keyword','Search history (course, faculty, change, name…)')}<label>Academic year<select data-history-filter="academicYear"><option value="${esc(defaultYear)}">${esc(defaultYear==='all'?'All recorded years':defaultYear)}</option></select></label><div class="history-filter-actions"><button type="submit" data-history-apply>Search</button><button type="button" data-history-reset>Reset</button></div></div><details class="history-advanced"><summary>More filters</summary><div class="history-advanced-grid">${field('course','Course number')}${field('topic','Topic')}<label>VISC subject<select data-history-filter="viscSubject"><option value="">All recorded subjects</option><option value="__not_recorded__">Not recorded</option></select></label>
@@ -167,5 +249,5 @@
   controller.refresh(filters());
   return {refresh:()=>controller.refresh(filters()),clear,destroy(){root.removeEventListener?.('paws-profile',profileChanged);if(typeof detach==='function')detach();controller.destroy();host.innerHTML='';}};
  }
- return {createHistoryController,renderRows,renderOperationRows,mount};
+ return {createHistoryController,renderRows,renderOperationRows,renderPersonalRows,mount};
 });

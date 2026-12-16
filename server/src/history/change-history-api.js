@@ -7,8 +7,12 @@ const {projectHistoryEvent,filterHistoryRows,publicHistoryRow}=require('./change
 const {groupDashboardHistory}=require('./change-history-operations');
 const {renderHistoryExport}=require('./change-history-export');
 const {calgaryAcademicYear,validYear,yearsInRange}=require('./history-year');
+const personalHistory=require('./change-history-personal');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const QUERY_KEYS=new Set(['scope','start','end','course','topic','viscSubject','faculty','changeType','academicYear','domain','keyword']);
+const QUERY_KEYS=new Set(['scope','start','end','course','topic','viscSubject','faculty','changeType','academicYear','domain','keyword','category','changedBy','from','to']);
+// Faculty UX PR 4: the standard presentation's personal scope accepts only these filters.
+const PERSONAL_KEYS=new Set(['scope','academicYear','keyword','category','changedBy','from','to']);
+const PERSONAL_ONLY=['category','changedBy','from','to'];
 const TTL=600000,MAX_BYTES=6*1024*1024,MAX_ROWS=10000,PAGE_SIZE=100;
 // Owner-approved archive restoration: existing SQL audits remain immutable.
 // Earliest AuditEvent source: 2026-10-05; this stable UTC day avoids the SQL
@@ -31,8 +35,18 @@ const historyLimit=()=>fail(413,'HISTORY_LIMIT','Narrow the date range or filter
 const closed=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).every(key=>keys.has(key));
 const validDate=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().slice(0,10)===value;
 function normalizeFilters(input,now){
- if(!closed(input,QUERY_KEYS)||!['mine','timetable','dashboard'].includes(input.scope))return null;
+ if(!closed(input,QUERY_KEYS)||!['mine','timetable','dashboard','personal'].includes(input.scope))return null;
  if(Object.values(input).some(value=>typeof value!=='string'||value.length>256))return null;
+ if(input.scope==='personal'){
+  if(!closed(input,PERSONAL_KEYS))return null;
+  const academicYear=input.academicYear||calgaryAcademicYear(now);
+  if(!validYear(academicYear))return null;
+  if(input.category&&!personalHistory.CATEGORIES.includes(input.category))return null;
+  // Start and end are inclusive Calgary dates of the change.
+  if((input.from&&!validDate(input.from))||(input.to&&!validDate(input.to))||(input.from&&input.to&&input.from>input.to))return null;
+  return {...input,academicYear};
+ }
+ if(PERSONAL_ONLY.some(key=>key in input))return null;
  // Optional changed-on bounds must never silently hide older business-year history.
  // SQL still caps source rows; projection, snapshots and exports retain row/byte limits.
  const start=input.start||'0001-01-01',end=input.end||'9999-12-31';
@@ -73,15 +87,56 @@ function createChangeHistoryApi({verifyToken,findUser,repository,clock=Date.now,
   if(item.uid!==auth.uid||item.binding!==binding(auth))return {response:fail(403,'HISTORY_SCOPE_DENIED','This history snapshot belongs to another authorization context.')};
   return item;
  }
+ // Faculty UX PR 4 (H04–H11): own teaching and working-schedule events (the existing personal
+ // read) plus own profile, role, AFC and DOE records (the existing Dashboard read, which SQL
+ // already limits to the account's own faculty record unless it is an administrator).
+ // projectPersonalEvent then requires recorded ownership for every account and applies the
+ // faculty-safe field rules before anything reaches a snapshot, a page or an export.
+ async function personalQuery(token,auth,filters){
+  const all='0001-01-01',none='9999-12-31',window=dashboardReadWindow({start:all,end:none},clock());
+  const teaching=await repository.list({actorFirebaseUid:auth.uid,scope:'mine',start:all,end:none});
+  const records=window.endUtc<=window.startUtc?[]:await repository.list({actorFirebaseUid:auth.uid,scope:'dashboard',start:all,end:none,startUtc:window.startUtc,endUtc:window.endUtc});
+  if(!Array.isArray(teaching)||!Array.isArray(records))throw Error('Invalid history source.');
+  if(teaching.length+records.length>MAX_ROWS)return historyLimit();
+  const rows=[],seen=new Set(),years=new Set([filters.academicYear,calgaryAcademicYear(clock())]);
+  for(const event of [...teaching,...records]){
+   const key=String(event?.source)+':'+String(event?.eventId);if(seen.has(key))continue;seen.add(key);
+   for(const row of personalHistory.projectPersonalEvent(event,auth)){
+    for(const year of row._years)years.add(year);
+    for(const range of row._ranges)for(const year of yearsInRange(...range))years.add(year);
+    rows.push(row);
+    if(rows.length>MAX_ROWS)return historyLimit();
+   }
+  }
+  const matched=personalHistory.filterPersonalRows(rows,filters).sort((a,b)=>b.changeDate.localeCompare(a.changeDate)||a.rowId.localeCompare(b.rowId));
+  const output=matched.map(row=>personalHistory.publicPersonalRow(row,filters.academicYear));
+  const bytes=Buffer.byteLength(JSON.stringify(output));
+  if(bytes>MAX_BYTES)return historyLimit();
+  const current=await authorize(token);if(current.response)return current.response;
+  if(binding(current)!==binding(auth))return fail(403,'HISTORY_SCOPE_DENIED','History permissions changed. Apply the filters again.');
+  const handle=store(auth,'personal',output,bytes);
+  return ok({...pageBody(handle,snapshots.get(handle),0),filters,facets:{categories:[...personalHistory.CATEGORIES],
+   changedBy:[...new Set(rows.map(row=>row.changedBy))].sort((a,b)=>a.localeCompare(b,'en-CA')),academicYears:[...years].filter(Boolean).sort()},
+   coverage:[...personalHistory.PERSONAL_COVERAGE]});
+ }
+ function store(auth,scope,rows,bytes){
+  purge();
+  const own=[...snapshots].filter(([,item])=>item.uid===auth.uid);
+  while(own.length>=2)snapshots.delete(own.shift()[0]);
+  while(snapshots.size>=8)snapshots.delete(snapshots.keys().next().value);
+  const handle=randomId();snapshots.set(handle,{uid:auth.uid,binding:binding(auth),scope,rows,bytes,expiresAt:clock()+TTL});
+  return handle;
+ }
  const pageBody=(handle,item,offset)=>({snapshot:handle,total:item.rows.length,offset,pageSize:PAGE_SIZE,rows:item.rows.slice(offset,offset+PAGE_SIZE),expiresAt:new Date(item.expiresAt).toISOString()});
  return Object.freeze({
   async query(token,input={}){
    const auth=await authorize(token);if(auth.response)return auth.response;
    const filters=normalizeFilters(input,clock());if(!filters)return invalid();
-   if(filters.scope==='mine'&&!auth.facultyId)return fail(403,'HISTORY_FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
+   if(['mine','personal'].includes(filters.scope)&&!auth.facultyId)return fail(403,'HISTORY_FACULTY_LINK_REQUIRED','My Change History requires a linked faculty profile.');
    if(queries.has(auth.uid)||queries.size>=2)return fail(429,'HISTORY_BUSY','A history query is running. Retry shortly.');
    queries.add(auth.uid);
    try{
+    if(filters.scope==='personal')return await personalQuery(token,auth,filters);
     const dashboard=filters.scope==='dashboard';
     const window=dashboard?dashboardReadWindow(filters,clock()):null;
     // Date ranges ending before the original audit archive remain empty.
@@ -152,7 +207,7 @@ function createChangeHistoryApi({verifyToken,findUser,repository,clock=Date.now,
    if(exporting)return fail(429,'HISTORY_EXPORT_BUSY','A history export is running. Retry shortly.');
    exporting=true;
    try{
-    const file=await renderExport(item.rows,input.format,{grouped:item.scope==='dashboard'});
+    const file=await renderExport(item.rows,input.format,{grouped:item.scope==='dashboard',personal:item.scope==='personal'});
     // Rendering is asynchronous. Recheck current scope before releasing bytes.
     const current=await authorize(token);if(current.response)return current.response;
     const refreshed=lookup(current,input.snapshot);if(refreshed.response)return refreshed.response;

@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "27ea7b55181439d225acac9cdfa75a0d0dbccf4f",
+  "sourceCommit": "301e561314f6409d182161a9bd892d9b32d6383c",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -22,8 +22,8 @@
     "calendar-tested-features.js": "41a6d6409d2fa4279923f18de2779684e7121b1427d35ddce283404874f1170b",
     "ccc-schedule.css": "364bde1bb8efb0ec641b08b1ad2fd15d29b7be674bb632ee86c4f992182db84c",
     "ccc-schedule.js": "5f7ece2ca5ba80281803daa0b4a6ad4dc705b328f6390d40f2ae8676193b3f00",
-    "change-history.css": "44af30c0e099649545d85b37c0a085ba4d754fa73d0055f956f410240e2c8619",
-    "change-history.js": "018209ad8b33c83d5d156bd99a3ca43edd4864be501a970e6db9fa224cc86323",
+    "change-history.css": "5884165b3baa5f45f64ea244a23097d2c8a6d5236e04d5cbd78f32c808ceaf8e",
+    "change-history.js": "39e11d89d76da0cf86a8be8f174cfff4bfcf988190dd0df377c71b54827a6b13",
     "dashboard-view-model.js": "c9204b4db494f916553b268d6abf831ec5fb8f9dc1fabcbfe7133460182dccbc",
     "data-index.js": "f13a995cb9056769881270f60db8cdbdbadc15b5e123460fe42a027eaa95a80f",
     "developer-support.js": "b1ffaf2290295481cd6097d073f6fb8f1152097bbded00e721bc68b2780e28aa",
@@ -69,7 +69,7 @@
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
     "paws-api-origin.js": "d0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a",
     "paws-auth-continuity.js": "7e82474e110046104c46a31ada66d76fa0589e1816c3a7a7bf31ed8a047aa94c",
-    "paws-data-client.js": "af90558a1605cb3dd3136ae4cfe184e934d9aa31a7fabbb1c4510566f38b2b9e",
+    "paws-data-client.js": "5284c2d2f255e2316e6e32345d1f502aeccb3aa4c2f6763a9a6bf59d12119d17",
     "paws-login-performance.js": "2cf6cee463e8983f52b0e4e7f34f771aa2b51f3a56040dd447cbde15c6163170",
     "paws-presentation.css": "f9d54b6684528914afcd653de969098181d07a9f879317e49937e90a1e2dab94",
     "paws-presentation.js": "2fd96742f790d1faa4c1b00e447798615db06f269d9b76ed3308c4e6d44862f9",

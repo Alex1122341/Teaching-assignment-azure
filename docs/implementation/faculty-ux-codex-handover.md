@@ -57,7 +57,7 @@ PR5 recognizes Teaching-Focused, teaching_focused, Teaching Focused and the lega
    - Rollback: `database/azure-sql/rollback_082_swap_queue_times.sql` restores the exact 059 definition.
    - Evidence before applying: the `swap-queue-times-sql` workflow on the PR must be green with all eight `SWAP_QUEUE_082_` markers (disposable SQL Server only).
 2. **API** — changed: `server/src/swap/swap-view.js` (passes the two fields through). Owner restarts the API.
-3. **Hosting** — changed: `swap-workflow-sql.js`, `swap-workflow-sql.css`.
+3. **Hosting** — release `swap-workflow-sql.js`, `swap-workflow-sql.css` and `calendar-tested-features.js` together. The standard Calendar reminder and Pending My Approval count only designated decisions.
 
 If the API or Hosting is released before 082, the list shows "Time not available" instead of times; nothing else is affected. Apply 082 first anyway.
 
@@ -71,7 +71,8 @@ Use a Faculty account that has swap requests (Emma Vaasjo via Developer Support 
 4. Each row shows course, topic, the original session date and start–end time, one status badge, requester, submission date and **View Full Details**; the count reads "N results".
 5. ADFAD account: **Pending My Approval** lists only requests at the stage this account normally approves; an Owner's override-only requests are not listed there but remain under All Requests.
 6. Details: title "Swap Request Details", Approval Progress in route order with approver and date, comments beneath their stage, Requester Notes, Requested changes, and the account's usual Approve / Reject / Push back / Revise / Withdraw actions.
-7. **Back to All Swap Requests** restores the previous filters; **Close** returns to the Calendar.
+7. **Back to All Swap Requests** restores filters and the number of loaded rows. **Close** returns to the Calendar. Reopening from Workflows starts on the current All Requests view.
+8. On a narrow screen, confirm the details button is visible without horizontal scrolling. For an Owner with override-only access, confirm the reason is marked required and the confirmation step is retained. Cancel without submitting a live decision.
 
 
 Each section is added when the PR is prepared, with the same fields: Branch, Commit, Task IDs, Frontend, API, SQL, Tests, CI, Deployment Type, Server Action, Developer Regression, Live Acceptance, Limitations.

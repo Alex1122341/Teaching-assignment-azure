@@ -24,7 +24,8 @@ UPDATE paws.Session SET StartTime='15:00',EndTime='16:00' WHERE SessionId=@Sessi
 DECLARE @Result TABLE(responseJson nvarchar(max));
 INSERT @Result EXEC paws_api.GetSessionSwapQueue N'queue082-self';SELECT @Reply=responseJson FROM @Result;
 SELECT @Row=value FROM OPENJSON(@Reply,'$.requests') WHERE JSON_VALUE(value,'$.requestId')=CONVERT(nvarchar(36),@Request);
-IF @Row IS NULL OR LEFT(JSON_VALUE(@Row,'$.startTime'),5)<>N'09:00' OR LEFT(JSON_VALUE(@Row,'$.endTime'),5)<>N'10:50'
+IF @Row IS NULL OR COALESCE(LEFT(JSON_VALUE(@Row,'$.startTime'),5),N'')<>N'09:00'
+ OR COALESCE(LEFT(JSON_VALUE(@Row,'$.endTime'),5),N'')<>N'10:50'
  THROW 53082,'082 queue did not return the original snapshot start/end time.',1;
 PRINT 'SWAP_QUEUE_082_ORIGINAL_TIMES';
 -- Exactly the 059 fields plus startTime and endTime; nothing else is exposed.

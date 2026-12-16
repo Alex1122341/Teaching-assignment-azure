@@ -26,7 +26,10 @@
   if(isAdmin===true)add('afc-admin',count(afc,r=>r.status==='pending_admin'),'AFC requests awaiting office review','afc-request-btn');
   add('afc-report-to',count(afc,r=>r.status==='pending_report_to'&&r.reportToFirebaseUid===uid),'AFC requests awaiting your Reports To review','afc-request-btn');
   add('afc-decided',count(afc,r=>r.requesterFirebaseUid===uid&&['approved','rejected'].includes(r.status)),'Your AFC requests with a decision','afc-request-btn');
-  add('swap-pending',count(swaps,r=>r.status==='pending'&&r.canDecide===true),'SWAP requests awaiting your decision','swap-inbox-btn');
+  // Keep the Developer inbox unchanged. Override authority does not assign a review.
+  const standard=root?.PAWS_PRESENTATION?.isStandard?.()===true;
+  const waiting=count(swaps,r=>r.status==='pending'&&r.canDecide===true&&(!standard||r.requiresOverride!==true));
+  add('swap-pending',waiting,standard?(waiting===1?'Swap request awaiting your decision':'Swap requests awaiting your decision'):'SWAP requests awaiting your decision','swap-inbox-btn');
   return rows;
  }
  // Use the verified SQL profile already held by Calendar, not UI write

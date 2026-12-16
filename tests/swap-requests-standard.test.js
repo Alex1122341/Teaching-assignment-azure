@@ -2,7 +2,7 @@
 // Faculty UX PR 2 (S01–S19): the Swap Requests presentation for every role except the Developer.
 // The Developer presentation is covered, unchanged, by swap-approval-ui.test.js.
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
-const startYear=(()=>{const [y,m]=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Edmonton',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()).split('-').map(Number);return m>=5?y:y-1;})();
+const startYear=2026;
 const year=offset=>`${startYear+offset}-${String((startYear+offset+1)%100).padStart(2,'0')}`;
 const base={revision:1,isMine:false,canDecide:false,requiresOverride:false,createdAtUtc:'2026-10-24T05:30:00Z',changes:{topic:'New topic'}};
 function rowsFixture(){return [
@@ -21,7 +21,11 @@ function rowsFixture(){return [
  {...base,requestId:'old-override',courseCode:'VTMD 106',topic:'Old override only',date:`${startYear-1}-10-04`,academicYear:year(-1),status:'pending',nextStage:'adc',canDecide:true,requiresOverride:true,requesterName:'Hall, David'},
  {...base,requestId:'older',courseCode:'VTMD 103',topic:'Older topic',date:`${startYear-2}-10-03`,academicYear:year(-2),status:'rejected',requesterName:'Hall, David'}
 ];}
-function harness({standard=true,rows=rowsFixture(),detail}={}){
+function harness({standard=true,rows=rowsFixture(),detail,now='2026-12-09T19:00:00Z',slashDates=false}={}){
+ class FixedDate extends Date {constructor(...args){super(...(args.length?args:[now]));}}
+ const dateIntl=slashDates?{DateTimeFormat:class extends Intl.DateTimeFormat {
+  constructor(locale,options){super(locale==='en-CA'?'en-US':locale,options);}
+ }}:Intl;
  const nodes=new Map(),content={innerHTML:'',append(){}},dialog={open:false,innerHTML:'',className:'',setAttribute(){},addEventListener(){},showModal(){this.open=true;},close(){this.open=false;},replaceChildren(){content.innerHTML='';}};
  function node(selector){if(selector==='.sql-swap-content')return content;if(!nodes.has(selector))nodes.set(selector,{value:'',checked:false,disabled:false,hidden:true,textContent:'',innerHTML:'',setAttribute(){},focus(){}});return nodes.get(selector);}
  dialog.querySelector=node;dialog.querySelectorAll=selector=>{
@@ -35,12 +39,78 @@ function harness({standard=true,rows=rowsFixture(),detail}={}){
   PAWS_PRESENTATION:{isStandard:()=>standard,onChange(listener){presentationListener=listener;}},
   UCVM_PAWS_DATA:{swapQueue:async()=>({requests:rows}),swapDetail:async()=>value,swapCapabilities:async()=>({canPreviewDoe:false,writeCapabilities:{swapRequest:true,swapDecision:true,swapApply:true}}),swapContext:async()=>({session:{}})}};
  const navLabel={textContent:'SWAP & Approvals'},navButton={hasAttribute:name=>name==='aria-label',setAttribute(name,text){this[name]=text;},title:'SWAP & Approvals',querySelector:selector=>selector==='.paws-navigation-label'?navLabel:null};
- vm.runInNewContext(fs.readFileSync(require('../tools/build/frontend-paths').repositoryPath(__dirname,'../swap-workflow-sql.js'),'utf8'),{window,Intl,document:{createElement:()=>dialog,body:{append(){}},getElementById:id=>id==='swap-inbox-btn'?navButton:null},crypto:{randomUUID:()=> 'request'}});
+ vm.runInNewContext(fs.readFileSync(require('../tools/build/frontend-paths').repositoryPath(__dirname,'../swap-workflow-sql.js'),'utf8'),{window,Date:FixedDate,Intl:dateIntl,document:{createElement:()=>dialog,body:{append(){}},getElementById:id=>id==='swap-inbox-btn'?navButton:null},crypto:{randomUUID:()=> 'request'}});
  window.PAWS_SWAP.configure({getUser:()=>({uid:'synthetic'})});
  return {window,dialog,content,node,navLabel,navButton,presentationChanged:()=>presentationListener?.()};
 }
 const results=h=>h.node('[data-queue-results]').innerHTML;
 const select=(h,selector,value)=>{h.node(selector).value=value;(h.node(selector).onchange||h.node(selector).oninput)();};
+
+
+test('S03: preserve authorized year, change type, legacy labels and status aliases without candidate keys',async()=>{
+ const row={...rowsFixture()[2],topic:'Anatomy',changes:{topic:'Neurology'}};
+ const h=harness({rows:[row,{...rowsFixture()[6],topic:'Pathology',changes:{replacementCandidateKey:'private-key-854'}}]});
+ await h.window.PAWS_SWAP.openQueue();
+ for(const [search,id] of [[year(0),'override'],['topic change','override'],['DVM','override'],['ADC approval','override'],['withdrawn','cancelled'],['cancelled','cancelled']]){
+  select(h,'[data-queue-search]',search);
+  assert.ok(results(h).includes('data-request="'+id+'"'),search);
+ }
+ select(h,'[data-queue-search]','private-key-854');
+ assert.equal(h.node('[data-queue-count]').textContent,'0 results');
+});
+
+test('S06: Calgary May 1 rollover is independent of locale punctuation and respects the snapshot year',async()=>{
+ const rows=[
+  {...rowsFixture()[0],academicYear:'2025-26',date:'2026-06-01'},
+  {...rowsFixture()[1],academicYear:'2025-26',date:'2026-04-30'},
+  {...rowsFixture()[2],academicYear:'2026-27',date:'2026-04-30'}
+ ];
+ for(const [now,heading,count] of [['2026-05-01T05:59:59Z','2025-26','3 results'],['2026-05-01T06:00:00Z','2026-27','2 results']]){
+  const h=harness({rows,now,slashDates:true});await h.window.PAWS_SWAP.openQueue();
+  assert.equal(h.node('[data-queue-heading]').textContent,'Academic year '+heading);
+  assert.equal(h.node('[data-queue-count]').textContent,count);
+  assert.match(results(h),/VTMD 410/);assert.match(results(h),/VTMD 205/);
+ }
+});
+
+test('S06/S19: only Back and Refresh retain archive filters, never a fresh open or identity reset',async()=>{
+ const h=harness();await h.window.PAWS_SWAP.openQueue();
+ h.node('[data-queue-archive]').onclick();select(h,'[data-queue-year]',year(-1));select(h,'[data-queue-filter]','completed');select(h,'[data-queue-search]','VTMD 101');
+ await h.node('[data-queue-refresh]').onclick();
+ await h.window.PAWS_SWAP.openDetail('request');await h.node('[data-queue]').onclick();
+ assert.equal(h.node('[data-queue-year]').value,year(-1));assert.equal(h.node('[data-queue-search]').value,'VTMD 101');
+ assert.equal(h.node('[data-queue-filter]').value,'completed');assert.match(results(h),/VTMD 101/);
+ h.node('[data-close]').onclick();await h.window.PAWS_SWAP.openQueue();
+ assert.equal(h.node('[data-queue-year-field]').hidden,true);assert.equal(h.node('[data-queue-search]').value,'');
+ assert.equal(h.node('[data-queue-filter]').value,'all');assert.match(results(h),/Old awaiting me/);
+ select(h,'[data-queue-search]','Cardiology');h.window.PAWS_SWAP.reset();
+ await h.window.PAWS_SWAP.openDetail('request');await h.node('[data-queue]').onclick();
+ assert.equal(h.node('[data-queue-search]').value,'');assert.match(results(h),/Old awaiting me/);
+});
+
+test('S12/S19: Back retains the loaded rows so the last viewed request remains reachable',async()=>{
+ const rows=Array.from({length:53},(_,i)=>({...rowsFixture()[0],requestId:'load'+i}));
+ const h=harness({rows});await h.window.PAWS_SWAP.openQueue();
+ h.node('[data-queue-more]').onclick();h.node('[data-queue-more]').onclick();
+ await h.window.PAWS_SWAP.openDetail('request');await h.node('[data-queue]').onclick();
+ assert.match(results(h),/data-request="load52"/);assert.equal(h.node('[data-queue-more]').hidden,true);
+});
+
+test('S05/S19: override-only requires a reason, confirmation, and the apply gate',async()=>{
+ const detail={request:{...rowsFixture()[2],original:{}},capabilities:{canDecide:true,requiresOverride:true,canOverride:true,decisions:['approve','reject','push_back']},workflow:{available:true,verified:true,stages:[]}};
+ const h=harness({detail});const calls=[];h.window.UCVM_PAWS_DATA.decideSwap=async(id,payload)=>calls.push({id,...payload});
+ await h.window.PAWS_SWAP.openDetail('override');
+ const approve=h.node('[data-decision="approve"]');await approve.onclick();
+ assert.match(h.node('[data-error]').textContent,/override reason is required/i);
+ h.node('[data-override]').value='Synthetic exception';await approve.onclick();
+ assert.equal(calls.length,0);assert.match(h.node('[data-action-review]').innerHTML,/Confirm Override &amp; apply/);
+ await h.node('[data-confirm-action]').onclick();assert.equal(calls.length,1);
+ assert.equal(calls[0].overrideReason,'Synthetic exception');assert.equal(calls[0].expectedRevision,1);
+ h.window.UCVM_PAWS_DATA.swapCapabilities=async()=>({writeCapabilities:{swapRequest:true,swapDecision:true,swapApply:false}});
+ await h.window.PAWS_SWAP.openDetail('override');
+ assert.match(h.content.innerHTML,/data-decision="approve" disabled/);
+ await approve.onclick();assert.equal(calls.length,1);
+});
 
 test('S01–S03: Swap Requests title, introduction, search label and placeholder',async()=>{
  const h=harness();await h.window.PAWS_SWAP.openQueue();

@@ -203,6 +203,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     verifyToken:verify,findUser:effectiveAccessIdentity,repository:createSqlSwapRepository(db),workflowPreviewService:doeWorkflowPreviewService,worksheetService:doeWorksheetService,writeGates
   })});
   const cccScheduleRoutes=createCccScheduleFunctions({api:createCccScheduleApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCccScheduleRepository(db)})});
+  const tags=require('./visc-tags');
+  const tagRoute=tags.createTags({db,verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_VISC_TAGS_ENABLED==='true'});
   const leadershipDirectoryRepository=createSqlLeadershipDirectoryRepository(db);
   const leadershipDirectoryRoutes=createLeadershipDirectoryFunctions({api:createLeadershipDirectoryApi({verifyToken:verify,findUser:users.findByUid,repository:leadershipDirectoryRepository})});
   const calendarActivityRoutes=createCalendarActivityFunctions({api:createCalendarActivityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCalendarActivityRepository(db,{importDb:calendarImportDb}),writeGates})});
@@ -219,6 +221,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     if(pathname==='/api/v1/access'||pathname.startsWith('/api/v1/access/'))return accessRoutes(request);
     if(pathname==='/api/v1/reports'||pathname.startsWith('/api/v1/reports/'))return reportRoutes(request);
     if(pathname==='/api/v1/ccc-schedule')return cccScheduleRoutes(request);
+    if(pathname===tags.PATH)return tagRoute(request);
     if(pathname===LEADERSHIP_DIRECTORY_PATH)return leadershipDirectoryRoutes(request);
     if(pathname==='/api/v1/afc-forms'||pathname.startsWith('/api/v1/afc-forms/'))return afcFormRoutes(request);
     if(pathname==='/api/v1/ccc-replacements'||pathname.startsWith('/api/v1/ccc-replacements/'))return cccReplacementRoutes(request);

@@ -132,6 +132,10 @@ function createHarness(overrides = {}) {
   vm.runInNewContext(DOE_WORKSHEET_SOURCE, context, { filename: 'faculty-admin-doe-worksheet.js' });
   vm.runInNewContext(MANAGEMENT_SOURCE, context, { filename: 'faculty-admin-management.js' });
   vm.runInNewContext(read('faculty-role-periods.js'), context);
+  // Load the actual table renderer without mounting the unrelated workspace shell in this minimal DOM.
+  const tables = {PAWS_ROLE_PERIODS: context.window.PAWS_ROLE_PERIODS};
+  vm.runInNewContext(read('office-workspace.js'), {window: tables});
+  context.window.PAWS_RECORD_TABLES = tables.PAWS_RECORD_TABLES;
   vm.runInNewContext(read('faculty-admin-afc-records.js'), context, { filename: 'faculty-admin-afc-records.js' });
   vm.runInNewContext(ADMIN_SOURCE, context, { filename: 'faculty-admin.js' });
   return {

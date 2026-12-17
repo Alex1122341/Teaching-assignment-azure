@@ -55,7 +55,7 @@ test('errors show Retry, invalid years never issue reads, and empty results are 
 });
 test('Faculty self mode can open the independent other-work tab and cancels it on auth reset',()=>{
  const batchCleared=[];
- let opened=0,cleared=0;const ctx={batchEditor:{clear(){batchCleared.push('draft');}},batchPdfs:{clear(){batchCleared.push('attachments');}},selfMode:true,activeTab:'lookup',document:{querySelectorAll:()=>[]},$:()=>({classList:{toggle(){},add(){}},textContent:''}),otherWorkTab:{open:()=>{opened++;},clear:()=>{cleared++;}},traineesEntry:{clear(){}},reportsEntry:{clear(){}},renderLookup(){},authGeneration:0,lookupMetricsGeneration:0,aggregateCache:{},invalidateFacultyDetails(){}};
+ let opened=0,cleared=0;const ctx={profileTabs:{sync(tab){assert.equal(tab,'other-work');}},batchEditor:{clear(){batchCleared.push('draft');}},batchPdfs:{clear(){batchCleared.push('attachments');}},selfMode:true,activeTab:'lookup',document:{querySelectorAll:()=>[]},$:()=>({classList:{toggle(){},add(){}},textContent:''}),otherWorkTab:{open:()=>{opened++;},clear:()=>{cleared++;}},traineesEntry:{clear(){}},reportsEntry:{clear(){}},renderLookup(){},authGeneration:0,lookupMetricsGeneration:0,aggregateCache:{},invalidateFacultyDetails(){}};
  vm.createContext(ctx);for(const name of ['selectTab','renderActiveTab','resetAuthData'])vm.runInContext(sourceFunction('faculty-admin.js',name),ctx);
  ctx.selectTab('other-work');assert.equal(opened,1);assert.equal(ctx.activeTab,'other-work');ctx.resetAuthData();assert.ok(cleared>0);assert.deepEqual(batchCleared,['draft','attachments']);
 });

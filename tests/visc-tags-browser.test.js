@@ -23,7 +23,7 @@ test('VISC directory membership on mobile and desktop',{skip:!engine},async()=>{
     };
    });
    await page.addScriptTag({path:'frontend/scripts/leadership-directory.js'});
-   await page.evaluate(()=>window.PAWS_LEADERSHIP_DIRECTORY.open('visc','2026-27'));
+   await page.evaluate(()=>window.PAWS_LEADERSHIP_DIRECTORY.open('visc','2026-27',true));
    page.setDefaultTimeout(2500);
    await page.getByText('Sample · Manage faculty tag (0)').click();
    await page.getByLabel('Faculty for Sample').selectOption('one');

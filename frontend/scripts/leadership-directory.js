@@ -15,7 +15,7 @@ if(root&&root.document){
  let kind='hicc-cc',academicYear='',data=null,loading=false,loadError=false,generation=0,previousFocus=null;
  const currentUid=()=>{try{return root.firebase?.auth?.().currentUser?.uid||'';}catch(_){return '';}};
  const open_=()=>!overlay.hidden;
- let tags=[],saving=false;
+ let tags=[],saving=false,allowTags=false;
  function renderTags(){
   for(const tag of new Set(tags.map(row=>row.tag))){
    const group=tags.filter(row=>row.tag===tag);
@@ -87,7 +87,7 @@ if(root&&root.document){
    const response=await root.UCVM_PAWS_DATA.leadershipDirectory(year);
    if(token!==generation||uid!==currentUid()||!open_())return;
    data=lib.validateResponse(response,year);loading=false;render();
-   if(kind==='visc'&&root.UCVM_PAWS_DATA.viscTags){
+   if(allowTags&&kind==='visc'&&root.UCVM_PAWS_DATA.viscTags){
     try{
      const result=await root.UCVM_PAWS_DATA.viscTags(year);
      if(token!==generation||uid!==currentUid()||!open_())return;
@@ -98,7 +98,8 @@ if(root&&root.document){
    }
   }catch(_){if(token!==generation||!open_())return;data=null;loading=false;loadError=true;render();}
  }
- function open(nextKind,year){
+ function open(nextKind,year,canManage=false){
+  allowTags=canManage===true;
   if(!lib.LISTS[nextKind]||!currentUid())return;
   kind=nextKind;academicYear=lib.validYear(year)?year:lib.calgaryAcademicYear();data=null;showAll.checked=false;search.value='';sort.value='scope';body.scrollTop=0;
   previousFocus=doc.activeElement;overlay.hidden=false;overlay.setAttribute('aria-hidden','false');

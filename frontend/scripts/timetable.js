@@ -1129,7 +1129,7 @@
     $('my-timetable-btn').addEventListener('click', () => { myTimetableOnly = !myTimetableOnly; $('my-timetable-btn').textContent = myTimetableOnly ? 'Show All Timetable' : 'My Timetable'; render(); });
     // HICC–CC / VISC directory for the academic year the Teaching Schedule is showing.
     $('hicc-cc-list-btn').addEventListener('click', () => { if(currentUser) window.PAWS_LEADERSHIP_DIRECTORY?.open('hicc-cc', window.UCVM_PAGE_DATA.academicYear() || sqlAcademicYearForDate(ymd(new Date()))); });
-    $('visc-list-btn').addEventListener('click', () => { if(currentUser) window.PAWS_LEADERSHIP_DIRECTORY?.open('visc', window.UCVM_PAGE_DATA.academicYear() || sqlAcademicYearForDate(ymd(new Date()))); });
+    $('visc-list-btn').addEventListener('click', () => { if(currentUser) window.PAWS_LEADERSHIP_DIRECTORY?.open('visc', window.UCVM_PAGE_DATA.academicYear() || sqlAcademicYearForDate(ymd(new Date())), !roleIsOtherOffice(currentUser)); });
     document.querySelectorAll('[data-teaching-filter]').forEach(button=>button.addEventListener('click',()=>setTeachingFilter(button.dataset.teachingFilter)));
     window.PAWS_PRESENTATION?.onChange?.(()=>renderTeachingFilter());
     $('export-csv').addEventListener('click', () => openExportDialog('csv'));

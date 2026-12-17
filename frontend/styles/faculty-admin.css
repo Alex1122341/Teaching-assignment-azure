@@ -220,3 +220,18 @@ body{font-family:"Segoe UI",Arial,Helvetica,sans-serif;background:var(--bg);colo
  #doe-list-view:not(:has(#doe-all-columns:checked)) td:first-child .muted{display:none}
  .p4-doe-worksheet-lines .data-table{min-width:44rem}
 }
+
+/* Faculty profile groups keep the original dashboard tab actions. */
+.tabs.profile-navigation { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.profile-navigation > :is(#reports-tab,#doe-rules-tab,a[href="password.html"],a[href="index.html#approvals"]),
+.profile-navigation .profile-subnav[hidden] { display:none !important; }
+.profile-subnav { display:flex; flex-wrap:wrap; align-items:center; gap:6px; width:100%; padding-block:6px; }
+.profile-navigation button[aria-expanded="true"] { border-color:var(--uc-red); }
+.profile-doe, #profile-teaching { min-width:0; }
+.profile-doe .table-wrap, #profile-teaching .table-wrap { overflow-x:auto; }
+.profile-doe .profile-allocation th, .profile-assigned .doe-excel-summary-table th { text-align:left; }
+.profile-doe thead th, .profile-assigned thead th { background:var(--uc-red); color:white; }
+@media (max-width:640px) {
+  .profile-navigation .tab { padding:9px; white-space:normal; }
+  .profile-navigation .btn { white-space:normal; }
+}

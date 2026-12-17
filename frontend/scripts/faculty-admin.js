@@ -54,6 +54,7 @@
   let doePolicyView = null;
   let dashboardSummary = null;
   let activeTab = 'lookup';
+  let reviewFacultyId = null;
   let afcRecords = [];
   let afcLoaded = false;
   let lookupMetrics = null;
@@ -160,21 +161,21 @@
     afcForms?.clear();
     cccReplace?.clear();
     selfMode = true; document.body.classList.add('faculty-self-mode'); installSelfModeStyles();
-    currentUser = { uid: user.uid, email: user.email || '', name: facultyName(profile, user.displayName || user.email || 'Faculty'), role: profile.role };
+    currentUser = { uid: user.uid, email: user.email || '', name: facultyName(profile, user.displayName || user.email || 'Faculty'), role: profile.role, facultyId: profile.facultyId };
     $('admin-chip').textContent = `${currentUser.name} · ${dashboardRoleLabel(profile.role)}`; $('user-management-link')?.classList.add('hidden'); $('afc-records-tab')?.classList.add('hidden');
     const heading = document.querySelector('.headline h1'), copy = document.querySelector('.headline p');
     if (heading) heading.textContent = 'My Faculty Profile';
     if (copy) copy.textContent = 'Your teaching, roles, appointments, availability, and stored DOE evidence.';
-    unlock(profile); await loadSelfFaculty(profile.facultyId);
+    configureProfileView(); unlock(profile); await loadSelfFaculty(profile.facultyId);
   }
 
   function enterAdminMode(user, profile) {
     $('reports-tab')?.classList.toggle('hidden',!dashboardAdmin(profile));
     selfMode = false; document.body.classList.remove('faculty-self-mode');
-    currentUser = { uid: user.uid, email: user.email || '', name: facultyName(profile, user.displayName || user.email || 'Administrator'), role: profile.role };
+    currentUser = { uid: user.uid, email: user.email || '', name: facultyName(profile, user.displayName || user.email || 'Administrator'), role: profile.role, facultyId: profile.facultyId };
     $('faculty-status-filter')?.classList.remove('hidden');
     $('admin-chip').textContent = `${currentUser.name} · ${dashboardRoleLabel(profile.role)}`; $('user-management-link')?.classList.toggle('hidden', !dashboardGeneral(profile)); $('afc-records-tab')?.classList.toggle('hidden', !dashboardAdmin(profile)); $('doe-rules-tab')?.classList.toggle('hidden', !dashboardAdmin(profile));
-    unlock(profile); loadAdminDashboard();
+    configureProfileView(); unlock(profile); loadAdminDashboard();
   }
 
   function init() {
@@ -206,6 +207,8 @@
     batchEditor?.clear(); batchPdfs?.clear();
     reportsEntry?.clear();$('reports-tab')?.classList.add('hidden');
     otherWorkTab?.clear();
+    reviewFacultyId = null;
+    activeTab = 'lookup';
     faculty=[]; activeFaculty=[]; afcRecords=[]; afcLoaded=false; selectedId=null; dashboardSummary=null; facultyAdminWriteEnabled=false;
     lookupMetrics=null; ++lookupMetricsGeneration; invalidateFacultyDetails();
     for(const key of Object.keys(aggregateCache))aggregateCache[key]=null;
@@ -247,13 +250,15 @@
 
   function updateAfcWriteControls() { window.UCVM_AFC_RECORDS.updateWriteControls(UCVM_PAWS_DATA, $, afcSubmitInFlight, afcSingleActions.isUnconfirmed()); batchEditor?.controls(); }
 
-  function selectTab(tabName) {
+  function selectTab(tabName, reviewId = null) {
+    reviewFacultyId = reviewId;
     if(tabName==='reports'&&!dashboardAdmin(currentUser))return;
     if(activeTab!==tabName)reportsEntry?.clear();
     if (selfMode&&!['lookup','trainees','availability','other-work'].includes(tabName)) return;
     if(activeTab!==tabName)otherWorkTab?.clear();
     if(activeTab!==tabName)traineesEntry?.clear();
     activeTab = tabName || 'lookup';
+    profileTabs?.sync(activeTab);
     document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === activeTab));
     ['lookup','availability','summary','roles','doe-overview','doe-list','doe-rules','afc-records','trainees','other-work','reports'].forEach(name => $(name + '-view')?.classList.toggle('hidden', name !== activeTab));
     renderActiveTab();
@@ -386,8 +391,13 @@
 
   function submitAfcRecord(event) { return afcSingleActions.submit(event); }
 
-  function updateFilters() { fillSelect('filter-rank', unique('rank'), 'All ranks'); }
-  function updateStatus() { const summary = dashboardSummary || {}, show = key => present(summary[key]) ? summary[key] : '—'; const status = $('sync-status'); if (status) status.textContent = `Faculty ${faculty.length} · sessions ${show('sessionCount')} · assignments ${show('assignmentCount')} · roles ${show('roleAssignmentCount')} · HICC ${show('hiccCount')} · VISC ${show('viscCount')} · AFC ${show('afcRecordCount')} · check needed ${show('checkNeededCount')}`; const note = $('summary-load-note'); if (note) note.textContent = `VetMed-Ops summary · academic year ${summary.academicYear || 'current'}`; }
+  function developerView() { return dashboardRole(currentUser?.role) === 'developer'; }
+  function rankLabel(row) { return VIEW.profileLabels(row, developerView()).rank; }
+  function updateFilters() {
+    const ranks = new Set(faculty.map(row => text(rankLabel(row))).filter(Boolean));
+    fillSelect('filter-rank', [...ranks].sort((a, b) => a.localeCompare(b)), 'All ranks');
+  }
+  function updateStatus() { const summary = dashboardSummary || {}, show = key => present(summary[key]) ? summary[key] : '—'; const status = $('sync-status'); if (status) status.hidden = !developerView(); if (status) status.textContent = `Faculty ${faculty.length} · sessions ${show('sessionCount')} · assignments ${show('assignmentCount')} · roles ${show('roleAssignmentCount')} · HICC ${show('hiccCount')} · VISC ${show('viscCount')} · AFC ${show('afcRecordCount')} · check needed ${show('checkNeededCount')}`; const note = $('summary-load-note'); if (note) note.textContent = `VetMed-Ops summary · academic year ${summary.academicYear || 'current'}`; }
   function updateKpis() { const summary = dashboardSummary || {}; const set = (id, key) => { const node = $(id); if (node) node.textContent = present(summary[key]) ? String(summary[key]) : '—'; }; [['kpi-total', 'activeFacultyCount'], ['kpi-sessions', 'sessionCount'], ['kpi-assignments', 'assignmentCount'], ['kpi-courses', 'courseCount'], ['kpi-roles', 'roleAssignmentCount'], ['kpi-hicc', 'hiccCount'], ['kpi-visc', 'viscCount'], ['kpi-afc', 'afcRecordCount'], ['kpi-grid', 'gridPositionableCount'], ['kpi-check', 'checkNeededCount']].forEach(([id, key]) => set(id, key)); }
 
   async function loadLookupMetrics() {
@@ -402,8 +412,8 @@
     const focusFacultyId = typeof focusId === 'string' ? focusId : active?.matches?.('.person-select') ? active.closest('.person-row')?.dataset.id : null;
     const rows = filteredLookup(); const count = $('result-count'); if (count) count.textContent = rows.length;
     if (selectedId && !rows.some(row => row.__id === selectedId)) selectedId = null;
-    const list = $('result-list'); if (list) list.innerHTML = rows.map(row => `<div class="person-row ${row.__id === selectedId ? 'active' : ''}" data-id="${esc(row.__id)}"><button type="button" class="person-select" aria-pressed="${row.__id === selectedId}"><span class="person-name">${esc(row.preferredFullName || row.__id)}${row.active === false ? `<span class="faculty-inactive-badge">${row.administrativeActive===false?'Inactive':'Pending start'}</span>` : ''}</span><span class="person-meta">${esc(row.rank)}${row.teachingArea ? ' · ' + esc(row.teachingArea) : ''}</span><span class="person-meta">${esc(display(row.sessionCount)+' sessions · '+display(row.roleCount)+' roles · '+VIEW.lookupMetricsText(row.facultyId,lookupMetrics))}</span></button>${facultyManagement.editAction(row.facultyId)}</div>`).join('') || '<div class="empty">No matching faculty.</div>';
-    document.querySelectorAll('.person-select').forEach(node => on(node, 'click', event => { selectedId = node.closest('.person-row').dataset.id; selectedDetail = null; ++detailLoadToken; renderLookup(event.detail === 0 || document.activeElement === node ? selectedId : undefined); }));
+    const list = $('result-list'); if (list) list.innerHTML = rows.map(row => `<div class="person-row ${row.__id === selectedId ? 'active' : ''}" data-id="${esc(row.__id)}"><button type="button" class="person-select" aria-pressed="${row.__id === selectedId}"><span class="person-name">${esc(row.preferredFullName || row.__id)}${row.active === false ? `<span class="faculty-inactive-badge">${row.administrativeActive===false?'Inactive':'Pending start'}</span>` : ''}</span><span class="person-meta">${esc(rankLabel(row))}${row.teachingArea ? ' · ' + esc(row.teachingArea) : ''}</span><span class="person-meta">${esc(display(row.sessionCount)+' sessions · '+display(row.roleCount)+' roles · '+VIEW.lookupMetricsText(row.facultyId,lookupMetrics))}</span></button>${facultyManagement.editAction(row.facultyId)}</div>`).join('') || '<div class="empty">No matching faculty.</div>';
+    document.querySelectorAll('.person-select').forEach(node => on(node, 'click', event => { reviewFacultyId = null; selectedId = node.closest('.person-row').dataset.id; selectedDetail = null; ++detailLoadToken; renderLookup(event.detail === 0 || document.activeElement === node ? selectedId : undefined); }));
     if (focusFacultyId) {
       const focusedRow = [...document.querySelectorAll('#result-list .person-row')].find(node => node.dataset.id === focusFacultyId);
       focusedRow?.querySelector('.person-select')?.focus({ preventScroll: true });
@@ -441,8 +451,12 @@
   function openFacultyFromAggregate(facultyId) {
     const id = text(facultyId);
     if (!id || selfMode || !faculty.some(row => row.__id === id)) return;
+    const fromReview = activeTab === 'doe-list' && dashboardAdmin(currentUser);
+    $('lookup-search').value = '';
+    $('filter-rank').value = '';
     selectedId = id;
-    selectTab('lookup');
+    if (fromReview) selectTab('lookup', id);
+    else selectTab('lookup');
   }
 
   function renderDoeOverview() {
@@ -466,34 +480,45 @@
     if (!facultyRecord) { pane.innerHTML = '<div class="empty">Select a faculty member to view their profile.</div>'; return; }
     const profile = data.professionalProfile && typeof data.professionalProfile === 'object' ? data.professionalProfile : null;
     const roles = Array.isArray(data.roles) ? data.roles : []; const assignments = Array.isArray(data.teachingAssignments) ? data.teachingAssignments : [];
-    const badges = renderFacultyBadges(facultyRecord, assignments);
-    const identity = field('Preferred name', facultyName(facultyRecord)) + field('HR name', facultyRecord.hrName || 'Not imported from an exact source match') + field('HR name source', facultyRecord.hrNameSource) + field('UCID', facultyRecord.ucid) + field('Email', facultyRecord.email) + field('Reports to', facultyName(facultyRecord.reportsToName));
-    const appointment = field('Rank', facultyRecord.rank) + field('Stream', facultyRecord.stream) + field('FTE', facultyRecord.fte) + field('Record type', facultyRecord.recordType) + field('Service date', profile?.serviceDate) + field('Prior years experience', profile?.priorYearsExperience) + field('Start',facultyRecord.activationDate)+field('Status',facultyRecord.administrativeActive===false?'Inactive':facultyRecord.active===false?'Pending':'Active');
-    const professional = profile ? field('Teaching area', profile.teachingArea, true) + field('Professional category', profile.professionalCategory) + field('DVM earned', profile.dvmEarnedDate) + field('DVM type', profile.dvmType) + field('Masters earned', profile.mastersEarnedDate) + field('Masters area', profile.mastersArea, true) + field('PhD earned', profile.phdEarnedDate) + field('PhD area', profile.phdArea, true) + field('Board certified date', profile.boardCertifiedDate) + field('Board certification count', profile.boardCertificationCount) + field('Board certification', profile.boardCertification, true) + field('ABVMA license number', profile.abvmaLicenseNumber) + field('ABVMA member type', profile.abvmaMemberType) : '';
+    const developer = developerView();
+    const labels = VIEW.profileLabels(facultyRecord, developer);
+    const badgeRecord = developer ? facultyRecord : { ...facultyRecord, ...labels, recordType: '' };
+    const badges = renderFacultyBadges(badgeRecord, assignments);
+    const identity = field(developer ? 'Preferred name' : 'Preferred Name', facultyName(facultyRecord)) + field(developer ? 'HR name' : 'HR Name', facultyRecord.hrName || 'Not imported from an exact source match') + (developer ? field('HR name source', facultyRecord.hrNameSource) : '') + field('UCID', facultyRecord.ucid) + field('Email', facultyRecord.email) + field(developer ? 'Reports to' : 'Reports To', facultyName(facultyRecord.reportsToName));
+    const appointment = field('Rank', labels.rank) + field('Stream', labels.stream) + field('FTE', facultyRecord.fte) + (developer ? field('Record type', facultyRecord.recordType) : '') + field(developer ? 'Service date' : 'Service Date', profile?.serviceDate) + (developer ? field('Prior years experience', profile?.priorYearsExperience) : '') + field(developer ? 'Start' : 'Start Date',facultyRecord.activationDate)+field('Status',facultyRecord.administrativeActive===false?'Inactive':facultyRecord.active===false?'Pending':'Active');
+    const professional = profile ? field(developer ? 'Teaching area' : 'Area(s) of Expertise', profile.teachingArea, true) + field('Professional category', profile.professionalCategory) + field('DVM earned', profile.dvmEarnedDate) + field('DVM type', profile.dvmType) + field('Masters earned', profile.mastersEarnedDate) + field('Masters area', profile.mastersArea, true) + field('PhD earned', profile.phdEarnedDate) + field('PhD area', profile.phdArea, true) + field('Board certified date', profile.boardCertifiedDate) + field('Board certification count', profile.boardCertificationCount) + field('Board certification', profile.boardCertification, true) + field('ABVMA license number', profile.abvmaLicenseNumber) + field('ABVMA member type', profile.abvmaMemberType) : '';
     const specialty = [profile?.teachingArea, profile?.boardCertification].filter(present);
-    const specialtyHtml = specialty.length ? `<div class="specialty-box"><strong>Specialty / focus:</strong> ${specialty.map(esc).join(' · ')}</div>` : '';
+    const specialtyHtml = specialty.length ? `<div class="specialty-box"><strong>${developer ? 'Specialty / focus:' : 'Expertise / Board Certification'}</strong> ${specialty.map(esc).join(' · ')}</div>` : '';
     const joints = (Array.isArray(data.jointAppointments) ? data.jointAppointments : []).map((joint, index) => section(`Joint appointment ${index + 1}`, field('Home faculty', joint.homeFaculty) + field('Joint faculty', joint.jointFaculty) + field('FTE UCVM', joint.fteUcvm) + field('FTE other faculty', joint.fteOtherFaculty) + field('Expiry date', joint.expiryDate) + field('Notes', joint.notes, true))).join('');
-    const rolesHtml = apiSection('Roles & Appointments', apiTable(['Role Type', 'Assignment', 'Course Name', 'Details', 'Status', 'Effective periods', 'Mapped DOE', 'Override DOE', 'Calculated DOE', 'Effective DOE', 'Source', 'Override Reason', 'Special Notes'], roles.map(role => { const effective = effectiveRoleDoe(role); return [role.roleType, role.courseOrSubjectOrRotation, role.courseName, role.details, window.PAWS_ROLE_PERIODS.status(role).label, window.PAWS_ROLE_PERIODS.summary(role), formatDoe(effective.mapped), formatDoe(effective.override), formatDoe(effective.calculated), formatDoe(effective.effective), effective.source || role.doeSource, role.doeOverrideReason, role.specialNotes]; })));
+    const rolesHtml = apiSection(developer ? 'Roles & Appointments' : 'Roles', apiTable(['Role Type', 'Assignment', 'Course Name', 'Details', 'Status', 'Effective periods', 'Mapped DOE', 'Override DOE', 'Calculated DOE', 'Effective DOE', 'Source', 'Override Reason', 'Special Notes'], roles.map(role => { const effective = effectiveRoleDoe(role); return [role.roleType, role.courseOrSubjectOrRotation, role.courseName, role.details, window.PAWS_ROLE_PERIODS.status(role).label, window.PAWS_ROLE_PERIODS.summary(role), formatDoe(effective.mapped), formatDoe(effective.override), formatDoe(effective.calculated), formatDoe(effective.effective), effective.source || role.doeSource, role.doeOverrideReason, role.specialNotes]; })));
     const afcHtml = renderFacultyAfc(data.afcRecords,facultyRecord.facultyId);
     const scope = section('Identity / appointment metadata', field('Academic year', data.academicYear) + field('Teaching assignments', data.sessionCount) + field('Assignments needing time review', data.checkNeededCount), true);
     const canManage = !selfMode && dashboardAdmin(currentUser) && facultyAdminWriteEnabled;
     const linked = data.linkedRecords || {};
     const actions = facultyManagement.actions(facultyRecord);
-    const relationshipNote = canManage && facultyRecord.administrativeActive !== false ? facultyManagement.relationshipWarning(linked) : '';
+    const relationshipNote = developer && canManage && facultyRecord.administrativeActive !== false ? facultyManagement.relationshipWarning(linked) : '';
     const academicYear = text(data.academicYear) || currentAcademicYear();
-    const workload = renderWorkload(data, academicYear);
-    pane.innerHTML = `<div class="profile-header"><div><div class="profile-name">${esc(facultyName(facultyRecord, facultyRecord.facultyId))}</div><div class="profile-sub">${esc(facultyRecord.email || '')}${facultyRecord.ucid ? ' · UCID ' + esc(facultyRecord.ucid) : ''}</div><div class="badges">${badges}</div>${specialtyHtml}</div>${actions}</div>${relationshipNote}<div class="profile-sections">${workload}${afcHtml}${rolesHtml}${renderTeachingCourses(assignments)}${section('Identity & contact', identity)}${section('Appointment', appointment)}${profile ? section('Specialty & education', professional, true) : ''}${joints}${scope}</div>`;
+    const workload = developer ? renderWorkload(data, academicYear) :
+      window.UCVM_AFC_RECORDS.profileDoe(data.contractDoe, facultyRecord.facultyId, selfMode);
+    const courses = renderTeachingCourses(assignments);
+    const teaching = developer ? rolesHtml + courses :
+      `<section class="section wide" id="profile-teaching" tabindex="-1">
+        <div class="section-title">Teaching Assignments</div>
+        <div id="faculty-doe-worksheet" aria-live="polite">Loading assigned teaching…</div>
+        ${rolesHtml}${courses}
+      </section>`;
+    pane.innerHTML = `<div class="profile-header"><div><div class="profile-name">${esc(facultyName(facultyRecord, facultyRecord.facultyId))}</div><div class="profile-sub">${esc(facultyRecord.email || '')}${facultyRecord.ucid ? ' · UCID ' + esc(facultyRecord.ucid) : ''}</div><div class="badges">${badges}</div>${specialtyHtml}</div>${actions}</div>${relationshipNote}<div class="profile-sections">${developer ? workload + afcHtml + teaching : ''}${section(developer ? 'Identity & contact' : 'Biographical', identity)}${section('Appointment', appointment)}${profile ? section(developer ? 'Specialty & education' : 'Education & Expertise', professional, true) : ''}${joints}${developer ? scope : workload + teaching + afcHtml}</div>`;
     loadDetailDoeWorksheet(facultyRecord.facultyId, academicYear);
     const archiveHost=$('faculty-afc-originals');if(archiveHost){facultyArchive=window.PAWS_AFC_FORMS?.createArchiveController({api:UCVM_PAWS_DATA,host:archiveHost,getUser:()=>currentUser,getFacultyId:()=>selectedId===facultyRecord.facultyId?facultyRecord.facultyId:''});facultyArchive?.load();}
   }
 
-  function renderFacultyAfc(records,facultyId) { return window.UCVM_AFC_RECORDS.profileAfc(records,{selfMode,facultyId,renderPdf:window.PAWS_AFC_FORMS?.documentAction}); }
+  function renderFacultyAfc(records,facultyId) { return window.UCVM_AFC_RECORDS.profileAfc(records,{selfMode,facultyId,developer:developerView(),renderPdf:window.PAWS_AFC_FORMS?.documentAction}); }
 
   function currentAcademicYear() { return text(dashboardSummary?.academicYear || ''); }
   function otherWorkAcademicYear() { return currentAcademicYear() || text(selectedDetail?.academicYear); }
   function doeValue(value) { return number(value) === null ? 'Needs Review' : `${Number(value).toFixed(2)}%`; }
   function loadDetailDoeWorksheet(facultyId, academicYear) {
-    return doeWorksheetView?.loadDetail(facultyId, academicYear, $('faculty-doe-worksheet'), () => String(selectedId || '').toLowerCase() === String(facultyId || '').toLowerCase(), { embedded: true });
+    return doeWorksheetView?.loadDetail(facultyId, academicYear, $('faculty-doe-worksheet'), () => String(selectedId || '').toLowerCase() === String(facultyId || '').toLowerCase(), { embedded: true, profile: !developerView(), officeReview: !selfMode && reviewFacultyId === facultyId });
   }
   function loadDoeList(force = false) { return doeWorksheetView?.loadList(force); }
 
@@ -546,12 +571,11 @@
     location.href='index.html';
   }
   function dashboardAuthFailureMessage(error) { const status = Number(error?.status) || 0, code = String(error?.code || ''); if (status === 503 || code === 'SQL_UNAVAILABLE' || status === 0) return 'Faculty Dashboard is temporarily unavailable. Your sign-in is still active. Refresh this page to retry.'; if (status === 401 || code === 'UNAUTHENTICATED') return 'Your Dashboard session could not be verified. Your sign-in is still active. Refresh this page to retry.'; if (status === 403) return error?.message || 'This account does not have Faculty Dashboard access.'; return error?.message || 'Could not verify Faculty Dashboard access.'; }
-  function setDashboardLoading(loading) { if (!loading) return; const status = $('sync-status'); if (status) status.textContent = 'Loading Dashboard…'; document.querySelectorAll('.kpi-value').forEach(node => { node.textContent = '…'; }); const list = $('result-list'); if (list) list.innerHTML = '<div class="empty">Loading faculty…</div>'; }
-  function markDashboardUnavailable(message) { const status = $('sync-status'); if (status) status.textContent = message; document.querySelectorAll('.kpi-value').forEach(node => { node.textContent = '—'; }); const list = $('result-list'); if (list) list.innerHTML = `<div class="empty">${esc(message)}</div>`; const pane = $('profile-pane'); if (pane) pane.innerHTML = '<div class="empty">Faculty data is currently unavailable.</div>'; }
-  function unique(key) { return [...new Set(faculty.map(row => text(row[key])).filter(Boolean))].sort((a, b) => a.localeCompare(b)); }
+  function setDashboardLoading(loading) { if (!loading) return; const status = $('sync-status'); if (status) status.hidden = false; if (status) status.textContent = 'Loading Dashboard…'; document.querySelectorAll('.kpi-value').forEach(node => { node.textContent = '…'; }); const list = $('result-list'); if (list) list.innerHTML = '<div class="empty">Loading faculty…</div>'; }
+  function markDashboardUnavailable(message) { const status = $('sync-status'); if (status) status.hidden = false; if (status) status.textContent = message; document.querySelectorAll('.kpi-value').forEach(node => { node.textContent = '—'; }); const list = $('result-list'); if (list) list.innerHTML = `<div class="empty">${esc(message)}</div>`; const pane = $('profile-pane'); if (pane) pane.innerHTML = '<div class="empty">Faculty data is currently unavailable.</div>'; }
   function fillSelect(id, values, label) { const element = $(id); if (!element) return; const old = element.value; element.innerHTML = `<option value="">${esc(label)}</option>` + values.map(value => `<option value="${esc(value)}">${esc(value)}</option>`).join(''); if (values.includes(old)) element.value = old; }
-  function searchBlob(row) { return [row.displayName, row.preferredFullName, row.preferredFirstName, row.preferredLastName, row.ucid, row.email, row.rank, row.stream, row.teachingArea, row.professionalCategory, row.reportsToName].filter(present).join(' ').toLowerCase(); }
-  function filteredLookup() { const query = norm($('lookup-search')?.value), rank = $('filter-rank')?.value || ''; return VIEW.sortLookupFaculty(faculty.filter(row => (!query || searchBlob(row).includes(query)) && (!rank || row.rank === rank))); }
+  function searchBlob(row) { return [row.displayName, row.preferredFullName, row.preferredFirstName, row.preferredLastName, row.ucid, row.email, row.rank, rankLabel(row), row.stream, row.teachingArea, row.professionalCategory, row.reportsToName].filter(present).join(' ').toLowerCase(); }
+  function filteredLookup() { const query = norm($('lookup-search')?.value), rank = $('filter-rank')?.value || ''; return VIEW.sortLookupFaculty(faculty.filter(row => (!query || searchBlob(row).includes(query)) && (!rank || rankLabel(row) === rank))); }
   function showToast(message, isError = false) { const node = $('toast'); if (!node) return; node.textContent = String(message || ''); node.classList.toggle('error', isError); node.classList.add('show'); window.setTimeout(() => node.classList.remove('show'), 4500); }
   const facultyDoeEdit = window.UCVM_FACULTY_DOE_EDIT?.create({
     api: UCVM_PAWS_DATA,
@@ -618,6 +642,27 @@
   doePolicyView?.mount($('doe-rules-content'));
   function installSelfModeStyles() { if ($('faculty-self-mode-style')) return; const style = document.createElement('style'); style.id = 'faculty-self-mode-style'; style.textContent = 'body.faculty-self-mode .tabs .tab:not([data-tab="lookup"]):not([data-tab="trainees"]):not([data-tab="availability"]):not([data-tab="other-work"]),body.faculty-self-mode .tabs a,body.faculty-self-mode .kpis,body.faculty-self-mode .summary-source-banner,body.faculty-self-mode #lookup-view > .toolbar,body.faculty-self-mode .result-pane,body.faculty-self-mode #sync-status{display:none!important}body.faculty-self-mode .lookup-grid{display:block;min-height:0}body.faculty-self-mode .profile-pane{width:100%;min-width:0;padding:18px}'; document.head.appendChild(style); }
   function lock(message) { reportsEntry?.clear();officeWorkspace?.sync(null);traineesEntry?.clear(); afcForms?.clear();facultyArchive?.clear();cccReplace?.clear();closeHistory();if($('faculty-history-btn'))$('faculty-history-btn').disabled=true;$('auth-gate').classList.remove('hidden'); $('gate-status').textContent = message; }
+  const profileTabs = window.PAWS_OFFICE_WORKSPACE?.profileTabs?.({document, selectTab});
+  function configureProfileView() {
+    const developer = developerView();
+    profileTabs?.configure(developer, selfMode, dashboardAdmin(currentUser), activeTab);
+    const search = $('lookup-search');
+    const create = $('faculty-create-btn');
+    if (search?.dataset && create) {
+      search.dataset.originalPlaceholder ??= search.placeholder;
+      search.placeholder = developer ? search.dataset.originalPlaceholder : 'Search';
+      search.setAttribute?.('aria-label', 'Search');
+      if (developer) $('lookup-reset').before?.(create);
+      else search.before?.(create);
+      $('lookup-reset').textContent = developer ? 'Reset' : 'Reset Filters';
+    }
+    const lookup = document.querySelector('[data-tab="lookup"]');
+    if (lookup) lookup.textContent = developer ? 'Lookup' : 'Faculty Profile';
+    for (const node of document.querySelectorAll('.headline p, .dashboard-metrics, #summary-load-note')) {
+      node.hidden = !developer;
+    }
+  }
+
   function unlock(profile) { officeWorkspace?.sync(profile);if($('faculty-history-btn'))$('faculty-history-btn').disabled=false;$('auth-gate').classList.add('hidden'); }
   function debounce(fn, wait = 160) { let timer; return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), wait); }; }
 

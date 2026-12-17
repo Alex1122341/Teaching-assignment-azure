@@ -22,6 +22,23 @@
   theme.onclick=()=>{doc.documentElement.classList.toggle('dark');syncTheme();};syncTheme();
   const groups=[{label:'Teaching',entries:[{node:calendar,icon:'▦'},{node:assignments,icon:'≡'}]},{label:'Faculty',entries:[{node:dashboard,icon:'♙'}]}];
   if(admin)groups.push({label:'Administration',entries:[{node:admin,icon:'⚙'}]});
+  const settings = [];
+  if (page === 'faculty' && doc.querySelector('.tabs a[href="password.html"]')) {
+    for (const [id,label] of [['doe-rules-tab','Annual DOE Rule Book'],['reports-tab','Reports'],['','Change Password']]) {
+      const node = id ? doc.createElement('button') : link('password.html', label);
+      if (id) {
+        node.type = 'button';
+        node.textContent = label;
+        node.addEventListener('click', () => {
+          const tab = doc.getElementById?.(id);
+          if (!node.hidden && tab && !tab.classList.contains('hidden')) tab.click();
+        });
+      }
+      node.hidden = true;
+      settings.push({ node, id, icon: '⚙' });
+    }
+    groups.push({ label: 'Settings', entries: settings });
+  }
   const shell=win.PAWS_WORKSPACE_NAVIGATION.mount({document:doc,window:win,header,groups,
    globalNodes:[...(nodes.globalNodes||[doc.querySelector('.top-actions')].filter(Boolean)),theme],
    pageTitle:page==='faculty'?'Faculty Dashboard':'Teaching Assignments',shellClass:'paws-office-shell',
@@ -31,9 +48,88 @@
    const canAssignments=Boolean(access?.canOpenTeachingAssignments(profile)),canDashboard=Boolean(access?.canOpenFacultyDashboard(profile));
    assignments.hidden=!canAssignments;dashboard.hidden=!canDashboard;
    const active=profile?.active===true&&profile.mustChangePassword!==true&&(page==='faculty'?canDashboard:canAssignments);
+   for (const {node,id} of settings) {
+     const tab = id && doc.getElementById?.(id);
+     node.hidden = !active || String(profile?.role).toLowerCase() === 'developer' ||
+       Boolean(id && (!['owner','administrator','admin','adfa_regular','adfa_general'].includes(String(profile?.role).toLowerCase()) ||
+         !tab || tab.classList.contains('hidden')));
+   }
    doc.body.classList.toggle('paws-office-locked',!active);theme.disabled=!active;shell.sync(active);
   }});
   mounted.set(doc,api);api.sync(null);return api;
  }
- return Object.freeze({mount});
+ function profileTabs({document, selectTab}) {
+  const $ = id => document.getElementById(id);
+  // Keep existing tab nodes and their permission checks, event handlers and lazy loaders.
+  let dashboardGroups;
+  function syncDashboardGroups(activeTab) {
+    if (!dashboardGroups) return;
+    const { availability, teaching, review, teachingButton } = dashboardGroups;
+    const inReview = ['doe-list', 'doe-overview'].includes(activeTab);
+    const inTeaching = inReview || ['summary','roles','trainees'].includes(activeTab);
+    availability.hidden = !['availability','afc-records','other-work'].includes(activeTab);
+    teaching.hidden = !inTeaching;
+    review.hidden = !inReview;
+    teachingButton.setAttribute('aria-expanded', String(inTeaching));
+  }
+
+  function groupDashboardTabs(developer, selfMode, canReview, activeTab) {
+    const nav = document.querySelector('nav.tabs');
+    if (!nav?.ownerDocument) return;
+    if (dashboardGroups) {
+      const { original, labels } = dashboardGroups;
+      nav.replaceChildren(...original);
+      for (const [node, label] of labels) node.textContent = label;
+      dashboardGroups = null;
+    }
+    nav.classList.toggle('profile-navigation', !developer);
+    if (developer) return;
+    const original = [...nav.childNodes], labels = new Map();
+    const tab = key => nav.querySelector('[data-tab="' + key + '"]');
+    function rename(key, label) {
+      const node = tab(key);
+      labels.set(node, node.textContent);
+      node.textContent = label;
+      return node;
+    }
+    function group(name) {
+      const row = document.createElement('div');
+      row.className = 'profile-subnav';
+      row.setAttribute('role','group');
+      row.setAttribute('aria-label',name);
+      nav.append(row);
+      return row;
+    }
+    function action(label, run, parent) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = label;
+      button.addEventListener('click', run);
+      parent.append(button);
+      return button;
+    }
+    const availability = group('Availability');
+    const teaching = group('Teaching Assignments');
+    const review = group('DOE Review');
+    const teachingButton = action('Teaching Assignments', () => selectTab(selfMode ? 'trainees' : 'summary'), nav);
+    availability.before(teachingButton);
+    action('Faculty Availability', () => tab('availability').click(), availability);
+    availability.append(rename('afc-records','Absence from Campus Records'), rename('other-work','Other Activities'));
+    teaching.append(tab('summary'), rename('roles','Roles'), rename('trainees','Trainees and Supervision'));
+    action('Teaching and Assigned DOE', () => {
+      selectTab('lookup');
+      const target = $('profile-teaching') || $('lookup-search');
+      target?.focus();
+      target?.scrollIntoView({block:'nearest'});
+    }, teaching);
+    if (!selfMode && canReview) action('DOE Review', () => selectTab('doe-list'), teaching);
+    review.append(rename('doe-list','Faculty list'), rename('doe-overview','Coverage'));
+    dashboardGroups = { original, labels, availability, teaching, review, teachingButton };
+    syncDashboardGroups(activeTab);
+  }
+
+  return {configure: groupDashboardTabs, sync: syncDashboardGroups};
+ }
+ return Object.freeze({mount, profileTabs});
 });

@@ -18,7 +18,8 @@ test('profile places one combined Workload / Contract section first, with summar
     facultyArchive:null,$:id=>id==='profile-pane'?pane:null,esc,present:value=>value!=null&&value!=='',
     facultyName:value=>names.format(value),field:()=>'',section:title=>`<section>${title}</section>`,apiSection:title=>`<section>${title}</section>`,apiTable:()=>'',
     effectiveRoleDoe:()=>({}),renderFacultyAfc:()=>'<section>AFC marker</section>',renderTeachingCourses:()=>'<section>Teaching marker</section>',
-    selfMode:false,currentUser:{},dashboardAdmin:()=>false,facultyAdminWriteEnabled:false,
+    developerView:()=>true,VIEW:require('../frontend/scripts/dashboard-view-model'),
+    selfMode:false,currentUser:{role:'developer'},dashboardAdmin:()=>false,facultyAdminWriteEnabled:false,
     facultyManagement:{actions:()=>'',relationshipWarning:()=>''},...renderer,
     currentAcademicYear:()=> '2026-27',text:value=>String(value??''),
     loadDetailDoeWorksheet:(...args)=>calls.push(args),window:{PAWS_ROLE_PERIODS:{status:()=>({label:'Active'}),summary:()=>''}}

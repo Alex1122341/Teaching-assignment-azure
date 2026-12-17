@@ -211,7 +211,7 @@
     assignedTeachingReserveWithBalance:finite(worksheet?.reserve?.assignedTeachingReserveWithBalance),
     appliedSupervision:applied,withTrainees,unclassified,excluded,legacyTotal:finite(worksheet?.totals?.assignedTeachingDoe),status:worksheet?.status};
 }
-    function renderLookupBreakdown(worksheet) {
+    function renderLookupBreakdown(worksheet, compact = false) {
   const breakdown=buildLookupBreakdown(worksheet);
   const pct=value=>value===null?'Needs Review':formatDoe(value);
   const quantity=item=>{
@@ -224,7 +224,7 @@
     const label=item.key==='visc'&&worksheet.academicYear!=='2026-27'?'VISC Subjects':item.label;
     return `<tr><td>${esc(label)}</td><td>${esc(quantity(item))}</td><td>${item.rows===0?'—':item.needsReview?'Needs Review':esc(pct(item.amount))}</td></tr>`;
   }).join('')}</tbody>`;
-  const table=body=>`<div class="table-wrap"><table class="data-table doe-excel-summary-table"><thead><tr><th>Item</th><th>Quantity</th><th>DOE (%)</th></tr></thead>${body}</table></div>`;
+  const table=body=>`<div class="table-wrap"><table class="data-table doe-excel-summary-table"><thead><tr><th>Item</th><th>Quantity</th><th>${compact ? 'Effective DOE' : 'DOE (%)'}</th></tr></thead>${body}</table></div>`;
   const subtotalRow=(label,value)=>`<tr><th>${esc(label)}</th><td></td><td>${esc(value)}</td></tr>`;
   const reserveBalance=breakdown.assignedTeachingReserveWithBalance;
   const teachingTotals=[
@@ -233,7 +233,7 @@
     subtotalRow('Total (Without Trainees)',pct(breakdown.without))
   ].join('');
   const traineeTotals=[
-    subtotalRow('Training Actual',pct(breakdown.rawSupervision)),
+    subtotalRow(compact ? 'Trainee Actual' : 'Training Actual',pct(breakdown.rawSupervision)),
     subtotalRow('Training Reserve',pct(breakdown.trainingReserve)),
     subtotalRow('Applied Trainee DOE',pct(breakdown.appliedSupervision)),
     subtotalRow('Total + Trainees',pct(breakdown.withTrainees))
@@ -243,12 +243,21 @@
     breakdown.excluded.length?`${breakdown.excluded.length} source line(s) are explicitly Non-Teaching. Teaching-only Total + Trainees is held for review because the existing server reserve may include these sources.`:'',
     breakdown.rawSupervision===null?'Confirmed raw supervision evidence is unavailable.':'',
     breakdown.without===null?'Total (Without Trainees) cannot be finalized until every applicable Teaching source is classified and resolved.':'',
-    breakdown.status!=='calculated'?'The source Worksheet is not fully calculated; use its Needs Review details above.':''
+    breakdown.status!=='calculated'?(compact ? 'Some worksheet values need review.' : 'The source Worksheet is not fully calculated; use its Needs Review details above.'):''
   ].filter(Boolean);
   const breakdownRows = breakdown.groups.slice(0, -1).map(groupRows).join('')
     + `<tbody class="doe-excel-totals">${teachingTotals}</tbody>`
     + groupRows(breakdown.groups.at(-1))
     + `<tbody class="doe-excel-totals">${traineeTotals}</tbody>`;
+  if (compact) {
+    const override = finite(worksheet.target?.overrideDoe);
+    const notice = override === null ? '' : `<p>Office Teaching Target Override · ${esc(pct(override))}</p>`;
+    const review = warnings.length || worksheet.errors?.length ? `<details><summary>Needs Review · View evidence</summary>
+      ${warnings.map(w => `<p>${esc(w)}</p>`).join('')}
+      ${(worksheet.errors || []).map(issue => `<p>${esc(issue.message || issue.code)}</p>`).join('')}</details>` : '';
+    return `<div class="profile-assigned"><h3>Assigned Teaching DOE · ${esc(worksheet.academicYear)}</h3>
+      ${notice}${review}${table(breakdownRows)}</div>`;
+  }
   return `<details class="doe-excel-summary"><summary>Assigned Teaching DOE · Excel-style Breakdown</summary><p class="aux-note">Source: current Faculty DOE Worksheet · ${esc(worksheet.academicYear||'Academic year unavailable')}. Each quantity comes from the linked assignment; no missing quantity is back-calculated from DOE.</p>${table(breakdownRows)}${warnings.length?`<div class="warn-box">${warnings.map(w=>`<p>${esc(w)}</p>`).join('')}</div>`:''}<p class="aux-note">Current saved Worksheet Total Assigned: ${esc(pct(breakdown.legacyTotal))}. This may differ from the classified Teaching subtotal until all legacy and manual sources have an approved Teaching/Non-Teaching classification.</p></details>`;
 }
     function renderWorksheet(worksheet, { embedded = false } = {}) {
@@ -415,7 +424,12 @@
       try {
         const worksheet = await api.doeWorksheet({ facultyId, academicYear });
         if (!panel.isConnected || !isStillSelected()) return;
-        panel.innerHTML = renderWorksheet(worksheet, options);
+        panel.innerHTML = options?.profile
+          ? renderLookupBreakdown(worksheet, true)
+          : renderWorksheet(worksheet, options);
+        if (options?.profile && options.officeReview) {
+          panel.insertAdjacentHTML('beforeend', `<details><summary>Office review worksheet</summary>${renderWorksheet(worksheet, options)}</details>`);
+        }
         bindSourceLinks(panel);
       } catch (error) {
         if (panel.isConnected) panel.innerHTML = `<div class="warn-box" role="alert">DOE Worksheet could not be loaded: ${esc(error.message || 'DOE service unavailable.')}</div>`;

@@ -212,7 +212,7 @@
     faculty=[]; activeFaculty=[]; afcRecords=[]; afcLoaded=false; selectedId=null; dashboardSummary=null; facultyAdminWriteEnabled=false;
     lookupMetrics=null; ++lookupMetricsGeneration; invalidateFacultyDetails();
     for(const key of Object.keys(aggregateCache))aggregateCache[key]=null;
-    for(const id of ['result-list','profile-pane','summary-body','roles-body','doe-overview-body','afc-records-body'])if($(id))$(id).textContent='';
+    for(const id of ['result-list','profile-pane','personal-afc-view','personal-teaching-view','summary-body','roles-body','doe-overview-body','afc-records-body'])if($(id))$(id).textContent='';
   }
 
   function bindUI() {
@@ -233,7 +233,7 @@
     on($('afc-record-form'), 'submit', submitAfcRecord);
     on($('afc-faculty'),'change',()=>afcForms?.facultyChanged());
     on($('profile-pane'),'click',event=>{const button=event.target?.closest?.('[data-afc-document]');if(button)getAfcOriginal?.(button.dataset.afcDocument);});
-    for(const id of ['afc-form-documents','afc-batch-documents'])on($(id),'click',event=>{const button=event.target?.closest?.('[data-afc-document]');if(button)getAfcOriginal?.(button.dataset.afcDocument);});
+    for(const id of ['personal-afc-view','afc-form-documents','afc-batch-documents'])on($(id),'click',event=>{const button=event.target?.closest?.('[data-afc-document]');if(button)getAfcOriginal?.(button.dataset.afcDocument);});
     on($('afc-records-body'), 'click', event => {
       const pdf=event.target?.closest?.('[data-afc-document]');if(pdf)return getAfcOriginal?.(pdf.dataset.afcDocument);
       const attachment = event.target?.closest?.('[data-afc-attach-original]');
@@ -254,13 +254,13 @@
     reviewFacultyId = reviewId;
     if(tabName==='reports'&&!dashboardAdmin(currentUser))return;
     if(activeTab!==tabName)reportsEntry?.clear();
-    if (selfMode&&!['lookup','trainees','availability','other-work'].includes(tabName)) return;
+    if (selfMode&&!['lookup','trainees','availability','other-work','personal-afc','personal-teaching'].includes(tabName)) return;
     if(activeTab!==tabName)otherWorkTab?.clear();
     if(activeTab!==tabName)traineesEntry?.clear();
     activeTab = tabName || 'lookup';
     profileTabs?.sync(activeTab);
     document.querySelectorAll('.tab').forEach(tab => tab.classList.toggle('active', tab.dataset.tab === activeTab));
-    ['lookup','availability','summary','roles','doe-overview','doe-list','doe-rules','afc-records','trainees','other-work','reports'].forEach(name => $(name + '-view')?.classList.toggle('hidden', name !== activeTab));
+    ['lookup','personal-afc','personal-teaching','availability','summary','roles','doe-overview','doe-list','doe-rules','afc-records','trainees','other-work','reports'].forEach(name => $(name + '-view')?.classList.toggle('hidden', name !== activeTab));
     renderActiveTab();
   }
 
@@ -268,6 +268,7 @@
   if(activeTab==='reports')return reportsEntry?.open();
   if(activeTab==='other-work')return otherWorkTab?.open();
   if(activeTab==='availability')return;
+  if(activeTab==='personal-afc'||activeTab==='personal-teaching')return;
   if(activeTab==='trainees')return traineesEntry?.open();
   if (activeTab === 'summary') return loadTeachingSummary();
   if (activeTab === 'roles') return loadRoles();
@@ -312,6 +313,7 @@
   async function loadAfcRecords(force = false) {
     const g=authGeneration;
     const body = $('afc-records-body');
+    if(force && selectedId && !developerView()){invalidateFacultyDetails();profileTabs?.clearRecords();}
     if (!force && afcLoaded) { renderAfcRecords(); return; }
     if (body) body.innerHTML = '<tr><td colspan="9" class="empty">Loading AFC records…</td></tr>';
     try {
@@ -383,7 +385,7 @@
       const haystack = norm([row.facultyName, row.facultyId, row.notes, row.legacyPurpose, row.reason, row.reasonCode].filter(present).join(' '));
       return (!query || haystack.includes(query)) && (!reason || row.reasonCode === reason || (!row.reasonCode && norm(row.reason) === norm(AFC_REASON_LABELS[reason]))) && (!active || String(row.active !== false) === active) && (!source || norm(row.sourceKind || 'manual') === source);
     });
-    body.innerHTML = window.UCVM_AFC_RECORDS.renderRows(rows, { facultyName, canCancel: !selfMode && dashboardAdmin(currentUser) && UCVM_PAWS_DATA.afcCancelWriteEnabled?.() === true, canEdit: afcActions.canEdit(), canApply: afcActions.canApply(), editingKey: afcActions.editingKey(), busy: afcActions.isBusy, canAttachOriginal: canAttachSavedAfc, renderPdf:window.PAWS_AFC_FORMS?.documentAction });
+    body.innerHTML = window.UCVM_AFC_RECORDS.renderRows(rows, { body,developer:developerView(),facultyName, canCancel: !selfMode && dashboardAdmin(currentUser) && UCVM_PAWS_DATA.afcCancelWriteEnabled?.() === true, canEdit: afcActions.canEdit(), canApply: afcActions.canApply(), editingKey: afcActions.editingKey(), busy: afcActions.isBusy, canAttachOriginal: canAttachSavedAfc, renderPdf:window.PAWS_AFC_FORMS?.documentAction });
     document.querySelectorAll('[data-afc-person]').forEach(node => on(node, 'click', () => openFacultyFromAggregate(node.dataset.afcPerson)));
   }
 
@@ -444,7 +446,10 @@
   function renderRoles() {
     const body = $('roles-body'); if (!body) return; const query = norm($('roles-search')?.value), type = $('role-type-filter')?.value || '';
     const rows = (aggregateCache.roles || []).filter(row => (!query || norm(`${facultyName(row, row.facultyId)} ${row.displayName} ${row.roleType} ${row.courseOrSubjectOrRotation} ${row.courseName}`).includes(query)) && (!type || row.roleType === type) && (!$('role-status-filter')?.value || window.PAWS_ROLE_PERIODS.status(row, $('role-as-of')?.value || undefined).key === $('role-status-filter').value));
-    body.innerHTML = rows.map(row => { const doe = effectiveRoleDoe(row); return `<tr><td><button type="button" class="btn-link summary-person" data-summary-person="${esc(row.facultyId)}">${esc(facultyName(row, row.facultyId))}</button></td><td><span class="role-chip">${esc(row.roleType || 'Other')}</span></td><td>${esc(row.courseOrSubjectOrRotation || '—')}</td><td>${esc(row.courseName || '—')}</td><td>${esc(row.details || '—')}</td><td>${esc(window.PAWS_ROLE_PERIODS.status(row, $('role-as-of')?.value || undefined).label)}</td><td>${esc(window.PAWS_ROLE_PERIODS.summary(row))}</td><td>${rolePeriodsEditor.action(row)}</td><td>${formatDoe(doe.mapped)}</td><td>${formatDoe(doe.override)}</td><td>${formatDoe(doe.calculated)}</td><td>${formatDoe(doe.effective)}</td><td>${esc(doe.source || row.doeSource || (doe.effective === null ? 'missing' : 'stored'))}</td><td>${esc(row.doeOverrideReason || '—')}</td><td>${esc(row.specialNotes || '—')}</td></tr>`; }).join('') || '<tr><td colspan="15" class="empty">No role assignments.</td></tr>';
+    if(developerView()) window.PAWS_ROLE_PERIODS.replaceHead(body);
+    body.innerHTML = !developerView() ? window.PAWS_ROLE_PERIODS.table(rows, {
+      effectiveRoleDoe,formatDoe,facultyName,body,asOf:$('role-as-of')?.value||undefined,action:rolePeriodsEditor.action
+    }) : rows.map(row => { const doe = effectiveRoleDoe(row); return `<tr><td><button type="button" class="btn-link summary-person" data-summary-person="${esc(row.facultyId)}">${esc(facultyName(row, row.facultyId))}</button></td><td><span class="role-chip">${esc(row.roleType || 'Other')}</span></td><td>${esc(row.courseOrSubjectOrRotation || '—')}</td><td>${esc(row.courseName || '—')}</td><td>${esc(row.details || '—')}</td><td>${esc(window.PAWS_ROLE_PERIODS.status(row, $('role-as-of')?.value || undefined).label)}</td><td>${esc(window.PAWS_ROLE_PERIODS.summary(row))}</td><td>${rolePeriodsEditor.action(row)}</td><td>${formatDoe(doe.mapped)}</td><td>${formatDoe(doe.override)}</td><td>${formatDoe(doe.calculated)}</td><td>${formatDoe(doe.effective)}</td><td>${esc(doe.source || row.doeSource || (doe.effective === null ? 'missing' : 'stored'))}</td><td>${esc(row.doeOverrideReason || '—')}</td><td>${esc(row.specialNotes || '—')}</td></tr>`; }).join('') || '<tr><td colspan="15" class="empty">No role assignments.</td></tr>';
     document.querySelectorAll('[data-summary-person]').forEach(node => on(node, 'click', () => openFacultyFromAggregate(node.dataset.summaryPerson)));
   }
 
@@ -475,6 +480,7 @@
   }
 
   function renderApiDetail(detail) {
+    if(!developerView())profileTabs?.clearRecords();
     facultyArchive?.clear();facultyArchive=null;
     const pane = $('profile-pane'); if (!pane) return; const data = detail && typeof detail === 'object' ? detail : null; const facultyRecord = data?.faculty && typeof data.faculty === 'object' ? data.faculty : null;
     if (!facultyRecord) { pane.innerHTML = '<div class="empty">Select a faculty member to view their profile.</div>'; return; }
@@ -490,7 +496,7 @@
     const specialty = [profile?.teachingArea, profile?.boardCertification].filter(present);
     const specialtyHtml = specialty.length ? `<div class="specialty-box"><strong>${developer ? 'Specialty / focus:' : 'Expertise / Board Certification'}</strong> ${specialty.map(esc).join(' · ')}</div>` : '';
     const joints = (Array.isArray(data.jointAppointments) ? data.jointAppointments : []).map((joint, index) => section(`Joint appointment ${index + 1}`, field('Home faculty', joint.homeFaculty) + field('Joint faculty', joint.jointFaculty) + field('FTE UCVM', joint.fteUcvm) + field('FTE other faculty', joint.fteOtherFaculty) + field('Expiry date', joint.expiryDate) + field('Notes', joint.notes, true))).join('');
-    const rolesHtml = apiSection(developer ? 'Roles & Appointments' : 'Roles', apiTable(['Role Type', 'Assignment', 'Course Name', 'Details', 'Status', 'Effective periods', 'Mapped DOE', 'Override DOE', 'Calculated DOE', 'Effective DOE', 'Source', 'Override Reason', 'Special Notes'], roles.map(role => { const effective = effectiveRoleDoe(role); return [role.roleType, role.courseOrSubjectOrRotation, role.courseName, role.details, window.PAWS_ROLE_PERIODS.status(role).label, window.PAWS_ROLE_PERIODS.summary(role), formatDoe(effective.mapped), formatDoe(effective.override), formatDoe(effective.calculated), formatDoe(effective.effective), effective.source || role.doeSource, role.doeOverrideReason, role.specialNotes]; })));
+    const rolesHtml = !developer ? window.PAWS_ROLE_PERIODS.table(roles,{effectiveRoleDoe,formatDoe}) : apiSection('Roles & Appointments', apiTable(['Role Type', 'Assignment', 'Course Name', 'Details', 'Status', 'Effective periods', 'Mapped DOE', 'Override DOE', 'Calculated DOE', 'Effective DOE', 'Source', 'Override Reason', 'Special Notes'], roles.map(role => { const effective = effectiveRoleDoe(role); return [role.roleType, role.courseOrSubjectOrRotation, role.courseName, role.details, window.PAWS_ROLE_PERIODS.status(role).label, window.PAWS_ROLE_PERIODS.summary(role), formatDoe(effective.mapped), formatDoe(effective.override), formatDoe(effective.calculated), formatDoe(effective.effective), effective.source || role.doeSource, role.doeOverrideReason, role.specialNotes]; })));
     const afcHtml = renderFacultyAfc(data.afcRecords,facultyRecord.facultyId);
     const scope = section('Identity / appointment metadata', field('Academic year', data.academicYear) + field('Teaching assignments', data.sessionCount) + field('Assignments needing time review', data.checkNeededCount), true);
     const canManage = !selfMode && dashboardAdmin(currentUser) && facultyAdminWriteEnabled;
@@ -505,11 +511,12 @@
       `<section class="section wide" id="profile-teaching" tabindex="-1">
         <div class="section-title">Teaching Assignments</div>
         <div id="faculty-doe-worksheet" aria-live="polite">Loading assigned teaching…</div>
-        ${rolesHtml}${courses}
+        <div data-personal-teaching>${rolesHtml}${courses}</div>
       </section>`;
     pane.innerHTML = `<div class="profile-header"><div><div class="profile-name">${esc(facultyName(facultyRecord, facultyRecord.facultyId))}</div><div class="profile-sub">${esc(facultyRecord.email || '')}${facultyRecord.ucid ? ' · UCID ' + esc(facultyRecord.ucid) : ''}</div><div class="badges">${badges}</div>${specialtyHtml}</div>${actions}</div>${relationshipNote}<div class="profile-sections">${developer ? workload + afcHtml + teaching : ''}${section(developer ? 'Identity & contact' : 'Biographical', identity)}${section('Appointment', appointment)}${profile ? section(developer ? 'Specialty & education' : 'Education & Expertise', professional, true) : ''}${joints}${developer ? scope : workload + teaching + afcHtml}</div>`;
     loadDetailDoeWorksheet(facultyRecord.facultyId, academicYear);
-    const archiveHost=$('faculty-afc-originals');if(archiveHost){facultyArchive=window.PAWS_AFC_FORMS?.createArchiveController({api:UCVM_PAWS_DATA,host:archiveHost,getUser:()=>currentUser,getFacultyId:()=>selectedId===facultyRecord.facultyId?facultyRecord.facultyId:''});facultyArchive?.load();}
+    if(!developer)profileTabs?.showRecords(pane,facultyName(facultyRecord));
+    const archiveHost=$('faculty-afc-originals');if(archiveHost){facultyArchive=window.PAWS_AFC_FORMS?.createArchiveController({api:UCVM_PAWS_DATA,host:archiveHost,linkedRecords:developer?null:data.afcRecords,getUser:()=>currentUser,getFacultyId:()=>selectedId===facultyRecord.facultyId?facultyRecord.facultyId:''});facultyArchive?.load();}
   }
 
   function renderFacultyAfc(records,facultyId) { return window.UCVM_AFC_RECORDS.profileAfc(records,{selfMode,facultyId,developer:developerView(),renderPdf:window.PAWS_AFC_FORMS?.documentAction}); }
@@ -535,7 +542,7 @@
 
   const DOE_PROFILE_RENDERER = window.UCVM_FACULTY_DOE_RENDERER.create({ esc, number, formatDoe, display, effectiveRoleDoe, groupTeachingAssignments });
   const { renderWorkload, renderFacultyBadges, renderTeachingCourses } = DOE_PROFILE_RENDERER;
-  function renderDetailPending(row) { const pane = $('profile-pane'); if (pane) pane.innerHTML = row ? `<div class="empty">Loading ${esc(row.preferredFullName || row.__id)}…</div>` : '<div class="empty">Select a faculty member to view their profile.</div>'; }
+  function renderDetailPending(row) { profileTabs?.clearRecords(); const pane = $('profile-pane'); if (pane) pane.innerHTML = row ? `<div class="empty">Loading ${esc(row.preferredFullName || row.__id)}…</div>` : '<div class="empty">Select a faculty member to view their profile.</div>'; }
   async function selectFacultyDetail(facultyId) {
     const started = typeof performance?.now === 'function' ? performance.now() : 0;
     const id = text(facultyId); if (!id || norm(selectedId) !== norm(id)) return;

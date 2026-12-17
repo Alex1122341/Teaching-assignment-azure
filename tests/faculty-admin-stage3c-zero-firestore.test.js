@@ -316,7 +316,7 @@ test('Z. stored DOE remains authoritative and the browser never recomputes DOE',
   assert.match(pane, /Effective DOE/);
   assert.match(pane, /<td>0\.90%<\/td><td>DOE unavailable<\/td><td>0\.90%<\/td>/, 'stored teaching DOE remains effective when no server calculator result is supplied');
   assert.doesNotMatch(pane, /1\.25%/, 'browser must not derive DOE from legacy rate and quantity');
-  assert.match(pane, /<td>12\.50%<\/td><td>10\.00%<\/td>/, 'roles preserve stored mapped and override DOE');
+  assert.match(pane, /<td>12\.50%<\/td><td>Absolute override · 10\.00%<\/td>/, 'roles preserve stored mapped and override DOE');
   assert.doesNotMatch(ADMIN_SOURCE, /doeRate\s*\*|\*\s*doeQuantity/, 'no browser DOE recomputation');
 });
 

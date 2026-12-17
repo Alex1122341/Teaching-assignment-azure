@@ -66,8 +66,8 @@
     if (!dashboardGroups) return;
     const { availability, teaching, review, teachingButton } = dashboardGroups;
     const inReview = ['doe-list', 'doe-overview'].includes(activeTab);
-    const inTeaching = inReview || ['summary','roles','trainees'].includes(activeTab);
-    availability.hidden = !['availability','afc-records','other-work'].includes(activeTab);
+    const inTeaching = inReview || ['summary','roles','trainees','personal-teaching'].includes(activeTab);
+    availability.hidden = !['availability','afc-records','other-work','personal-afc'].includes(activeTab);
     teaching.hidden = !inTeaching;
     review.hidden = !inReview;
     teachingButton.setAttribute('aria-expanded', String(inTeaching));
@@ -115,9 +115,24 @@
     const teachingButton = action('Teaching Assignments', () => selectTab(selfMode ? 'trainees' : 'summary'), nav);
     availability.before(teachingButton);
     action('Faculty Availability', () => tab('availability').click(), availability);
+    action(selfMode ? 'Absence from Campus Records' : 'Selected faculty records', () => {
+      if (!$('personal-afc-view').querySelector('[data-personal-afc]')) {
+        selectTab('lookup');
+        $('lookup-search')?.focus();
+        return;
+      }
+      selectTab('personal-afc');
+    }, availability);
     availability.append(rename('afc-records','Absence from Campus Records'), rename('other-work','Other Activities'));
     teaching.append(tab('summary'), rename('roles','Roles'), rename('trainees','Trainees and Supervision'));
-    action('Teaching and Assigned DOE', () => {
+    action('Roles and Courses', () => {
+      if ($('personal-teaching-view').querySelector('[data-personal-teaching]')) selectTab('personal-teaching');
+      else {
+        selectTab('lookup');
+        $('lookup-search')?.focus();
+      }
+    }, teaching);
+    action('Assigned Teaching DOE', () => {
       selectTab('lookup');
       const target = $('profile-teaching') || $('lookup-search');
       target?.focus();
@@ -129,7 +144,25 @@
     syncDashboardGroups(activeTab);
   }
 
-  return {configure: groupDashboardTabs, sync: syncDashboardGroups};
+  function clearRecords() {
+    $('personal-afc-view')?.replaceChildren();
+    $('personal-teaching-view')?.replaceChildren();
+  }
+  function showRecords(pane, name) {
+    const courses = pane.querySelector('[data-personal-teaching]');
+    if (courses) {
+      const heading = document.createElement('h2');
+      heading.textContent = name;
+      $('personal-teaching-view').replaceChildren(heading, courses);
+    }
+    const section = pane.querySelector('[data-personal-afc]');
+    if (!section) return;
+    const title = document.createElement('p');
+    title.textContent = name;
+    section.querySelector('h2').after(title);
+    $('personal-afc-view').replaceChildren(section);
+  }
+  return {configure: groupDashboardTabs, sync: syncDashboardGroups, clearRecords, showRecords};
  }
  return Object.freeze({mount, profileTabs});
 });

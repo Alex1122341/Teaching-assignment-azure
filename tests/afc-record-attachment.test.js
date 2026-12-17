@@ -46,3 +46,15 @@ test('authenticated manual AFC client sends only optional original document bind
  await api.createDashboardAfcRecord({facultyId:F,startDate:'2026-11-01',endDate:'2026-11-02',reasonCode:'vacation',documentId:D,actorFirebaseUid:'spoof'});
  assert.equal(body.documentId,D);assert.equal(body.actorFirebaseUid,undefined);
 });
+test('office unlinked archive filters linked IDs across pages, including withdrawn records',async()=>{
+ const host={innerHTML:'',querySelector:()=>null};
+ const api={listAfcForms:async({cursor})=>cursor?{documents:[{documentId:F,fileName:'Unlinked.pdf'}]}:
+   {documents:[{documentId:D,fileName:'AlreadyLinked.pdf'}],nextCursor:'more'}};
+ const c=forms.createArchiveController({api,host,getUser:()=>({uid:'office'}),getFacultyId:()=>F,linkedRecords:[{documentId:D.toUpperCase(),active:false}]});
+ await c.load();
+ assert.doesNotMatch(host.innerHTML,/AlreadyLinked/);
+ assert.match(host.innerHTML,/Load more PDFs/);
+ await c.load(true);
+ assert.match(host.innerHTML,/Unlinked.pdf/);
+ assert.doesNotMatch(host.innerHTML,/AlreadyLinked/);
+});

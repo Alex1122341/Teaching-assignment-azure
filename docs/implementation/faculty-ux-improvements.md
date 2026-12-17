@@ -289,7 +289,7 @@ Product `f48cb4cf473161cdf90a32fda9bc1d777ce84481` from `80fb372d405637539d7f8b0
 
 ## PR6 evidence and release boundaries
 
-Product `85756250a5bf893e9641d4dbd49ea2f4725fb28b` on the PR5 merge `e06d1e69c8862544ef0aeb510e42f0f5ddfe29ce`. Release both through one compatible Hosting build. Keep the current API and its access and write gates.
+Product `848ea065f83e7f9219167d3cb83e2bb7366a76ed` on the PR5 merge `e06d1e69c8862544ef0aeb510e42f0f5ddfe29ce`. Release both through one compatible Hosting build. Keep the current API and its access and write gates.
 
 - R01–R08. Availability opens the personal list or the office records and actions. Select a profile first for the office view of individual records. Compare paged archived IDs with that person's full record detail, including withdrawals. Do not infer linkage from the capped office list. Existing PDF authorization still applies.
 - R09–R18. Teaching Assignments → Roles and Courses displays the selected profile's grouped courses and dated role rows. Office Roles keeps the filters and schedule editor. Each assignment displays one credit across its periods. Absolute overrides include zero and the effective result comes from the existing calculation. Developer retains legacy tables.

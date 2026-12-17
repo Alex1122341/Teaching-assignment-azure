@@ -66,8 +66,8 @@
     if (!dashboardGroups) return;
     const { availability, teaching, review, teachingButton } = dashboardGroups;
     const inReview = ['doe-list', 'doe-overview'].includes(activeTab);
-    const inTeaching = inReview || ['summary','roles','trainees'].includes(activeTab);
-    availability.hidden = !['availability','afc-records','other-work'].includes(activeTab);
+    const inTeaching = inReview || ['summary','roles','trainees','personal-teaching'].includes(activeTab);
+    availability.hidden = !['availability','afc-records','other-work','personal-afc'].includes(activeTab);
     teaching.hidden = !inTeaching;
     review.hidden = !inReview;
     teachingButton.setAttribute('aria-expanded', String(inTeaching));
@@ -83,6 +83,15 @@
       dashboardGroups = null;
     }
     nav.classList.toggle('profile-navigation', !developer);
+    for (const [id, label] of [['personal-teaching-view','Selected teaching assignments'],['personal-afc-view','Personal AFC records']]) {
+      if (developer) { $(id)?.remove(); continue; }
+      if ($(id)) continue;
+      const panel = document.createElement('section');
+      panel.id = id;
+      panel.className = 'panel hidden';
+      panel.setAttribute('aria-label', label);
+      $('afc-records-view')?.before(panel);
+    }
     if (developer) return;
     const original = [...nav.childNodes], labels = new Map();
     const tab = key => nav.querySelector('[data-tab="' + key + '"]');
@@ -115,9 +124,24 @@
     const teachingButton = action('Teaching Assignments', () => selectTab(selfMode ? 'trainees' : 'summary'), nav);
     availability.before(teachingButton);
     action('Faculty Availability', () => tab('availability').click(), availability);
+    action(selfMode ? 'Absence from Campus Records' : 'Selected faculty records', () => {
+      if (!$('personal-afc-view').querySelector('[data-personal-afc]')) {
+        selectTab('lookup');
+        $('lookup-search')?.focus();
+        return;
+      }
+      selectTab('personal-afc');
+    }, availability);
     availability.append(rename('afc-records','Absence from Campus Records'), rename('other-work','Other Activities'));
     teaching.append(tab('summary'), rename('roles','Roles'), rename('trainees','Trainees and Supervision'));
-    action('Teaching and Assigned DOE', () => {
+    action('Roles and Courses', () => {
+      if ($('personal-teaching-view').querySelector('[data-personal-teaching]')) selectTab('personal-teaching');
+      else {
+        selectTab('lookup');
+        $('lookup-search')?.focus();
+      }
+    }, teaching);
+    action('Assigned Teaching DOE', () => {
       selectTab('lookup');
       const target = $('profile-teaching') || $('lookup-search');
       target?.focus();
@@ -129,7 +153,94 @@
     syncDashboardGroups(activeTab);
   }
 
-  return {configure: groupDashboardTabs, sync: syncDashboardGroups};
+  function clearRecords() {
+    $('personal-afc-view')?.replaceChildren();
+    $('personal-teaching-view')?.replaceChildren();
+  }
+  function showRecords(pane, name) {
+    const courses = pane.querySelector('[data-personal-teaching]');
+    if (courses) {
+      const heading = document.createElement('h2');
+      heading.textContent = name;
+      $('personal-teaching-view').replaceChildren(heading, courses);
+    }
+    const section = pane.querySelector('[data-personal-afc]');
+    if (!section) return;
+    const title = document.createElement('p');
+    title.textContent = name;
+    section.querySelector('h2').after(title);
+    $('personal-afc-view').replaceChildren(section);
+  }
+  return {configure: groupDashboardTabs, sync: syncDashboardGroups, clearRecords, showRecords};
  }
  return Object.freeze({mount, profileTabs});
 });
+
+// Rendering only. The appointment editor and its serialization stay independent.
+(() => {
+ 'use strict';
+ if(typeof window==='undefined'||!window.PAWS_ROLE_PERIODS)return;
+ const {periods,status}=window.PAWS_ROLE_PERIODS;
+ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[c]));
+ const startHeading = '<th aria-sort="descending"><button type="button" class="btn-link" data-start-sort>Start ↓</button></th>';
+ const startOrder = (a,b) => String(b.startDate||'').localeCompare(String(a.startDate||''));
+ function table(roles,{effectiveRoleDoe,formatDoe,facultyName,action,asOf,body}){
+  const office=Boolean(body);
+  const headings='<tr>'+(office?'<th>Faculty</th>':'')+'<th>Role</th><th>Course</th>'+startHeading+
+    '<th>End</th><th>Workload Guidelines Credit</th><th>Adjustment</th><th>Effective DOE</th><th>Notes</th><th>Details</th></tr>';
+  const rows=roles.flatMap(role=>{
+    const dates=periods(role);
+    return (dates.length?dates:[{}]).map(period=>({role,...period}));
+  }).sort(startOrder);
+  const credited=new Set();
+  const html=rows.map(({role,startDate,endDate})=>{
+    const doe=effectiveRoleDoe(role);
+    const course=[...new Set([role.courseOrSubjectOrRotation,role.courseName].filter(Boolean))].join(' · ');
+    const key=role.roleAssignmentId||role;
+    const first=!credited.has(key);
+    credited.add(key);
+    const adjustment=doe.override==null?'—':'Absolute override · '+formatDoe(doe.override);
+    const credit=first?`<td>${esc(formatDoe(doe.mapped))}</td><td>${esc(adjustment)}</td><td>${esc(formatDoe(doe.effective))}</td>`:
+      '<td colspan="3">Same role · credit counted once</td>';
+    const notes=[role.doeOverrideReason,role.specialNotes].filter(Boolean).map(esc).join('<br>');
+    const person=office?`<td><button type="button" class="btn-link summary-person" data-summary-person="${esc(role.facultyId)}">${esc(facultyName(role,role.facultyId))}</button></td>`:'';
+    const details=[role.details,role.sourceAllocationStatus,role.doeReviewReason].filter(Boolean).map(esc).join('<br>');
+    return `<tr data-start="${esc(startDate)}">${person}<td>${esc(role.roleType||'Other')}</td>
+      <td>${esc(course||'—')}</td><td>${esc(startDate||'—')}</td><td>${esc(endDate||'—')}</td>${credit}<td>${notes||'—'}</td>
+      <td><details><summary>${esc(status(role,asOf).label)}</summary>${details}
+      <p>Source · ${esc(doe.source)}</p><p>Calculated DOE · ${esc(formatDoe(doe.calculated))}</p>
+      ${first&&action?action(role):''}</details></td></tr>`;
+  }).join('');
+  if(!office) return html?`<section class="section wide"><div class="section-title">Roles</div><div class="table-wrap"><table class="data-table"><thead>${headings}</thead><tbody>${html}</tbody></table></div></section>`:'';
+  replaceHead(body,headings);
+  return html||'<tr><td colspan="10" class="empty">No role assignments.</td></tr>';
+ }
+
+ const originals=new WeakMap();
+ function replaceHead(body,html){
+  const head=body?.closest?.('table')?.tHead;
+  if(!head)return;
+  if(!originals.has(head))originals.set(head,head.innerHTML);
+  head.innerHTML=html||originals.get(head);
+ }
+
+ // Move existing rows, including any open editors, without dropping pending input.
+ function sortStart(button){
+  const table=button.closest('table'),body=table.tBodies[0],header=button.closest('th');
+  const asc=header.getAttribute('aria-sort')!=='ascending';
+  const groups=[];
+  for(const row of Array.from(body.rows)){
+    if(row.hasAttribute('data-start'))groups.push({startDate:row.dataset.start,rows:[row]});
+    else groups.at(-1)?.rows.push(row);
+  }
+  groups.sort((a,b)=>asc?startOrder(b,a):startOrder(a,b));
+  for(const group of groups)body.append(...group.rows);
+  header.setAttribute('aria-sort',asc?'ascending':'descending');
+  button.textContent=asc?'Start ↑':'Start ↓';
+ }
+ if(typeof document!=='undefined')document.addEventListener?.('click',event=>{
+  const button=event.target.closest?.('[data-start-sort]');
+  if(button)sortStart(button);
+ });
+ window.PAWS_RECORD_TABLES=Object.freeze({table,startHeading,startOrder,replaceHead});
+})();

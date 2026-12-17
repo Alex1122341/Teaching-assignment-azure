@@ -154,7 +154,11 @@
     }
     return {submit,isUnconfirmed:()=>unconfirmed};
   }
-  function renderRows(rows,{facultyName,canCancel:allowed=false,canEdit:editAllowed=false,canApply:applyAllowed=false,editingKey='',busy=()=>false,canAttachOriginal=()=>false,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
+  function renderRows(rows,{body,developer=true,facultyName,canCancel:allowed=false,canEdit:editAllowed=false,canApply:applyAllowed=false,editingKey='',busy=()=>false,canAttachOriginal=()=>false,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
+    const view = typeof window !== 'undefined' && window.PAWS_RECORD_TABLES;
+    if (body && view) view.replaceHead(body, developer ? null :
+      '<tr><th>Faculty</th>'+view.startHeading+'<th>End</th><th>Reason</th><th>Notes</th><th>PDF</th><th>Actions</th></tr>');
+    if (!developer) rows = [...rows].sort((a,b)=>text(b.startDate).localeCompare(text(a.startDate)));
     return rows.map(row => {
       const key = `${row.sourceKind}:${row.afcRecordId}`;
       const editable = row.active !== false && /^[0-9a-f]{16}$/i.test(row.versionToken || '');
@@ -182,6 +186,13 @@
       const availability = row.active === false ? 'Withdrawn' : row.reasonCode !== 'special' ? 'Active'
         : row.availability !== 'available' ? 'Unavailable'
           : 'Available' + (Object.values(leave?.confirmedYears || {}).includes(false) ? ' · Pending deduction' : leave?.suspendedIntervals?.length ? ' · Partial adjustment required' : '');
+      if (!developer) {
+        const state = row.active === false || row.reasonCode === 'special' ? `<strong>${esc(availability)}</strong> · ` : '';
+        return `<tr data-start="${esc(row.startDate)}"><td><button type="button" class="btn-link" data-afc-person="${esc(row.facultyId)}">${esc(facultyName(row,'Name unavailable'))}</button></td>
+          <td>${esc(row.startDate || '—')}</td><td>${esc(row.endDate || '—')}</td>
+          <td>${state}${esc(row.reason || row.legacyPurpose || row.reasonCode || '—')}</td>
+          <td>${esc(row.notes || '—')}</td><td>${pdf}</td><td>${action}</td></tr>${editor}${leaveEditor}`;
+      }
       return `<tr><td><button type="button" class="btn-link" data-afc-person="${esc(row.facultyId)}">${esc(facultyName(row, 'Name unavailable'))}</button></td><td>${esc(row.startDate || '—')}</td><td>${esc(row.endDate || '—')}</td><td>${esc(row.reason || row.legacyPurpose || row.reasonCode || '—')}</td><td>${esc(row.notes || row.legacyPurpose || '—')}</td><td>${esc(norm(row.sourceKind) === 'manual' ? 'Manual' : 'Imported')}</td><td>${esc(availability)}</td><td>${pdf}</td><td>${action}</td></tr>${editor}${leaveEditor}`;
     }).join('') || '<tr><td colspan="9" class="empty">No AFC records match the current filters.</td></tr>';
   }
@@ -271,6 +282,19 @@
   function profileAfc(records,{developer=true,selfMode=false,facultyId,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
     // Render only the record set authorized and returned by the detail API.
     if (!Array.isArray(records)) return '';
+    if (!developer) {
+      const rows = [...records].sort((a,b)=>text(b.startDate).localeCompare(text(a.startDate)));
+      const content = rows.map(record => `<tr data-start="${esc(record.startDate)}">
+        <td>${esc(record.startDate || '—')}</td><td>${esc(record.endDate || '—')}</td>
+        <td>${record.active === false ? '<strong>Withdrawn</strong> · ' : ''}${esc(record.reason || record.purpose || record.reasonCode || '—')}</td>
+        <td>${esc(record.notes || record.legacyPurpose || '—')}</td><td>${renderPdf(record)}</td></tr>`).join('');
+      return `<section class="section wide" data-personal-afc><h2 class="section-title">Absence from Campus Records</h2>
+        <div class="table-wrap"><table class="data-table"><thead><tr>
+        <th aria-sort="descending"><button type="button" class="btn-link" data-start-sort>Start ↓</button></th>
+        <th>End</th><th>Reason</th><th>Notes</th><th>PDF</th></tr></thead>
+        <tbody>${content || '<tr><td colspan="5">No records.</td></tr>'}</tbody></table></div>
+        ${selfMode ? '' : '<details><summary>Unlinked Archived PDFs</summary><div id="faculty-afc-originals"></div></details>'}</section>`;
+    }
     const now = new Date();
     const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     const dateOnly = value => /^\d{4}-\d{2}-\d{2}(?:$|T)/.test(text(value)) ? text(value).slice(0, 10) : '';

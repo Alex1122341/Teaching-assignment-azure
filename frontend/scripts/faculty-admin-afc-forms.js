@@ -182,9 +182,9 @@
  function createDocumentDownloader({api,getUser,notify=()=>{},download=savePdf}){
   const busy=new Set();return async id=>{if(!validId(id)||busy.has(id))return;const owner=String(getUser()?.uid||'');if(!owner)return;busy.add(id);try{const file=await api.getAfcFormDocument(id);if(String(getUser()?.uid||'')!==owner)return;download(file,id);notify('AFC PDF downloaded.');}catch(_){if(String(getUser()?.uid||'')===owner)notify('AFC PDF download is unavailable. Verify your current access.',true);}finally{busy.delete(id);}};
  }
- function createArchiveController({api,host,getUser,getFacultyId}){
+ function createArchiveController({api,host,getUser,getFacultyId,linkedRecords}){
   let generation=0,documents=[],cursor=null,message='',busy=false;
-  function render(){host.innerHTML=`<div class="section-title">Archived AFC originals</div><div class="afc-wrap"><p class="aux-note">Original files archived for this faculty member. Unlinked originals may remain when record creation was not completed.</p>${documents.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Uploaded</th><th>PDF</th></tr></thead><tbody>${documents.map(d=>`<tr><td>${esc(d.fileName)}</td><td>${esc(String(d.createdAtUtc||'N/A').slice(0,10))}</td><td>${documentAction(d)}</td></tr>`).join('')}</tbody></table></div>`:'<p>No archived originals.</p>'}${cursor?'<button type="button" class="btn" data-afc-archive-more>Load more PDFs</button>':''}<p role="status">${esc(message)}</p></div>`;const more=host.querySelector('[data-afc-archive-more]');if(more){more.disabled=busy;more.onclick=()=>load(true);}}
+  function render(){host.innerHTML=`${linkedRecords?'':'<div class="section-title">Archived AFC originals</div>'}<div class="afc-wrap"><p class="aux-note">${linkedRecords?'Originals without a matching record for this faculty member.':'Original files archived for this faculty member. Unlinked originals may remain when record creation was not completed.'}</p>${documents.length?`<div class="table-wrap"><table class="data-table"><thead><tr><th>Document</th><th>Uploaded</th><th>PDF</th></tr></thead><tbody>${documents.map(d=>`<tr><td>${esc(d.fileName)}</td><td>${esc(String(d.createdAtUtc||'N/A').slice(0,10))}</td><td>${documentAction(d)}</td></tr>`).join('')}</tbody></table></div>`:(linkedRecords?'<p>No unlinked PDFs on the loaded pages.</p>':'<p>No archived originals.</p>')}${cursor?'<button type="button" class="btn" data-afc-archive-more>Load more PDFs</button>':''}<p role="status">${esc(message)}</p></div>`;const more=host.querySelector('[data-afc-archive-more]');if(more){more.disabled=busy;more.onclick=()=>load(true);}}
   async function load(more=false){
    if(busy)return;
    const g=++generation,u=String(getUser()?.uid||''),f=String(getFacultyId()||'');
@@ -194,7 +194,9 @@
    try{
     const r=await api.listAfcForms({facultyId:f,limit:25,...(more&&cursor?{cursor}:{})});
     if(!current())return;
-    documents=more?[...documents,...r.documents]:r.documents;cursor=r.nextCursor;message='';
+    const linked = new Set((linkedRecords || []).map(row=>String(row.documentId||'').toLowerCase()));
+    const page = r.documents.filter(doc=>!linked.has(String(doc.documentId||'').toLowerCase()));
+    documents=more?[...documents,...page]:page;cursor=r.nextCursor;message='';
    }catch(_){if(current()){documents=[];cursor=null;message='Archived originals could not be loaded. Verify your current access.';}}
    finally{if(g===generation){if(current()){busy=false;render();}else clear();}}
   }

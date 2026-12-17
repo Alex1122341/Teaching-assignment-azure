@@ -132,6 +132,10 @@ function createHarness(overrides = {}) {
   vm.runInNewContext(DOE_WORKSHEET_SOURCE, context, { filename: 'faculty-admin-doe-worksheet.js' });
   vm.runInNewContext(MANAGEMENT_SOURCE, context, { filename: 'faculty-admin-management.js' });
   vm.runInNewContext(read('faculty-role-periods.js'), context);
+  // Load the actual table renderer without mounting the unrelated workspace shell in this minimal DOM.
+  const tables = {PAWS_ROLE_PERIODS: context.window.PAWS_ROLE_PERIODS};
+  vm.runInNewContext(read('office-workspace.js'), {window: tables});
+  context.window.PAWS_RECORD_TABLES = tables.PAWS_RECORD_TABLES;
   vm.runInNewContext(read('faculty-admin-afc-records.js'), context, { filename: 'faculty-admin-afc-records.js' });
   vm.runInNewContext(ADMIN_SOURCE, context, { filename: 'faculty-admin.js' });
   return {
@@ -316,7 +320,7 @@ test('Z. stored DOE remains authoritative and the browser never recomputes DOE',
   assert.match(pane, /Effective DOE/);
   assert.match(pane, /<td>0\.90%<\/td><td>DOE unavailable<\/td><td>0\.90%<\/td>/, 'stored teaching DOE remains effective when no server calculator result is supplied');
   assert.doesNotMatch(pane, /1\.25%/, 'browser must not derive DOE from legacy rate and quantity');
-  assert.match(pane, /<td>12\.50%<\/td><td>10\.00%<\/td>/, 'roles preserve stored mapped and override DOE');
+  assert.match(pane, /<td>12\.50%<\/td><td>Absolute override · 10\.00%<\/td>/, 'roles preserve stored mapped and override DOE');
   assert.doesNotMatch(ADMIN_SOURCE, /doeRate\s*\*|\*\s*doeQuantity/, 'no browser DOE recomputation');
 });
 

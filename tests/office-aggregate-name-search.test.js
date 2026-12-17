@@ -11,13 +11,14 @@ function render(view, rows, query, type = '') {
   nodes.get(view === 'summary' ? 'summary-search' : 'roles-search').value = query;
   nodes.get('role-type-filter').value = type;
   const ctx = {
+    developerView: () => true,
     $: id => nodes.get(id), norm: value => String(value ?? '').trim().toLowerCase(),
     aggregateCache: {teachingSummary: rows, roles: rows}, facultyName: names.format,
     esc: value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;'),
     teachingSummaryDoeStatus: () => ({label: 'Complete', className: '', title: ''}),
     formatDoe: () => 'Not provided', display: value => value ?? 'Not provided',
     facultyManagement: {editAction: () => ''}, effectiveRoleDoe: () => ({}), rolePeriodsEditor: {action: () => ''},
-    window: {PAWS_ROLE_PERIODS: {status: () => ({key: 'active', label: 'Active'}), summary: () => ''}},
+    window: {PAWS_RECORD_TABLES: {replaceHead() {}}, PAWS_ROLE_PERIODS: {status: () => ({key: 'active', label: 'Active'}), summary: () => ''}},
     document: {querySelectorAll: () => []}
   };
   const fn = view === 'summary' ? 'renderTeachingSummary' : 'renderRoles';

@@ -58,66 +58,6 @@
   });
   return {action:r=>canWrite()&&r.facultyResolutionStatus!=='manual_adjustment'?`<button class="btn btn-small" type="button" data-role-period-edit="${esc(r.roleAssignmentId)}">Edit periods</button>`:''};
  }
- const startHeading = '<th aria-sort="descending"><button type="button" class="btn-link" data-start-sort>Start ↓</button></th>';
- const startOrder = (a,b) => String(b.startDate||'').localeCompare(String(a.startDate||''));
- function table(roles,{effectiveRoleDoe,formatDoe,facultyName,action,asOf,body}){
-  const office=Boolean(body);
-  const headings='<tr>'+(office?'<th>Faculty</th>':'')+'<th>Role</th><th>Course</th>'+startHeading+
-    '<th>End</th><th>Workload Guidelines Credit</th><th>Adjustment</th><th>Effective DOE</th><th>Notes</th><th>Details</th></tr>';
-  const rows=roles.flatMap(role=>{
-    const dates=periods(role);
-    return (dates.length?dates:[{}]).map(period=>({role,...period}));
-  }).sort(startOrder);
-  const credited=new Set();
-  const html=rows.map(({role,startDate,endDate})=>{
-    const doe=effectiveRoleDoe(role);
-    const course=[...new Set([role.courseOrSubjectOrRotation,role.courseName].filter(Boolean))].join(' · ');
-    const key=role.roleAssignmentId||role;
-    const first=!credited.has(key);
-    credited.add(key);
-    const adjustment=doe.override==null?'—':'Absolute override · '+formatDoe(doe.override);
-    const credit=first?`<td>${esc(formatDoe(doe.mapped))}</td><td>${esc(adjustment)}</td><td>${esc(formatDoe(doe.effective))}</td>`:
-      '<td colspan="3">Same role · credit counted once</td>';
-    const notes=[role.doeOverrideReason,role.specialNotes].filter(Boolean).map(esc).join('<br>');
-    const person=office?`<td><button type="button" class="btn-link summary-person" data-summary-person="${esc(role.facultyId)}">${esc(facultyName(role,role.facultyId))}</button></td>`:'';
-    const details=[role.details,role.sourceAllocationStatus,role.doeReviewReason].filter(Boolean).map(esc).join('<br>');
-    return `<tr data-start="${esc(startDate)}">${person}<td>${esc(role.roleType||'Other')}</td>
-      <td>${esc(course||'—')}</td><td>${esc(startDate||'—')}</td><td>${esc(endDate||'—')}</td>${credit}<td>${notes||'—'}</td>
-      <td><details><summary>${esc(status(role,asOf).label)}</summary>${details}
-      <p>Source · ${esc(doe.source)}</p><p>Calculated DOE · ${esc(formatDoe(doe.calculated))}</p>
-      ${first&&action?action(role):''}</details></td></tr>`;
-  }).join('');
-  if(!office) return html?`<section class="section wide"><div class="section-title">Roles</div><div class="table-wrap"><table class="data-table"><thead>${headings}</thead><tbody>${html}</tbody></table></div></section>`:'';
-  replaceHead(body,headings);
-  return html||'<tr><td colspan="10" class="empty">No role assignments.</td></tr>';
- }
-
- const originals=new WeakMap();
- function replaceHead(body,html){
-  const head=body?.closest?.('table')?.tHead;
-  if(!head)return;
-  if(!originals.has(head))originals.set(head,head.innerHTML);
-  head.innerHTML=html||originals.get(head);
- }
-
- // Move existing rows, including any open editors, without dropping pending input.
- function sortStart(button){
-  const table=button.closest('table'),body=table.tBodies[0],header=button.closest('th');
-  const asc=header.getAttribute('aria-sort')!=='ascending';
-  const groups=[];
-  for(const row of Array.from(body.rows)){
-    if(row.hasAttribute('data-start'))groups.push({startDate:row.dataset.start,rows:[row]});
-    else groups.at(-1)?.rows.push(row);
-  }
-  groups.sort((a,b)=>asc?startOrder(b,a):startOrder(a,b));
-  for(const group of groups)body.append(...group.rows);
-  header.setAttribute('aria-sort',asc?'ascending':'descending');
-  button.textContent=asc?'Start ↑':'Start ↓';
- }
- if(typeof document!=='undefined')document.addEventListener?.('click',event=>{
-  const button=event.target.closest?.('[data-start-sort]');
-  if(button)sortStart(button);
- });
- window.PAWS_ROLE_PERIODS=Object.freeze({today,periods,status,summary,create,table,startHeading,startOrder,replaceHead});
+ window.PAWS_ROLE_PERIODS=Object.freeze({today,periods,status,summary,create});
 })();
 

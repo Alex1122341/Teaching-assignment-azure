@@ -5,11 +5,12 @@ const afc=require('../frontend/scripts/faculty-admin-afc-records');
 const view=require('../frontend/scripts/dashboard-view-model');
 const window={};
 vm.runInNewContext(fs.readFileSync('frontend/scripts/faculty-role-periods.js','utf8'),{window});
+vm.runInNewContext(fs.readFileSync('frontend/scripts/office-workspace.js','utf8'),{window});
 test('One absolute override per appointment across non-contiguous periods',()=>{
   const role={roleType:'Coordinator',courseOrSubjectOrRotation:'DVM',courseName:'Health',doeMappedValue:7,doeOverrideValue:0,
     effectiveDoe:0,doeOverrideReason:'Annual review',specialNotes:'<sample>',validityPeriods:[
       {startDate:'2025-01-01',endDate:'2025-03-31'},{startDate:'2026-01-01'}]};
-  const html=window.PAWS_ROLE_PERIODS.table([role],{...view});
+  const html=window.PAWS_RECORD_TABLES.table([role],{...view});
   assert.ok(html.indexOf('2026-01-01')<html.indexOf('2025-01-01'));
   assert.equal(html.match(/Absolute override/g)?.length,1);
   assert.equal(html.match(/7.00%/g)?.length,1);

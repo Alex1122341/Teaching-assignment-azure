@@ -155,7 +155,7 @@
     return {submit,isUnconfirmed:()=>unconfirmed};
   }
   function renderRows(rows,{body,developer=true,facultyName,canCancel:allowed=false,canEdit:editAllowed=false,canApply:applyAllowed=false,editingKey='',busy=()=>false,canAttachOriginal=()=>false,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
-    const view = typeof window !== 'undefined' && window.PAWS_ROLE_PERIODS;
+    const view = typeof window !== 'undefined' && window.PAWS_RECORD_TABLES;
     if (body && view) view.replaceHead(body, developer ? null :
       '<tr><th>Faculty</th>'+view.startHeading+'<th>End</th><th>Reason</th><th>Notes</th><th>PDF</th><th>Actions</th></tr>');
     if (!developer) rows = [...rows].sort((a,b)=>text(b.startDate).localeCompare(text(a.startDate)));

@@ -185,6 +185,40 @@
       return `<tr><td><button type="button" class="btn-link" data-afc-person="${esc(row.facultyId)}">${esc(facultyName(row, 'Name unavailable'))}</button></td><td>${esc(row.startDate || '—')}</td><td>${esc(row.endDate || '—')}</td><td>${esc(row.reason || row.legacyPurpose || row.reasonCode || '—')}</td><td>${esc(row.notes || row.legacyPurpose || '—')}</td><td>${esc(norm(row.sourceKind) === 'manual' ? 'Manual' : 'Imported')}</td><td>${esc(availability)}</td><td>${pdf}</td><td>${action}</td></tr>${editor}${leaveEditor}`;
     }).join('') || '<tr><td colspan="9" class="empty">No AFC records match the current filters.</td></tr>';
   }
+  function profilePercent(value) {
+    if (value == null || String(value).trim() === '') return 'Not Recorded';
+    return Number.isFinite(Number(value)) ? Number(value).toFixed(2) + '%' : 'Needs Review';
+  }
+
+  function allocationTable(data) {
+    const review = data.pending?.length || data.flags?.length;
+    const rows = doeCategories.map(key => {
+      const label = key[0].toUpperCase() + key.slice(1);
+      const original = profilePercent(data.originalDoe?.[key]);
+      const adjustment = data.deductionDoe ? profilePercent(data.deductionDoe[key]) : 'N/A';
+      const effective = review ? 'Needs Review' : data.effectiveDoe ? profilePercent(data.effectiveDoe[key]) : 'N/A';
+      return `<tr><th scope="row">${label}</th><td>${original}</td><td>${adjustment}</td><td>${effective}</td></tr>`;
+    }).join('');
+    return `<div class="table-wrap"><table class="data-table profile-allocation">
+      <thead><tr><th>DOE Category</th><th>DOE Letter</th><th>Adjustment (Special Leave only)</th><th>Effective</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${review ? '<p class="warn-box">Needs Review · Check the Special Leave records.</p>' : ''}`;
+  }
+
+  function profileDoe(contract, facultyId, selfMode) {
+    const items = contract?.allocations || [];
+    const originalDoe = { teaching: contract?.teachingDoe };
+    for (const item of items) {
+      if (['research','service'].includes(item.categoryCode)) originalDoe[item.categoryCode] = item.allocationDoe;
+    }
+    const other = items.filter(item => !doeCategories.includes(item.categoryCode));
+    const supplementary = other.length ? `<details><summary>Other allocations · ${esc(contract?.academicYear || '')}</summary>
+      ${other.map(item => `<p>${esc(String(item.categoryCode).replace(/_/g,' '))} · ${profilePercent(item.allocationDoe)}</p>`).join('')}</details>` : '';
+    const dated = selfMode ? '' : specialLeaveProfile(facultyId, true);
+    const fallback = allocationTable({originalDoe}) + '<p class="aux-note">N/A · Date-specific leave evaluation unavailable.</p>';
+    return `<section class="section wide profile-doe"><div class="section-title">Distribution of Effort (DOE)</div>
+      ${dated || fallback}${supplementary}</section>`;
+  }
+
   async function showEffectiveLeave(api, date) {
     const panel = date.closest('[data-leave-faculty]');
     const host = panel?.querySelector('[data-leave-summary]');
@@ -197,12 +231,17 @@
     try {
       const data = await api.specialLeaveEvaluation(panel.dataset.leaveFaculty, selected);
       if (!current()) return;
+      if (panel.dataset.profileDoe === 'true') {
+        host.innerHTML = `<p>${esc(data.academicYear)}</p>` + allocationTable(data);
+        if (data.flags?.length) host.insertAdjacentHTML('beforeend', `<details><summary>Review details</summary>${data.flags.map(esc).join(' · ')}</details>`);
+      } else {
       const row = (label, ...values) => `<tr><th scope="row">${esc(label)}</th>${values.map(value => '<td>'+esc(amount(value))+'</td>').join('')}</tr>`;
       const rows = row('FTE',data.originalFte,data.deductionFte,data.effectiveFte) +
         doeCategories.map(key => row(key[0].toUpperCase()+key.slice(1)+' DOE',data.originalDoe[key],data.deductionDoe[key],data.effectiveDoe[key])).join('');
       const flags = data.flags.map(flag => flag==='FTE_DOE_MISMATCH' ? 'Contract FTE / DOE mismatch' : flag);
       host.innerHTML = `<p class="aux-note">${esc(data.academicYear)} · ${data.availability==='available'?'Available':'Unavailable'}${flags.length?' · '+flags.map(esc).join(' · '):''}</p>
         <div class="table-wrap"><table class="data-table"><thead><tr><th>Category</th><th>Original</th><th>Deduction</th><th>Effective</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+      }
       if (data.applied?.length && data.effectiveDoe.teaching != null) {
         const worksheet = await api.doeWorksheet?.({ facultyId:panel.dataset.leaveFaculty, academicYear:data.academicYear }).catch(() => null);
         const assigned = worksheet?.totals?.assignedTeachingDoe;
@@ -214,7 +253,7 @@
       if (current()) host.textContent = 'Effective FTE and DOE could not be loaded.';
     }
   }
-  function specialLeaveProfile(facultyId) {
+  function specialLeaveProfile(facultyId, compact = false) {
     const api = typeof window !== 'undefined' && window.UCVM_PAWS_DATA;
     if (!facultyId || api?.afcSpecialLeaveEnabled?.() !== true) return '';
     const today = leaveAsOfDate || calgaryToday();
@@ -222,11 +261,14 @@
       const date = document.querySelector('[data-leave-as-of]');
       if (date?.closest('[data-leave-faculty]')?.dataset.leaveFaculty === facultyId) showEffectiveLeave(api,date);
     },0);
+    if (compact) return `<div data-profile-doe="true" data-leave-faculty="${esc(facultyId)}">
+      <label class="field">As of Date <input class="input" type="date" data-leave-as-of value="${esc(today)}"></label>
+      <div data-leave-summary aria-live="polite"></div></div>`;
     return `<section class="section wide" data-leave-faculty="${esc(facultyId)}"><div class="section-title">Special Leave · Effective FTE / DOE</div>
       <label class="field">As of date <input class="input" type="date" data-leave-as-of value="${esc(today)}"></label>
       <div data-leave-summary aria-live="polite"></div></section>`;
   }
-  function profileAfc(records,{selfMode=false,facultyId,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
+  function profileAfc(records,{developer=true,selfMode=false,facultyId,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
     // Render only the record set authorized and returned by the detail API.
     if (!Array.isArray(records)) return '';
     const now = new Date();
@@ -241,7 +283,7 @@
       const values=[record.startDate,record.endDate,status,record.reason||record.reasonCode||record.purpose,record.notes||record.legacyPurpose,record.sourceKind||'Source unavailable'];return '<tr>'+values.map(v=>'<td>'+esc(v??'—')+'</td>').join('')+'<td>'+renderPdf(record)+'</td></tr>';
     }).join('')+'</tbody></table></div>':'<div class="afc-none">No records in this group.</div>';
     const fold = (label, rows, open = false) => `<details class="afc-fold" ${open ? 'open' : ''}><summary><span>${label}</span><span>${rows.length} record${rows.length === 1 ? '' : 's'}</span></summary>${table(rows)}</details>`;
-    return (selfMode ? '' : specialLeaveProfile(facultyId)) + `<section class="section wide"><div class="section-title">Away from Campus · Availability & HR Archive</div><div class="afc-wrap">${fold('Current / Upcoming', upcoming, true)}${fold('Past / Withdrawn · HR Archive', past)}<div class="afc-privacy">${selfMode ? 'Your private Away from Campus / availability records.' : 'Confidential availability and HR records. Detailed reasons follow your Dashboard permissions.'} PDF: N/A means no original was archived, including legacy records.</div></div></section><section id="faculty-afc-originals" class="section wide"></section>`;
+    return (selfMode || !developer ? '' : specialLeaveProfile(facultyId)) + `<section class="section wide"><div class="section-title">${developer ? 'Away from Campus' : 'Absence from Campus'} · Availability & HR Archive</div><div class="afc-wrap">${fold('Current / Upcoming', upcoming, true)}${fold('Past / Withdrawn · HR Archive', past)}<div class="afc-privacy">${selfMode ? (developer ? 'Your private Away from Campus / availability records.' : 'Your private Absence from Campus records.') : 'Confidential availability and HR records. Detailed reasons follow your Dashboard permissions.'} PDF: N/A means no original was archived, including legacy records.</div></div></section><section id="faculty-afc-originals" class="section wide"></section>`;
   }
 
   function createActions({api,facultyName,canCancel,canEdit=()=>false,getRecords,render,refresh,refreshRecords,notify,confirm}) {
@@ -348,5 +390,5 @@
     }
     return null;
   }
-  return Object.freeze({updateWriteControls,createSingleActions,renderRows,profileAfc,createActions,facultyLabel,resolveFaculty});
+  return Object.freeze({updateWriteControls,createSingleActions,renderRows,profileAfc,profileDoe,allocationTable,createActions,facultyLabel,resolveFaculty});
 });

@@ -263,5 +263,18 @@ function lookupMetricsText(facultyId,metrics,today=campusToday()) {
       collator.compare(a.preferredFullName || '', b.preferredFullName || '') ||
       String(a.facultyId).localeCompare(String(b.facultyId)));
   }
-  return { groupTeachingAssignments, teachingDoeEvidence, effectiveRoleDoe, summarizeDoe, formatDoe, normalizeCurriculumYear, campusToday, lookupUpcomingAfc, lookupRemainingDoe, fetchLookupMetrics, lookupMetricsText, sortLookupFaculty };
+  function profileLabels(row, developer = false) {
+    const { rank, stream } = row;
+    if (developer) return { rank, stream };
+    const key = String(stream || '').toLowerCase().replace(/[\s_-]+/g, '');
+    if (key === 'teaching' || key === 'teachingfocused') {
+      const base = String(rank || '').trim().replace(/(\s*\(teaching\))+$/i, '');
+      const professor = /^(?:(?:assistant|associate)\s+)?professor$/i.test(base);
+      return { rank: professor ? base + ' (Teaching)' : rank, stream: 'Teaching-Focused' };
+    }
+    const research = ['teachingandresearch', 'teaching&research'].includes(key);
+    return { rank, stream: research ? 'Teaching & Research' : stream };
+  }
+
+  return { profileLabels, groupTeachingAssignments, teachingDoeEvidence, effectiveRoleDoe, summarizeDoe, formatDoe, normalizeCurriculumYear, campusToday, lookupUpcomingAfc, lookupRemainingDoe, fetchLookupMetrics, lookupMetricsText, sortLookupFaculty };
 });

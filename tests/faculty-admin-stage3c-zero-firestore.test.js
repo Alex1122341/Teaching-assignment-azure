@@ -323,8 +323,21 @@ test('Z. stored DOE remains authoritative and the browser never recomputes DOE',
 // ===========================================================================
 // 77–83: canonical detail rendering
 // ===========================================================================
-test('77–83. the canonical API detail renders profile, joint appointments, roles, AFC and teaching', async () => {
+test('Standard profile simplifies labels and preserves teaching, roles and AFC', async () => {
   const h = await drive();
+  await h.clickRow('f-1');
+  const pane = h.byId('profile-pane').innerHTML;
+  assert.match(pane, /Education (?:&|&amp;) Expertise/);
+  assert.match(pane, /Biographical/);
+  assert.doesNotMatch(pane, /HR name source|Record type|Prior years experience|Identity . appointment metadata/i);
+  assert.match(pane, /Renewal pending/);
+  assert.match(pane, /VETM 300/);
+  assert.match(pane, new RegExp(AFC_PURPOSE));
+  assert.match(pane, /VETM 101/);
+});
+
+test('77–83. Developer detail preserves profile, joint appointments, roles, AFC and teaching', async () => {
+  const h = await drive({currentUser: () => ({...ADMIN_PROFILE, role: 'developer'})});
   await h.clickRow('f-1');
   const pane = h.byId('profile-pane').innerHTML;
   assert.match(pane, /Specialty (?:&|&amp;) education/i, '77');

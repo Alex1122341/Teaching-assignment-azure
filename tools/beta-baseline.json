@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "af4f109d175aa66d4c04f14d7512c13988896e44",
+  "sourceCommit": "95195a878b12748a160400fd127a48d0be5d6a54",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -84,12 +84,12 @@
     "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
-    "timetable.js": "ca4cf084cb04146def1ebbdfb2480581c1cedd3ea59984eeed5caa31156d3af4",
+    "timetable.js": "a9941e190102697b5ba73f4094d768cca8aa0c6c3da6f795a0ac322345e4ff97",
     "user-management.css": "200ab53fe4350f6a86fb9951e794551b3208ce55aa2dee436ef9dd5a4b24fde4",
     "user-management.html": "a34085d50cedd2433a89bcc92dcfaafa206d94c4f6632f7ef329c438aac78d7a",
     "user-management.js": "ee13371b43243b55ef304e4dacb9f863692279222a11e94bba0cd609793eac73",
     "workspace-navigation.js": "77f8e2919a713208c6dcbdd8118af0b2a49583db7fba9e1ab88e71b5cd57f55e",
-    "workspace-tasks.js": "c21ed494f54705bd15f39e516637d2681365071214d372244eade0ad04ff6503",
+    "workspace-tasks.js": "694165222a81945afac560600cf0f832506ea9e4fd4f177e9bc96ec5df51319e",
     "workspace.css": "8c7b7e3f3aa604d1e1f0acc37a496dd3cd7a47d3e34eca291d9dfd9ba3140219"
   }
 }

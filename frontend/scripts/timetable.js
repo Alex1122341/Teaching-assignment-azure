@@ -2442,7 +2442,7 @@
           closeModal();
           setAppLocked(true);
         }
-        currentUser=null;sessions=[];renderedSessions=[];bulkRows=[];canonicalWriteFaculty=[];
+        currentUser=null;window.PAWS_DVM_CALENDAR?.sync(null);sessions=[];renderedSessions=[];bulkRows=[];canonicalWriteFaculty=[];
         selectionMode=false;reviewingSelection=false;sessionSelection.clear();selectedSessionOriginals.clear();selectionDoeState.clear();
         sessionCache.clear();sessionRangeLoads.clear();sessionDateLoads.clear();invalidateAllSessions();
         unsubscribeFacultyDirectory();currentFacultyRecord=null;currentFacultyLoading=null;currentFacultyLoadingKey='';
@@ -2806,6 +2806,7 @@
     $('swap-inbox-btn').onclick=()=>window.PAWS_SWAP?.openQueue();
     window.PAWS_SWAP?.syncUser();
     window.PAWS_TASKS?.sync();
+    window.PAWS_DVM_CALENDAR?.sync(currentUser);
     $('teaching-assignments-btn').classList.toggle('hidden', !window.UCVM.canOpenTeachingAssignments(currentUser));
     $('cal-admin-menu').classList.toggle('hidden',!showAdminTools);
     $('afc-request-btn').classList.toggle('hidden', !(canEdit() || roleIsFaculty(currentUser)));

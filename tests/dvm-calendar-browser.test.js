@@ -1,0 +1,43 @@
+'use strict';
+const test=require('node:test'), assert=require('node:assert/strict');
+const {resolve}=require('node:path');
+const {readFileSync}=require('node:fs');
+const tools=process.env.PAWS_UI_PLAYWRIGHT_MODULE;
+test('Owner can isolate the Lab / DVM table, switch back without losing PAWS filters, and sign out safely',{skip:!tools},async t=>{
+ const {chromium}=require(tools);
+ const b=await chromium.launch(process.env.PAWS_UI_BROWSER_PATH?{executablePath:process.env.PAWS_UI_BROWSER_PATH,args:['--no-sandbox']}:{channel:'chrome'});
+ t.after(()=>b.close());const page=await b.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const html=readFileSync(resolve(__dirname,'../frontend/pages/index.html'),'utf8');
+ const sourceControls=html.match(/<div id="paws-calendar-source-bar"[^]*?<\/div>\s*<section id="paws-dvm-calendar"[^]*?<\/section>/)?.[0];
+ assert.ok(sourceControls,'PAWS must include the Calendar selector and isolated source panel');
+ await page.setContent(sourceControls+`<div class="cal-toolbar"><label>Original filter <input value="Working"></label></div>
+  <div id="cal-card">Original PAWS row</div><aside id="workspace-tasks">Original PAWS task</aside>`);
+ await page.addStyleTag({path:resolve(__dirname,'../frontend/styles/workspace.css')});
+ const original=page.locator('#cal-card'), tasks=page.locator('#workspace-tasks'), filter=page.getByLabel('Original filter');
+ await filter.fill('My Teaching');
+ assert.equal(await original.isVisible(),true);
+ await page.evaluate(()=>{
+  window.requests=[];window.fails=false;window.PAWS_SUPPORT={contextId:()=>''};
+  const date=new Date().toLocaleDateString('en-CA',{timeZone:'America/Edmonton'});
+  const y=Number(date.slice(0,4))-(Number(date.slice(5,7))<5?1:0);
+  window.fake={checkedAt:new Date().toISOString(),rows:[{id:'1',date,academicYear:y+'-'+String(y+1).slice(-2),start:'09:00',end:'10:00',timeValid:true,course:'Synthetic',type:'LEC',topic:'Example',suggestions:['Suggested Demo']} ]};
+  window.UCVM_PAWS_DATA={dvmCalendar:async p=>{window.requests.push(Boolean(p?.refresh));if(window.fails)throw Error('offline');return window.fake;}};
+ });
+ await page.addScriptTag({path:resolve(__dirname,'../frontend/scripts/dvm-calendar.js')});
+ await page.evaluate(()=>window.PAWS_DVM_CALENDAR.sync({uid:'f1',role:'faculty'}));assert.deepEqual(await page.evaluate(()=>window.requests),[]);
+ const panel=page.locator('#paws-dvm-calendar'), select=page.getByLabel('Calendar',{exact:true});
+ await page.evaluate(()=>window.PAWS_DVM_CALENDAR.sync({uid:'a1',role:'adfa_general'}));
+ await select.waitFor({state:'visible'});assert.equal(await select.inputValue(),'paws');
+ assert.equal(await panel.isVisible(),false);assert.equal(await original.isVisible(),true);
+ await select.selectOption('dvm');
+ await panel.waitFor({state:'visible'});assert.equal(await select.inputValue(),'dvm');assert.match(await panel.innerText(),/Suggested Demo/);
+ assert.equal(await original.isVisible(),false);assert.equal(await tasks.isVisible(),false);
+ await select.selectOption('paws');assert.equal(await panel.isVisible(),false);
+ assert.equal(await panel.locator('tbody tr').count(),0);assert.equal(await original.isVisible(),true);
+ assert.equal(await tasks.isVisible(),true);assert.equal(await filter.inputValue(),'My Teaching');
+ await select.selectOption('dvm');assert.equal(await panel.isVisible(),true);
+ await page.evaluate(()=>{window.fails=true;});await page.getByRole('button',{name:'Refresh source'}).click();
+ await page.getByText(/Could not refresh/).waitFor();assert.match(await panel.innerText(),/Suggested Demo/);
+ await page.evaluate(()=>window.PAWS_DVM_CALENDAR.sync(null));assert.equal(await panel.isVisible(),false);assert.equal(await panel.locator('tbody tr').count(),0);
+ assert.deepEqual(await page.evaluate(()=>window.requests),[false,true]);assert.deepEqual(errors,[]);
+});

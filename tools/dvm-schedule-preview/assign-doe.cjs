@@ -4,8 +4,10 @@ const {validateVersionedLink}=require('./link-review.cjs');
 // Isolated command contract. Production storage must implement the
 // transaction, active Faculty validation and receipt checks as a single
 // authenticated PAWS operation. No delivery service belongs to this module.
-function createAssignCommands({readLinked,commitWorkingAndDoe}){
- if(typeof readLinked!=='function'||typeof commitWorkingAndDoe!=='function')throw Error('Local PAWS dependencies required');
+// The adapter authorizes the actor before work(), scopes receipts to that
+// actor, and serializes lookup, linked-row checks and the atomic write.
+function createAssignCommands({withWorkingTransaction}){
+ if(typeof withWorkingTransaction!=='function')throw Error('Local PAWS transaction required');
  return Object.freeze({
   async assign({commandId,sourceId,assignments}={}){
    if(typeof commandId!=='string'||!commandId.trim()||commandId.length>128||
@@ -17,11 +19,19 @@ function createAssignCommands({readLinked,commitWorkingAndDoe}){
     const facultyId=row.facultyId.trim(),teachingRole=row.teachingRole.trim();
     if(used.has(facultyId))throw Error('Duplicate PAWS Faculty');
     used.add(facultyId);return {facultyId,teachingRole};
-   }).sort((a,b)=>a.facultyId.localeCompare(b.facultyId));
-   const {source,paws,link}=await readLinked(sourceId)||{};
-   const bound=validateVersionedLink(link,source,paws);
-   if(bound.sourceId!==sourceId)throw Error('Unexpected linked session');
-   return commitWorkingAndDoe({commandId,...bound,assignments:normalized});
+   }).sort((a,b)=>a.facultyId<b.facultyId?-1:a.facultyId>b.facultyId?1:0);
+   const intent=JSON.stringify({sourceId,assignments:normalized});
+   return withWorkingTransaction(async tx=>{
+    const receipt=await tx.findReceipt(commandId);
+    if(receipt){
+     if(receipt.intent!==intent)throw Error('Replay conflict');
+     return receipt.result;
+    }
+    const {source,paws,link}=await tx.readLinked(sourceId)||{};
+    const bound=validateVersionedLink(link,source,paws);
+    if(bound.sourceId!==sourceId)throw Error('Unexpected linked session');
+    return tx.commitWorkingAndDoe({commandId,...bound,assignments:normalized},intent);
+   });
   }
  });
 }

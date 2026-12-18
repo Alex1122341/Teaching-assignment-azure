@@ -16,7 +16,7 @@ function harness(){
   renderWeekControls:()=>{},syncWeekUI:()=>{},refreshSessionScope:async()=>true
  };
  vm.createContext(context);
- vm.runInContext(`let currentUser={uid:'synthetic-a'},listAcademicYear='2026-27';let allSessionsCache=null,allSessionsOwnerUid='',allSessionsLoading=null,allSessionsLoadingUid='',allSessionsLoadGeneration=0;const sessionCache=new Map();${sourceFunction('timetable.js','fullSessionCacheForUser')}\n${sourceFunction('timetable.js','ensureAllSessions')}\n${source.slice(source.indexOf('window.PAWS_TASKS?.configure('),source.indexOf('pageDataSubscribers.add(()=>{window.PAWS_TASKS?.refresh();'))}`,context);
+ vm.runInContext(`let currentUser={uid:'synthetic-a'},listAcademicYear='2026-27';let allSessionsCache=null,allSessionsOwnerUid='',allSessionsLoading=null,allSessionsLoadingUid='',allSessionsLoadGeneration=0;const sessionCache=new Map();${sourceFunction('timetable.js','fullSessionCacheForUser')}\n${sourceFunction('timetable.js','ensureAllSessions')}\n${sourceFunction('timetable.js','openTaskSession')}\n${source.slice(source.indexOf('window.PAWS_TASKS?.configure('),source.indexOf('pageDataSubscribers.add(()=>{window.PAWS_TASKS?.refresh();'))}`,context);
  return {state,context};
 }
 test('real Tasks timetable adapter refreshes cached scope and opens current or newly created sessions',async()=>{

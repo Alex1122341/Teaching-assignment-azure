@@ -3,7 +3,7 @@
  const showFaculty=value=>root.PAWS_FACULTY_NAME?.format(value)||String(value||'');
  const TYPES={instructor_overlap:'Instructor overlap',afc_unavailable:'Unavailable',duplicate_assignment:'Duplicate assignment',duplicate_session_assignment:'Duplicate session assignment',invalid_schedule:'Invalid schedule',missing_schedule:'Missing schedule',calendar_activity_overlap:'Working activity overlap',calendar_time_unknown:'Working time not provided'};
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let panel,button,sizeButton,adapter,maximized=false,dockedScroll=0,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
+ let panel,button,sizeButton,controlsButton,controls,adapter,maximized=false,dockedScroll=0,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
  let tasks=[],navigation=[],requests=[],total=0,nextCursor=null,errors=[],notice='',loading=false,reviewBusy=false,facets={faculty:[],courses:[]};
  let sourceRows=null, sourceNotes=[];
  const currentOwner=()=>adapter?.identity?.()||String(Boolean(adapter?.hasUser()));
@@ -16,6 +16,10 @@
   }catch(_){}
   return !root.matchMedia('(max-width: 800px)').matches;
  }
+ function setControlsExpanded(value){
+  controlsButton.setAttribute('aria-expanded',String(value));
+  controls.hidden=!value;
+ }
  function setMaximized(value){
   if(maximized===value)return;
   const list=panel.querySelector('.workspace-task-list');
@@ -25,6 +29,7 @@
   const label=value?'Restore tasks panel':'Expand tasks to full screen';
   sizeButton.setAttribute('aria-label',label);
   sizeButton.textContent=value?'Restore':'Full screen';
+  setControlsExpanded(!value);
   list.scrollTop=dockedScroll;
  }
  function toggle(open,{remember=false}={}){
@@ -50,8 +55,12 @@
  }
  function card(task){
   const reviewed=task.reviewStatus==='Reviewed',status=reviewed?(task.severity==='Conflict'?'Reviewed · Conflict remains':'Reviewed · Issue remains'):'Unreviewed';
-  const related=(task.relatedSessions||[]).map(session=>`<div class="workspace-conflict-reference"><small>${esc([session.courseCode?'VETM '+session.courseCode:'Course not provided',session.date,session.startTime,session.endTime].filter(Boolean).join(' · '))}</small><button type="button" data-open-session="${esc(session.id)}">Open conflicting session</button></div>`).join('');
-  return `<article class="workspace-task workspace-issue" data-issue-key="${esc(task.issueKey)}"><div class="workspace-issue-badges"><span class="workspace-issue-severity ${task.severity==='Conflict'?'is-conflict':'is-review'}">${esc(task.severity)}</span><span>${esc(status)}</span></div><strong>${esc(TYPES[task.type]||'Schedule issue')}</strong><span>${esc(showFaculty(task.displayName||'Faculty not provided'))} · ${esc(task.courseCode?'VETM '+task.courseCode:'Course not provided')}</span><small>${esc(task.date||'Date not provided')} · ${esc(task.startTime&&task.endTime?task.startTime+'–'+task.endTime:'Time not provided')}</small><div class="workspace-issue-actions"><button type="button" data-open-session="${esc(task.sessionId)}">Open session</button>${task.canReview?`<button type="button" data-review-issue="${esc(task.issueKey)}"${loading||reviewBusy?' disabled':''}>${reviewed?'Reopen review':'Mark reviewed'}</button>`:''}</div>${related}</article>`;
+  const jump=(id,date,start,end)=>id&&date&&start&&end?`<button type="button" data-jump-session="${esc(id)}">Go to block</button>`:'';
+  const related=(task.relatedSessions||[]).map(session=>`<div class="workspace-conflict-reference"><small>${esc([session.courseCode?'VETM '+session.courseCode:'Course not provided',session.date,session.startTime,session.endTime].filter(Boolean).join(' · '))}</small><div class="workspace-issue-actions"><button type="button" data-open-session="${esc(session.id)}">Open conflicting session</button>${jump(session.id,session.date,session.startTime,session.endTime)}</div></div>`).join('');
+  const course=`${showFaculty(task.displayName||'Faculty not provided')} · ${task.courseCode?'VETM '+task.courseCode:'Course not provided'}`;
+  const dateTime=`${task.date||'Date not provided'} · ${task.startTime&&task.endTime?task.startTime+'–'+task.endTime:'Time not provided'}`;
+  const detailsId='paws-task-related-'+esc(task.issueKey);
+  return `<article class="workspace-task workspace-issue" data-issue-key="${esc(task.issueKey)}"><div class="workspace-issue-badges" title="${esc(task.severity+' · '+status)}"><span class="workspace-issue-severity ${task.severity==='Conflict'?'is-conflict':'is-review'}">${esc(task.severity)}</span><span>${esc(status)}</span></div><strong>${esc(TYPES[task.type]||'Schedule issue')}</strong><span class="workspace-issue-person" title="${esc(course)}">${esc(course)}</span><small class="workspace-issue-time" title="${esc(dateTime)}">${esc(dateTime)}</small><div class="workspace-issue-actions workspace-issue-primary"><button type="button" data-open-session="${esc(task.sessionId)}">Open session</button>${jump(task.sessionId,task.date,task.startTime,task.endTime)}${task.canReview?`<button type="button" data-review-issue="${esc(task.issueKey)}"${loading||reviewBusy?' disabled':''}>${reviewed?'Reopen review':'Mark reviewed'}</button>`:''}</div><button type="button" class="workspace-issue-details" data-task-details aria-expanded="false" aria-controls="${detailsId}">Details</button><div class="workspace-issue-related" id="${detailsId}">${related}</div></article>`;
  }
  function render(){
   if(!panel)return;
@@ -67,6 +76,12 @@
   list.innerHTML=messages+(errors.length?'<button type="button" data-retry>Retry</button>':'')+issueCards.join('')+otherCards.join('')+(!loading&&!errors.length&&!issueCards.length&&!otherCards.length?'<p class="workspace-empty">No matching tasks in your authorized scope.</p>':'')+(nextCursor&&mode!=='requests'?`<button type="button" class="workspace-task-more" data-task-more${loading?' disabled':''}>Load more issues</button>`:'');
   list.querySelector('[data-retry]')?.addEventListener('click',()=>refresh());
   list.querySelector('[data-task-more]')?.addEventListener('click',()=>refresh({append:true}));
+  list.querySelectorAll('[data-task-details]').forEach(node=>node.onclick=()=>{
+   const expanded=node.getAttribute('aria-expanded')!=='true';
+   node.setAttribute('aria-expanded',String(expanded));
+   node.closest('[data-issue-key]').classList.toggle('workspace-issue-expanded',expanded);
+  });
+  list.querySelectorAll('[data-jump-session]').forEach(node=>node.onclick=()=>adapter.openSession(node.dataset.jumpSession,{jumpToBlock:true,reveal:()=>toggle(false)}));
   list.querySelectorAll('[data-open-session]').forEach(node=>node.onclick=()=>adapter.openSession(node.dataset.openSession));
   list.querySelectorAll('[data-id]').forEach(node=>node.onclick=()=>node.dataset.kind==='requests'?root.PAWS_SWAP?.openDetail(node.dataset.id):adapter.openSession(node.dataset.id));
   list.querySelectorAll('[data-review-issue]').forEach(node=>node.onclick=()=>review(tasks.find(task=>task.issueKey===node.dataset.reviewIssue)));
@@ -143,9 +158,11 @@
   adapter=options;if(panel)return;
   button=document.createElement('button');button.type='button';button.className='workspace-tool';button.id='workspace-tasks-toggle';button.setAttribute('aria-controls','workspace-tasks');button.textContent='Tasks';document.querySelector('.timetable-top-actions').append(button);
   panel=document.createElement('aside');panel.id='workspace-tasks';panel.className='workspace-tasks';panel.setAttribute('aria-label','Academic-year tasks');
-  panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><div class="workspace-task-view-actions"><button type="button" data-task-size aria-label="Expand tasks to full screen" aria-controls="workspace-tasks">Full screen</button><button type="button" data-close aria-label="Close tasks">×</button></div></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
+  panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><div class="workspace-task-view-actions"><button type="button" data-task-controls aria-controls="paws-task-controls" aria-expanded="true">Search &amp; filters</button><button type="button" data-task-size aria-label="Expand tasks to full screen" aria-controls="workspace-tasks">Full screen</button><button type="button" data-close aria-label="Close tasks">×</button></div></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><div id="paws-task-controls" class="workspace-task-controls"><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details></div><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
   document.body.append(panel);
   sizeButton=panel.querySelector('[data-task-size]');
+  controlsButton=panel.querySelector('[data-task-controls]');controls=panel.querySelector('#paws-task-controls');
+  controlsButton.onclick=()=>setControlsExpanded(controls.hidden);
   sizeButton.onclick=()=>setMaximized(!maximized);
   button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};
   panel.querySelector('[data-close]').onclick=()=>{toggle(false,{remember:true});button.focus();};

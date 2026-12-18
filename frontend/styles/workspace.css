@@ -136,15 +136,48 @@ html.dark .paws-navigation-section [aria-current=page]{background:#432435;color:
 .paws-calendar-shell.workspace-tasks-open .main-view,.paws-calendar-shell.workspace-tasks-open .filter-bar-wrap{margin-right:0}
 .paws-calendar-shell.workspace-tasks-open:not(.paws-tasks-overlay){padding-right:320px}
 .paws-calendar-shell.paws-tasks-overlay .workspace-tasks{box-shadow:-8px 0 24px #14244330}
-.workspace-task-view-actions{display:flex;align-items:center;gap:8px}
-.workspace-task-heading [data-task-size]{border:1px solid var(--workspace-line);border-radius:var(--workspace-radius);color:var(--workspace-ink);min-height:34px;padding:5px 9px;font-size:13px;font-weight:600;white-space:nowrap}
-.workspace-task-heading [data-task-size]:hover{background:var(--workspace-soft)}
+.workspace-task-view-actions{display:flex;align-items:center;gap:6px}
+.workspace-task-heading :is([data-task-size],[data-task-controls]){border:1px solid var(--workspace-line);border-radius:var(--workspace-radius);color:var(--workspace-ink);min-height:30px;padding:4px 8px;font-size:12px;font-weight:600;white-space:nowrap}
+.workspace-task-heading :is([data-task-size],[data-task-controls]):hover{background:var(--workspace-soft)}
+.workspace-tasks [data-task-controls],.workspace-issue-details,.workspace-task-controls[hidden],.workspace-issue-related:empty{display:none}
 body.workspace-tasks-maximized{overflow:hidden}
+.paws-calendar-shell.workspace-tasks-maximized .toast{z-index:3250;pointer-events:none}
 .paws-calendar-shell.workspace-tasks-open.workspace-tasks-maximized:not(.paws-tasks-overlay){padding-right:0}
-.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks{inset:0;width:auto;top:0!important;z-index:3200;border:0;overflow:auto;padding:clamp(14px,3vw,32px);box-shadow:none}
-.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks>*{width:100%;max-width:1100px;margin-inline:auto;box-sizing:border-box}
-.paws-calendar-shell.workspace-tasks-maximized .workspace-task strong{font-size:16px}
-.paws-calendar-shell.workspace-tasks-maximized .workspace-task{font-size:14px}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks{inset:0;width:auto;top:0!important;z-index:3200;border:0;overflow:auto;padding:clamp(10px,1.3vw,22px);box-shadow:none}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks>*{width:100%;max-width:1460px;margin-inline:auto;box-sizing:border-box}
+.workspace-tasks-maximized .workspace-task-heading{align-items:center;gap:6px}
+.workspace-tasks-maximized .workspace-task-heading h2{font-size:18px}
+.workspace-tasks-maximized .workspace-task-caption{margin-block:4px 7px}
+.workspace-tasks-maximized .workspace-task-tabs{margin-top:3px}
+.workspace-tasks-maximized .workspace-task-tabs button{padding:5px 0}
+.workspace-tasks-maximized .workspace-task-controls:not([hidden]){padding-block:5px}
+.workspace-tasks-maximized .workspace-task-controls input[type=search]{max-width:460px;padding:6px 8px}
+.workspace-tasks-maximized .workspace-task-filters{margin-top:5px;max-height:34vh}
+.workspace-tasks-maximized .workspace-task-filters[open]{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:4px 10px}
+.workspace-tasks-maximized .workspace-task-filters[open]>:is(summary,p){grid-column:1/-1}
+.workspace-tasks-maximized .workspace-task-filters label{margin-top:2px}
+.workspace-tasks-maximized :is([data-task-controls],.workspace-issue-details){display:inline-block}
+.workspace-tasks-maximized .workspace-issue{grid-template-columns:minmax(100px,1fr) minmax(100px,.9fr) minmax(120px,1.3fr) minmax(105px,.95fr) auto auto;align-items:center;gap:4px 9px;padding:3px 5px;min-height:34px}
+.workspace-tasks-maximized .workspace-issue :is(.workspace-issue-badges,strong,.workspace-issue-person,.workspace-issue-time),.workspace-tasks-maximized button.workspace-task>*{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-tasks-maximized .workspace-issue-badges{flex-wrap:nowrap}
+.workspace-tasks-maximized .workspace-issue-badges>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.workspace-tasks-maximized .workspace-issue strong{font-size:13px}
+.workspace-tasks-maximized .workspace-issue-actions{flex-wrap:nowrap}
+.workspace-tasks-maximized .workspace-issue :is(.workspace-issue-actions button,.workspace-issue-details){padding:3px 6px;min-height:25px;font-size:11px;white-space:nowrap}
+.workspace-tasks-maximized .workspace-issue-related{grid-column:1/-1}
+.workspace-tasks-maximized .workspace-issue:not(.workspace-issue-expanded) .workspace-issue-related{display:none}
+.workspace-tasks-maximized button.workspace-task{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;align-items:center;gap:8px;min-height:34px;padding:4px 5px}
+.tg-block[tabindex="-1"]:focus{outline:3px solid var(--workspace-focus);outline-offset:-2px;z-index:6}
+@media(max-width:950px){
+ .workspace-tasks-maximized .workspace-issue{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto auto}
+ .workspace-tasks-maximized .workspace-issue>:is(.workspace-issue-badges,.workspace-issue-time),.workspace-tasks-maximized .workspace-issue-primary>button:not([data-jump-session]){display:none}
+ .workspace-tasks-maximized .workspace-issue-expanded>:is(.workspace-issue-badges,.workspace-issue-time){display:block;grid-column:1/-1;white-space:normal}
+ .workspace-tasks-maximized .workspace-issue-expanded>:is(strong,.workspace-issue-person){white-space:normal}
+ .workspace-tasks-maximized .workspace-issue-expanded .workspace-issue-primary{grid-column:1/4;flex-wrap:wrap}
+ .workspace-tasks-maximized .workspace-issue-expanded .workspace-issue-primary>button:not([data-jump-session]){display:inline-block}
+ .workspace-tasks-maximized button.workspace-task{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto}
+ .workspace-tasks-maximized button.workspace-task .workspace-task-topic{display:none}
+}
 .paws-calendar-shell.auth-locked .paws-navigation{display:none!important}
 .paws-calendar-shell .modal-container{z-index:4000}
 .paws-calendar-shell .afc-timetable-panel{z-index:4100}

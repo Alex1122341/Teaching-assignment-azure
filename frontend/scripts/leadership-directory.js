@@ -15,6 +15,52 @@ if(root&&root.document){
  let kind='hicc-cc',academicYear='',data=null,loading=false,loadError=false,generation=0,previousFocus=null;
  const currentUid=()=>{try{return root.firebase?.auth?.().currentUser?.uid||'';}catch(_){return '';}};
  const open_=()=>!overlay.hidden;
+ let tags=[],saving=false,allowTags=false;
+ function renderTags(){
+  for(const tag of new Set(tags.map(row=>row.tag))){
+   const group=tags.filter(row=>row.tag===tag);
+   const members=group.filter(row=>row.member);
+   const panel=doc.createElement('details');
+   const title=doc.createElement('summary');
+   title.textContent=group[0].label+' · Manage faculty tag ('+members.length+')';
+   panel.append(title);
+   const select=doc.createElement('select');
+   select.setAttribute('aria-label','Faculty for '+group[0].label);
+   select.add(new Option('Choose faculty',''));
+   for(const row of group.filter(row=>!row.member)){
+    const duplicate=group.some(other=>other!==row&&other.name===row.name);
+    select.add(new Option(row.name+(duplicate?' · '+row.facultyId.slice(-8):''),row.facultyId));
+   }
+   function action(label,choose){
+    const button=doc.createElement('button');
+    button.type='button';button.textContent=label;button.disabled=saving;
+    button.onclick=async()=>{
+     const row=choose();
+     if(!row||saving||!open_()||!tags.includes(row))return;
+     const token=generation,uid=currentUid();
+     if(!uid||uid!==tagOwner)return;
+     saving=true;button.disabled=true;
+     try{
+      await root.UCVM_PAWS_DATA.viscTags(academicYear,{
+       tag,facultyId:row.facultyId,active:!row.member,version:row.version
+      });
+      if(token===generation&&uid===currentUid())await load();
+     }catch(_){
+      if(token===generation)status.textContent='Could not confirm the change. Refresh before trying again.';
+     }finally{saving=false;if(token!==generation&&open_()&&!loading)render();}
+    };
+    return button;
+   }
+   panel.append(select,action('Add',()=>group.find(row=>!row.member&&row.facultyId===select.value)));
+   for(const row of members){
+    const line=doc.createElement('p');
+    line.textContent=row.name+(group.some(other=>other!==row&&other.name===row.name)?' · '+row.facultyId.slice(-8):'')+' ';
+    line.append(action('Remove',()=>row));panel.append(line);
+   }
+   body.append(panel);
+  }
+ }
+ let tagOwner='';
  function render(){
   const list=lib.LISTS[kind];
   heading.textContent=list.title;
@@ -31,17 +77,29 @@ if(root&&root.document){
   const rows=lib.viewRows(all,{kind,showAll:showAll.checked,query:search.value,sort:sort.value});
   status.textContent=lib.countText(rows.length,total,showAll.checked)+(search.value.trim()?' · Search: '+search.value.trim():'');
   body.innerHTML=lib.renderTable(kind,rows,total-population.length,search.value.trim());
+  if(kind==='visc'&&tagOwner===currentUid())renderTags();
  }
  async function load(){
   if(!open_()||!currentUid())return;
+  tags=[];tagOwner='';
   const token=++generation,uid=currentUid(),year=academicYear;loading=true;loadError=false;render();
   try{
    const response=await root.UCVM_PAWS_DATA.leadershipDirectory(year);
    if(token!==generation||uid!==currentUid()||!open_())return;
    data=lib.validateResponse(response,year);loading=false;render();
+   if(allowTags&&kind==='visc'&&root.UCVM_PAWS_DATA.viscTags){
+    try{
+     const result=await root.UCVM_PAWS_DATA.viscTags(year);
+     if(token!==generation||uid!==currentUid()||!open_())return;
+     tags=result.rows;tagOwner=uid;renderTags();
+    }catch(error){
+     if(token===generation&&error.status!==404&&error.status!==403)status.textContent+=' Tag management unavailable.';
+    }
+   }
   }catch(_){if(token!==generation||!open_())return;data=null;loading=false;loadError=true;render();}
  }
- function open(nextKind,year){
+ function open(nextKind,year,canManage=false){
+  allowTags=canManage===true;
   if(!lib.LISTS[nextKind]||!currentUid())return;
   kind=nextKind;academicYear=lib.validYear(year)?year:lib.calgaryAcademicYear();data=null;showAll.checked=false;search.value='';sort.value='scope';body.scrollTop=0;
   previousFocus=doc.activeElement;overlay.hidden=false;overlay.setAttribute('aria-hidden','false');
@@ -49,7 +107,7 @@ if(root&&root.document){
   closeButton.focus();load();
  }
  function close(){
-  if(!open_())return;generation++;loading=false;loadError=false;data=null;body.textContent='';
+  if(!open_())return;generation++;tags=[];tagOwner='';loading=false;loadError=false;data=null;body.textContent='';
   overlay.hidden=true;overlay.setAttribute('aria-hidden','true');
   if(previousFocus?.isConnected)previousFocus.focus();previousFocus=null;
  }
@@ -71,7 +129,7 @@ if(root&&root.document){
   else if(!event.shiftKey&&doc.activeElement===last){event.preventDefault();first.focus();}
  });
  // A signed-out or switched account must not keep another account's view.
- root.addEventListener('paws-profile',()=>{if(open_()){data=null;load();}});
+ root.addEventListener('paws-profile',()=>{if(open_()){if(!currentUid()){close();return;}data=null;load();}});
  root.PAWS_LEADERSHIP_DIRECTORY=Object.freeze({open,close});
 }
 })(typeof window==='undefined'?null:window,function(){

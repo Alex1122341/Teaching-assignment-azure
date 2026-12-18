@@ -34,6 +34,9 @@ PRINT 'TEACHING_ACCESS_061_MASTER_SNAPSHOT_COMPATIBILITY';
 Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'database/azure-sql/061_effective_teaching_access_acceptance.sql') -Raw) 'VetMed-Ops'
 Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'database/azure-sql/062_leadership_access_commands.sql') -Raw) 'VetMed-Ops'
 Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'database/azure-sql/062_leadership_access_commands_acceptance.sql') -Raw) 'VetMed-Ops'
+Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'database/azure-sql/084_visc_faculty_tags.sql') -Raw) 'VetMed-Ops'
+Invoke-TestSql (Get-Content -LiteralPath (Join-Path $repoPath 'database/azure-sql/084_visc_faculty_tags_acceptance.sql') -Raw) 'VetMed-Ops'
+
 # INSERT ... EXEC introduces an outer transaction and is intentionally rejected
 # by the standalone history procedure. Capture its real JSON across sqlcmd instead.
 function Read-LeadershipHistory([string]$AcademicYear,[switch]$Snapshot){

@@ -412,7 +412,10 @@ function resolveYear(value) {
   }
 }
 
-function createDashboardApi({ verifyToken, findUser, repository, writeRepository = repository, writeGates = {} }) {
+function createDashboardApi({ verifyToken, findUser, repository, writeRepository = repository, writeGates = {}, ownerRecordEdit = false }) {
+  // The scoped switch applies only to manual/imported records, never approved requests.
+  const canEditRecord = scope => writeGates.afcEdit === true ||
+    (ownerRecordEdit === true && scope.role === 'adfa_general');
   async function authorize(token) {
     let decoded;
     try {
@@ -447,7 +450,7 @@ function createDashboardApi({ verifyToken, findUser, repository, writeRepository
     async afcRecordWriteCapabilities(token) {
       return guarded(token, scope => {
         if (!scope.administrator) return error(403, 'ROLE_DENIED', 'This role cannot manage AFC records.');
-        return result(200, { writeCapabilities: { afcSingle: writeGates.afcSingle === true, afcBatch: writeGates.afcBatch === true, afcCancel: writeGates.afcCancel === true, afcEdit: writeGates.afcEdit === true,
+        return result(200, { writeCapabilities: { afcSingle: writeGates.afcSingle === true, afcBatch: writeGates.afcBatch === true, afcCancel: writeGates.afcCancel === true, afcEdit: canEditRecord(scope),
           ...(writeRepository.createAvailableSpecialLeave ? { afcSpecialLeave: writeGates.afcSingle === true } : {}) } });
       });
     },
@@ -475,7 +478,7 @@ function createDashboardApi({ verifyToken, findUser, repository, writeRepository
       const auth = await authorize(token);
       if (auth.status) return auth;
       if (!auth.scope.administrator) return error(403, 'ROLE_DENIED', 'This role cannot change AFC dates.');
-      if (writeGates.afcEdit !== true) return writeDisabled();
+      if (!canEditRecord(auth.scope)) return writeDisabled();
       if (!UUID.test(text(afcRecordId))) return error(400, 'INVALID_AFC_RECORD_ID', 'A valid AFC record is required.');
       const sourceKind = text(payload?.sourceKind), expectedVersion = text(payload?.expectedVersion);
       if (!['manual', 'import'].includes(sourceKind)) return error(400, 'INVALID_AFC_SOURCE', 'Select a manual or imported AFC record.');

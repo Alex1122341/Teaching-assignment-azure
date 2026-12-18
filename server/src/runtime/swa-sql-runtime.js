@@ -152,7 +152,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   }) });
   const dashboardRoutes = createDashboardFunctions({
     traineeApi:createTraineeApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlTraineeRepository(db)}),
-    api: createDashboardApi({ verifyToken: verify, findUser: users.findByUid, repository: dashboard, writeRepository: { ...afcWrite, ...specialLeave, ...facultyAdminWrite }, writeGates })
+    api: createDashboardApi({ verifyToken: verify, findUser: users.findByUid, repository: dashboard, writeRepository: { ...afcWrite, ...specialLeave, ...facultyAdminWrite }, writeGates,
+      ownerRecordEdit: env.PAWS_AFC_OWNER_RECORD_EDIT_ENABLED === 'true' })
   });
   const afcRequestApi = createAfcRequestApi({
     verifyToken: verify,

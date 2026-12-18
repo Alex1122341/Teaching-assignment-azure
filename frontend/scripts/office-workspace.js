@@ -225,22 +225,27 @@
  }
 
  // Move existing rows, including any open editors, without dropping pending input.
- function sortStart(button){
+ function sortDate(button){
+  const end=button.hasAttribute('data-end-sort');
   const table=button.closest('table'),body=table.tBodies[0],header=button.closest('th');
   const asc=header.getAttribute('aria-sort')!=='ascending';
   const groups=[];
   for(const row of Array.from(body.rows)){
-    if(row.hasAttribute('data-start'))groups.push({startDate:row.dataset.start,rows:[row]});
+    if(row.hasAttribute('data-start'))groups.push({startDate:end ? row.dataset.end : row.dataset.start,rows:[row]});
     else groups.at(-1)?.rows.push(row);
   }
   groups.sort((a,b)=>asc?startOrder(b,a):startOrder(a,b));
   for(const group of groups)body.append(...group.rows);
   header.setAttribute('aria-sort',asc?'ascending':'descending');
-  button.textContent=asc?'Start ↑':'Start ↓';
+  for(const other of table.tHead.querySelectorAll('[data-start-sort],[data-end-sort]')){
+    const name=other.hasAttribute('data-end-sort')?'End':'Start';
+    if(other!==button)other.closest('th').removeAttribute('aria-sort');
+    other.textContent=name+(other===button?(asc?' ↑':' ↓'):'');
+  }
  }
  if(typeof document!=='undefined')document.addEventListener?.('click',event=>{
-  const button=event.target.closest?.('[data-start-sort]');
-  if(button)sortStart(button);
+  const button=event.target.closest?.('[data-start-sort],[data-end-sort]');
+  if(button)sortDate(button);
  });
  window.PAWS_RECORD_TABLES=Object.freeze({table,startHeading,startOrder,replaceHead});
 })();

@@ -5,7 +5,7 @@ const test=require('node:test');const assert=require('node:assert/strict');const
 // supplied explicitly for the browser lane; do not add a product dependency.
 const modulePath=process.env.PAWS_UI_PLAYWRIGHT_MODULE;
 async function harness(t){
- const {chromium}=require(modulePath);const browser=await chromium.launch({channel:'chrome',headless:true});t.after(()=>browser.close());
+ const {chromium}=require(modulePath);const browser=await chromium.launch({...(process.env.PAWS_UI_BROWSER_PATH?{executablePath:process.env.PAWS_UI_BROWSER_PATH}:{channel:'chrome'}),headless:true});t.after(()=>browser.close());
  const page=await browser.newPage({viewport:{width:1280,height:900}});const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.setContent('<!doctype html><title>PAWS Tasks synthetic acceptance</title><body><header class="timetable-top-actions"></header><main class="main-view"><h1>PAWS Calendar</h1><p>Synthetic schedule</p><output id="opened"></output></main></body>');
  await page.addStyleTag({path:repositoryPath(__dirname,'../workspace.css')});
@@ -181,4 +181,73 @@ test('scheduling remains usable while SWAP is pending and a failed SWAP does not
  await page.locator('[data-task-filter="courseCode"]').selectOption('206');
  await page.waitForFunction(()=>window.fixture.calls.at(-1).courseCode==='206');
  assert.equal(await page.evaluate(()=>window.fixture.sessionReads),sessionReads);
+});
+
+test('Tasks can fill the viewport and restore without reloading, losing filters, or covering session details',{skip:!modulePath},async t=>{
+ const {page,errors}=await harness(t);
+ const panel=page.locator('#workspace-tasks'),list=panel.locator('.workspace-task-list');
+ const maximize=page.getByRole('button',{name:'Expand tasks to full screen',exact:true});
+ const restore=page.getByRole('button',{name:'Restore tasks panel',exact:true});
+ await page.setViewportSize({width:1920,height:900});
+ await page.evaluate(()=>{
+  document.body.classList.add('paws-calendar-shell');
+  document.body.style.setProperty('--paws-header-height','75px');
+  const mock=document.createElement('div');mock.className='modal-container';
+  mock.setAttribute('role','dialog');mock.setAttribute('aria-label','Session details');mock.hidden=true;
+  mock.style.cssText='position:fixed;inset:100px 20%;background:white';
+  mock.innerHTML='<button type="button">Close session details</button><p></p>';
+  mock.querySelector('button').onclick=()=>{
+   mock.hidden=true;mock.classList.remove('open');
+   document.querySelector('[data-task-size]').focus();
+  };
+  mock.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();mock.querySelector('button').click();}};
+  document.body.append(mock);
+  new MutationObserver(()=>{
+   const value=document.getElementById('opened').textContent;
+   if(value.startsWith('related-')){mock.querySelector('p').textContent=value;mock.hidden=false;mock.classList.add('open');mock.querySelector('button').focus();}
+  }).observe(document.getElementById('opened'),{childList:true});
+ });
+ await page.getByRole('button',{name:'Schedule',exact:true}).click();
+ await page.getByRole('button',{name:'Load more issues',exact:true}).click();
+ await page.waitForFunction(()=>document.querySelectorAll('[data-issue-key]').length===55);
+ await page.getByLabel('Search loaded tasks',{exact:true}).fill('Faculty Beta');
+ const count=await page.locator('[data-issue-key]').count();assert.equal(count,28);
+ await list.evaluate(n=>{n.scrollTop=180;});
+ const scroll=await list.evaluate(n=>n.scrollTop);assert.ok(scroll>0);
+ const calls=await page.evaluate(()=>window.fixture.calls.length);
+ assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).paddingRight),'320px');
+ await maximize.click();
+ const bounds=await panel.boundingBox();assert.deepEqual(bounds,{x:0,y:0,width:1920,height:900});
+ assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).paddingRight),'0px');
+ assert.equal(await panel.getByRole('button',{name:'Schedule',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.equal(await panel.getByLabel('Search loaded tasks',{exact:true}).inputValue(),'Faculty Beta');
+ assert.equal(await panel.locator('[data-issue-key]').count(),count);
+ assert.equal(await list.evaluate(n=>n.scrollTop),scroll);
+ const conflict=panel.getByRole('button',{name:'Open conflicting session',exact:true}).nth(1);
+ await conflict.click();
+ const dialog=page.getByRole('dialog',{name:'Session details'});
+ await dialog.waitFor({state:'visible'});
+ assert.match(await dialog.innerText(),/related-/);
+ assert.equal(await dialog.evaluate(n=>{const b=n.querySelector('button');const r=b.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b;}),true);
+ await page.keyboard.press('Escape');assert.equal(await dialog.isHidden(),true);
+ assert.equal(await restore.isVisible(),true);
+ await page.keyboard.press('Escape');assert.equal(await maximize.isVisible(),true);
+ assert.equal(await list.evaluate(n=>n.scrollTop),scroll);
+ assert.equal(await panel.locator('[data-issue-key]').count(),count);
+ assert.equal(await page.evaluate(()=>window.fixture.calls.length),calls);
+ await page.setViewportSize({width:390,height:760});
+ await page.evaluate(()=>document.documentElement.classList.add('dark'));
+ await maximize.click();
+ assert.deepEqual(await panel.boundingBox(),{x:0,y:0,width:390,height:760});
+ assert.equal(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth),true);
+ await panel.getByRole('button',{name:'Close tasks',exact:true}).click();
+ assert.equal(await panel.isHidden(),true);
+ assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('workspace-tasks-maximized')),false);
+ await page.locator('#workspace-tasks-toggle').click();
+ assert.equal(await maximize.isVisible(),true);
+ await maximize.click();
+ await page.evaluate(async()=>{window.fixture.loggedIn=false;await window.PAWS_TASKS.refresh();});
+ assert.equal(await panel.isHidden(),true);
+ assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('workspace-tasks-maximized')),false);
+ assert.deepEqual(errors,[]);
 });

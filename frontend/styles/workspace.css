@@ -136,6 +136,15 @@ html.dark .paws-navigation-section [aria-current=page]{background:#432435;color:
 .paws-calendar-shell.workspace-tasks-open .main-view,.paws-calendar-shell.workspace-tasks-open .filter-bar-wrap{margin-right:0}
 .paws-calendar-shell.workspace-tasks-open:not(.paws-tasks-overlay){padding-right:320px}
 .paws-calendar-shell.paws-tasks-overlay .workspace-tasks{box-shadow:-8px 0 24px #14244330}
+.workspace-task-view-actions{display:flex;align-items:center;gap:8px}
+.workspace-task-heading [data-task-size]{border:1px solid var(--workspace-line);border-radius:var(--workspace-radius);color:var(--workspace-ink);min-height:34px;padding:5px 9px;font-size:13px;font-weight:600;white-space:nowrap}
+.workspace-task-heading [data-task-size]:hover{background:var(--workspace-soft)}
+body.workspace-tasks-maximized{overflow:hidden}
+.paws-calendar-shell.workspace-tasks-open.workspace-tasks-maximized:not(.paws-tasks-overlay){padding-right:0}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks{inset:0;width:auto;top:0!important;z-index:3200;border:0;overflow:auto;padding:clamp(14px,3vw,32px);box-shadow:none}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-tasks>*{width:100%;max-width:1100px;margin-inline:auto;box-sizing:border-box}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-task strong{font-size:16px}
+.paws-calendar-shell.workspace-tasks-maximized .workspace-task{font-size:14px}
 .paws-calendar-shell.auth-locked .paws-navigation{display:none!important}
 .paws-calendar-shell .modal-container{z-index:4000}
 .paws-calendar-shell .afc-timetable-panel{z-index:4100}

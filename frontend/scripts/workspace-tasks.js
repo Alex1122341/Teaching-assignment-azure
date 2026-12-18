@@ -3,7 +3,7 @@
  const showFaculty=value=>root.PAWS_FACULTY_NAME?.format(value)||String(value||'');
  const TYPES={instructor_overlap:'Instructor overlap',afc_unavailable:'Unavailable',duplicate_assignment:'Duplicate assignment',duplicate_session_assignment:'Duplicate session assignment',invalid_schedule:'Invalid schedule',missing_schedule:'Missing schedule',calendar_activity_overlap:'Working activity overlap',calendar_time_unknown:'Working time not provided'};
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let panel,button,adapter,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
+ let panel,button,sizeButton,adapter,maximized=false,dockedScroll=0,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
  let tasks=[],navigation=[],requests=[],total=0,nextCursor=null,errors=[],notice='',loading=false,reviewBusy=false,facets={faculty:[],courses:[]};
  let sourceRows=null, sourceNotes=[];
  const currentOwner=()=>adapter?.identity?.()||String(Boolean(adapter?.hasUser()));
@@ -16,14 +16,26 @@
   }catch(_){}
   return !root.matchMedia('(max-width: 800px)').matches;
  }
+ function setMaximized(value){
+  if(maximized===value)return;
+  const list=panel.querySelector('.workspace-task-list');
+  if(value)dockedScroll=list.scrollTop;
+  maximized=value;
+  document.body.classList.toggle('workspace-tasks-maximized',value);
+  const label=value?'Restore tasks panel':'Expand tasks to full screen';
+  sizeButton.setAttribute('aria-label',label);
+  sizeButton.textContent=value?'Restore':'Full screen';
+  list.scrollTop=dockedScroll;
+ }
  function toggle(open,{remember=false}={}){
+  if(!open)setMaximized(false);
   panel.hidden=!open;
   button.setAttribute('aria-expanded',String(open));
   document.body.classList.toggle('workspace-tasks-open',open);
   if(remember){try{localStorage.setItem(preferenceKey,String(open));}catch(_){}}
  }
  function clearData(){tasks=[];navigation=[];requests=[];total=0;nextCursor=null;errors=[];reviewBusy=false;}
- function resetIdentity(){clearData();sourceRows=null;sourceNotes=[];year='';years=[];params={};query='';mode='all';facets={faculty:[],courses:[]};started=false;panel.querySelector('[data-task-search]').value='';panel.querySelectorAll('[data-task-filter]').forEach(node=>{node.value='';});}
+ function resetIdentity(){setMaximized(false);clearData();sourceRows=null;sourceNotes=[];year='';years=[];params={};query='';mode='all';facets={faculty:[],courses:[]};started=false;panel.querySelector('[data-task-search]').value='';panel.querySelectorAll('[data-task-filter]').forEach(node=>{node.value='';});}
  function updateOptions(){
   const options=(values,key,label,selected,placeholder,selectedLabel)=>`${placeholder?'<option value="">'+esc(placeholder)+'</option>':''}`+values.map(row=>`<option value="${esc(row[key])}" data-label="${esc(row[label])}"${String(row[key])===selected?' selected':''}>${esc(row[label])}</option>`).join('')+(selected&&!values.some(row=>String(row[key])===selected)?`<option value="${esc(selected)}" data-label="${esc(selectedLabel||selected)}" selected>${esc(selectedLabel||selected)} (not in current issues)</option>`:'');
   panel.querySelector('[data-task-year]').innerHTML=options(years.map(academicYear=>({academicYear})),'academicYear','academicYear',year,'');
@@ -89,7 +101,7 @@
   if(!panel||!adapter)return;
   if(append&&loading)return;
   const token=++generation;
-  if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;panel.hidden=true;document.body.classList.remove('workspace-tasks-open');return;}
+  if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;toggle(false);return;}
   const identity=currentOwner();if(owner!==identity){resetIdentity();owner=identity;}
   button.hidden=false;if(!started){started=true;toggle(preferredOpen());}
   if(!append){clearData();sourceNotes=[];}
@@ -131,8 +143,22 @@
   adapter=options;if(panel)return;
   button=document.createElement('button');button.type='button';button.className='workspace-tool';button.id='workspace-tasks-toggle';button.setAttribute('aria-controls','workspace-tasks');button.textContent='Tasks';document.querySelector('.timetable-top-actions').append(button);
   panel=document.createElement('aside');panel.id='workspace-tasks';panel.className='workspace-tasks';panel.setAttribute('aria-label','Academic-year tasks');
-  panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><button type="button" data-close aria-label="Close tasks">×</button></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
-  document.body.append(panel);button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};panel.querySelector('[data-close]').onclick=()=>toggle(false,{remember:true});
+  panel.innerHTML=`<div class="workspace-task-heading"><h2>Tasks</h2><div class="workspace-task-view-actions"><button type="button" data-task-size aria-label="Expand tasks to full screen" aria-controls="workspace-tasks">Full screen</button><button type="button" data-close aria-label="Close tasks">×</button></div></div><p class="workspace-task-caption">All weeks · Your authorized scope</p><label class="workspace-task-search">Search loaded tasks<input type="search" data-task-search placeholder="Faculty, course or issue"></label><details class="workspace-task-filters"><summary>Schedule filters</summary><label>Academic year<select aria-label="Academic year" data-task-year></select></label><div class="workspace-task-date-filters"><label>From date<input type="date" data-task-filter="start"></label><label>Before date<input type="date" data-task-filter="end"></label></div><label>Faculty<select aria-label="Faculty" data-task-filter="facultyKey"></select></label><label>Course<select aria-label="Course" data-task-filter="courseCode"></select></label><label>Conflict type<select aria-label="Conflict type" data-task-filter="type"><option value="">All issue types</option>${Object.entries(TYPES).map(([value,label])=>`<option value="${esc(value)}">${esc(label)}</option>`).join('')}</select></label><label>Review status<select aria-label="Review status" data-task-filter="reviewStatus"><option value="">All active issues</option><option value="Unreviewed">Unreviewed</option><option value="Reviewed">Reviewed</option></select></label><label>Undated records<select aria-label="Undated records" data-task-filter="undated"><option value="">Include undated</option><option value="only">Undated only</option><option value="exclude">Dated only</option></select></label><p>Filters apply to schedule issues. SWAP requests use the search above.</p></details><div class="workspace-task-tabs"><button type="button" data-filter="all">All</button><button type="button" data-filter="schedule">Schedule</button><button type="button" data-filter="requests">Requests</button></div><div class="workspace-task-list" aria-live="polite"></div>`;
+  document.body.append(panel);
+  sizeButton=panel.querySelector('[data-task-size]');
+  sizeButton.onclick=()=>setMaximized(!maximized);
+  button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};
+  panel.querySelector('[data-close]').onclick=()=>{toggle(false,{remember:true});button.focus();};
+  panel.addEventListener('keydown',event=>{
+   if(!maximized||event.defaultPrevented)return;
+   if(event.key==='Escape'){event.preventDefault();setMaximized(false);sizeButton.focus();return;}
+   if(event.key!=='Tab')return;
+   const controls=[...panel.querySelectorAll('button:not([disabled]),input:not([disabled]),select:not([disabled]),summary')].filter(node=>node.getClientRects().length);
+   const first=controls[0],last=controls.at(-1);
+   if(!first)return;
+   if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}
+   else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}
+  });
   panel.querySelector('[data-task-search]').oninput=event=>{query=event.target.value.toLowerCase().trim();render();};
   panel.querySelector('[data-task-year]').onchange=event=>{year=event.target.value;refresh({filtersOnly:true});};
   panel.querySelectorAll('[data-task-filter]').forEach(node=>node.onchange=event=>{if(event.target.value)params[node.dataset.taskFilter]=event.target.value;else delete params[node.dataset.taskFilter];refresh({filtersOnly:true});});

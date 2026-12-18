@@ -270,3 +270,43 @@ test('Tasks can fill the viewport and restore without reloading, losing filters,
  assert.equal(await page.locator('body').evaluate(n=>n.classList.contains('workspace-tasks-maximized')),false);
  assert.deepEqual(errors,[]);
 });
+
+test('reopening a recently loaded Tasks panel renders immediately without fetching, then revalidates after expiry',{skip:!modulePath},async t=>{
+ const {page}=await harness(t);
+ const toggle=page.locator('#workspace-tasks-toggle');
+ const count=()=>page.evaluate(()=>[window.fixture.sessionReads,window.fixture.swapReads,window.fixture.calls.length]);
+ const prior=await count();
+ await toggle.click();
+ await toggle.click();
+ assert.equal(await page.locator('[data-issue-key]').count(),50);
+ assert.deepEqual(await count(),prior,'reopening a fresh queue must send zero requests');
+ await page.evaluate(()=>{const now=Date.now();Date.now=()=>now+31_000;});
+ await toggle.click();
+ await toggle.click();
+ await page.waitForFunction(()=>window.fixture.calls.length===2&&document.querySelectorAll('[data-issue-key]').length===50);
+ assert.deepEqual(await count(),[2,2,2]);
+});
+
+test('calendar publications coalesce while loading; real revisions refresh and account switches clear old rows',{skip:!modulePath},async t=>{
+ const {page}=await harness(t);
+ await page.evaluate(()=>{
+  const sync=window.PAWS_TASKS.sync||window.PAWS_TASKS.refresh;
+  window.fixture.defer=true;
+  window.syncTasks=sync;
+  window.fixture.revision=1;
+  window.PAWS_TASKS.configure({hasUser:()=>window.fixture.loggedIn,identity:()=>window.fixture.identity,academicYear:()=> '2026-27',revision:()=>window.fixture.revision,allSessions:async()=>[]});
+  sync();sync();sync();
+ });
+ await page.waitForFunction(()=>typeof window.fixture.resolve==='function');
+ assert.equal(await page.evaluate(()=>window.fixture.calls.length),2,'three publications for a new scope should start one issue request');
+ await page.evaluate(()=>{
+  window.oldResolve=window.fixture.resolve;
+  window.fixture.identity='synthetic-b';
+  window.syncTasks();
+  window.oldResolve({tasks:window.fixture.tasks.slice(0,1),total:1});
+ });
+ assert.equal(await page.locator('[data-issue-key]').count(),0);
+ await page.evaluate(()=>window.fixture.resolve({tasks:[],total:0}));
+ await page.waitForFunction(()=>document.querySelector('.workspace-task-caption').textContent.includes('0 schedule issues'));
+ assert.equal(await page.evaluate(()=>window.fixture.calls.length),3);
+});

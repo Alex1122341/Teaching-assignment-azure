@@ -446,11 +446,12 @@
     await Promise.all([refreshSessionScope(),window.PAWS_SWAP.refreshPending()]);
     if(currentUser!==actor||!$('auth-gate'))return;
     render();
-    window.PAWS_TASKS?.refresh();
+    window.PAWS_TASKS?.sync();
   }});
+  let tasksScheduleRevision=0;
   window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser&&!roleIsOtherOffice(currentUser)),identity:()=>JSON.stringify([currentUser?.uid,currentUser?.role,currentUser?.profile?.facultyId,window.PAWS_SUPPORT?.contextId?.()]),
-    supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:openTaskSession});
-  pageDataSubscribers.add(()=>{window.PAWS_TASKS?.refresh();});
+    revision:()=>tasksScheduleRevision,supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:openTaskSession});
+  pageDataSubscribers.add(()=>{window.PAWS_TASKS?.sync();});
   let canonicalWriteFaculty = [];
   let selectedWeek = 1;
   let selectedYear = 'all';
@@ -671,6 +672,7 @@
     }).catch(error=>{if(String(currentUser?.uid||'')===ownerUid)console.warn('[VetMed-Ops session prefetch]',error)});
   }
   function invalidateAllSessions(){
+    tasksScheduleRevision+=1;
     if(sessionUnsubscribe){try{sessionUnsubscribe()}catch(_){}sessionUnsubscribe=null}
     sessionRangeKey='';
     allSessionsLoadGeneration+=1;
@@ -2803,7 +2805,7 @@
     $('swap-inbox-btn').classList.toggle('hidden',!currentUser||office);
     $('swap-inbox-btn').onclick=()=>window.PAWS_SWAP?.openQueue();
     window.PAWS_SWAP?.syncUser();
-    window.PAWS_TASKS?.refresh();
+    window.PAWS_TASKS?.sync();
     $('teaching-assignments-btn').classList.toggle('hidden', !window.UCVM.canOpenTeachingAssignments(currentUser));
     $('cal-admin-menu').classList.toggle('hidden',!showAdminTools);
     $('afc-request-btn').classList.toggle('hidden', !(canEdit() || roleIsFaculty(currentUser)));

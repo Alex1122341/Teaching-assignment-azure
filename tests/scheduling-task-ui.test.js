@@ -30,7 +30,7 @@ async function harness(t){
  });
  await page.addScriptTag({path:repositoryPath(__dirname,'../workspace-tasks.js')});
  await page.evaluate(()=>{
-  window.PAWS_TASKS.configure({hasUser:()=>window.fixture.loggedIn,identity:()=>window.fixture.identity,academicYear:()=> '2026-27',supportMode:()=>Boolean(window.fixture.support),allSessions:async()=>{window.fixture.sessionReads=(window.fixture.sessionReads||0)+1;if(window.fixture.failSessions)throw Error('unavailable');return window.fixture.sessions||[{id:'undated',academicYear:'2026-27',date:null},{id:'early',academicYear:'2026-27',course:'206',date:'2026-11-05',start:'06:00',end:'07:00'}];},disposition:s=>({disposition:s.id==='undated'?'invalid':'before'}),reason:()=> 'Outside calendar display hours',openSession:id=>{document.getElementById('opened').textContent=id;}});
+  window.PAWS_TASKS.configure({hasUser:()=>window.fixture.loggedIn,identity:()=>window.fixture.identity,academicYear:()=> '2026-27',supportMode:()=>Boolean(window.fixture.support),allSessions:async()=>{window.fixture.sessionReads=(window.fixture.sessionReads||0)+1;if(window.fixture.failSessions)throw Error('unavailable');return window.fixture.sessions||[{id:'undated',academicYear:'2026-27',date:null},{id:'early',academicYear:'2026-27',course:'206',date:'2026-11-05',start:'06:00',end:'07:00'}];},disposition:s=>({disposition:s.id==='undated'?'invalid':'before'}),reason:()=> 'Outside calendar display hours',openSession:(id,options)=>{document.getElementById('opened').textContent=id;if(options?.jumpToBlock){window.fixture.jumped=id;options.reveal();}}});
   return window.PAWS_TASKS.refresh();
  });
  return {page,errors};
@@ -217,13 +217,26 @@ test('Tasks can fill the viewport and restore without reloading, losing filters,
  const calls=await page.evaluate(()=>window.fixture.calls.length);
  assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).paddingRight),'320px');
  await maximize.click();
+ assert.equal(await panel.getByLabel('Search loaded tasks',{exact:true}).isHidden(),true);
+ assert.equal(await panel.getByRole('button',{name:'Search & filters',exact:true}).getAttribute('aria-expanded'),'false');
+ const size=await panel.evaluate(n=>{
+  const list=n.querySelector('.workspace-task-list'),rows=[...list.querySelectorAll('[data-issue-key]')],bounds=list.getBoundingClientRect();
+  return {listTop:bounds.top,visibleRows:rows.filter(r=>r.getBoundingClientRect().top>=bounds.top&&r.getBoundingClientRect().bottom<=bounds.bottom).length,firstRow:rows[0].getBoundingClientRect().height};
+ });
+ assert.ok(size.listTop<175&&size.visibleRows>=12&&size.firstRow<=49,JSON.stringify(size));
+ if(process.env.PAWS_COMPACT_EVIDENCE){console.log('TASKS_COMPACT_LAYOUT '+JSON.stringify(size));await panel.screenshot({path:process.env.PAWS_COMPACT_EVIDENCE});}
+ const controls=panel.getByRole('button',{name:'Search & filters',exact:true});
+ await controls.click();
+ assert.equal(await panel.getByLabel('Search loaded tasks',{exact:true}).isVisible(),true);
+ await controls.click();
  const bounds=await panel.boundingBox();assert.deepEqual(bounds,{x:0,y:0,width:1920,height:900});
  assert.equal(await page.locator('body').evaluate(n=>getComputedStyle(n).paddingRight),'0px');
  assert.equal(await panel.getByRole('button',{name:'Schedule',exact:true}).getAttribute('aria-pressed'),'true');
  assert.equal(await panel.getByLabel('Search loaded tasks',{exact:true}).inputValue(),'Faculty Beta');
  assert.equal(await panel.locator('[data-issue-key]').count(),count);
  assert.equal(await list.evaluate(n=>n.scrollTop),scroll);
- const conflict=panel.getByRole('button',{name:'Open conflicting session',exact:true}).nth(1);
+ await panel.locator('[data-issue-key]').nth(1).getByRole('button',{name:'Details',exact:true}).click();
+ const conflict=panel.locator('[data-issue-key]').nth(1).getByRole('button',{name:'Open conflicting session',exact:true});
  await conflict.click();
  const dialog=page.getByRole('dialog',{name:'Session details'});
  await dialog.waitFor({state:'visible'});
@@ -235,6 +248,12 @@ test('Tasks can fill the viewport and restore without reloading, losing filters,
  assert.equal(await list.evaluate(n=>n.scrollTop),scroll);
  assert.equal(await panel.locator('[data-issue-key]').count(),count);
  assert.equal(await page.evaluate(()=>window.fixture.calls.length),calls);
+ // Jump is a distinct action and closes the overlay only when the calendar is ready.
+ await maximize.click();
+ await panel.locator('[data-issue-key]').first().getByRole('button',{name:'Go to block',exact:true}).click();
+ assert.equal(await page.evaluate(()=>window.fixture.jumped),'session-0');
+ assert.equal(await panel.isHidden(),true);
+ await page.locator('#workspace-tasks-toggle').click();
  await page.setViewportSize({width:390,height:760});
  await page.evaluate(()=>document.documentElement.classList.add('dark'));
  await maximize.click();

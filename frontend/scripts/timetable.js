@@ -449,23 +449,7 @@
     window.PAWS_TASKS?.refresh();
   }});
   window.PAWS_TASKS?.configure({hasUser:()=>Boolean(currentUser&&!roleIsOtherOffice(currentUser)),identity:()=>JSON.stringify([currentUser?.uid,currentUser?.role,currentUser?.profile?.facultyId,window.PAWS_SUPPORT?.contextId?.()]),
-    supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:async id=>{
-    const ownerUid=currentUser?.uid;
-    let rows;
-    try{rows=await ensureAllSessions({refresh:true,notify:false});}
-    catch(_){if(ownerUid&&currentUser?.uid===ownerUid)toast('The session could not be refreshed. Retry from Tasks.',true);return;}
-    if(!ownerUid||currentUser?.uid!==ownerUid)return;
-    const session=rows.find(row=>row.id===id);
-    if(!session){toast('This session is no longer available. Refresh Tasks.',true);return;}
-    if(/^\d{4}-\d{2}-\d{2}$/.test(String(session.date||''))){
-      const date=parseYmd(session.date);if(!Number.isNaN(date.getTime())){
-        const position=academicPositionForDate(date);selectedSemester=position.semester;selectedWeek=Math.max(1,Math.min(WEEK_COUNT,position.week));selectedDayIndex=Math.max(0,Math.min(4,date.getDay()-1));
-        $('filter-month').value='all';$('search-input').value='';activityTypeFilter.reset();selectedYear='all';selectedCourses.clear();courseFilterActive=false;myTimetableOnly=false;teachingFilter='all';populateCourseFilter();
-        document.querySelectorAll('[data-year]').forEach(b=>b.classList.toggle('active',b.dataset.year==='all'));document.querySelectorAll('[data-semester]').forEach(b=>b.classList.toggle('active',b.dataset.semester===selectedSemester));renderWeekControls();syncWeekUI();await refreshSessionScope();
-      }
-    }
-    if(currentUser?.uid===ownerUid)openSessionDetail(id,session);
-  }});
+    supportMode:()=>Boolean(window.PAWS_SUPPORT?.contextId?.()),academicYear:()=>listAcademicYear||sqlAcademicYearForDate(ymd(new Date())),allSessions:()=>ensureAllSessions({refresh:true,notify:false}),disposition:calendarTimingDisposition,reason:unpositionedReason,openSession:openTaskSession});
   pageDataSubscribers.add(()=>{window.PAWS_TASKS?.refresh();});
   let canonicalWriteFaculty = [];
   let selectedWeek = 1;
@@ -1207,6 +1191,42 @@
     myTimetableOnly = false; teachingFilter = 'all'; if (typeof renderTeachingFilter === 'function') renderTeachingFilter(); if (currentUser) $('my-timetable-btn').textContent = myTimetableOnly ? 'Show All Timetable' : 'My Timetable';
     selectedWeek = 1; renderWeekControls();
     refreshSessionScope();
+  }
+
+  async function openTaskSession(id,{jumpToBlock=false,reveal}={}) {
+    const actor=currentUser;
+    if(!actor?.uid)return;
+    let rows;
+    try{rows=await ensureAllSessions({refresh:true,notify:false});}
+    catch(_){if(currentUser===actor)toast('The session could not be refreshed. Retry from Tasks.',true);return;}
+    if(currentUser!==actor)return;
+    const session=rows.find(row=>row.id===id);
+    if(!session){toast('This session is no longer available. Refresh Tasks.',true);return;}
+    const unavailable=()=>toast('This session has no visible calendar block. Open session for details.',true);
+    if(jumpToBlock&&calendarTimingDisposition(session).disposition!=='grid'){unavailable();return;}
+    if(/^\d{4}-\d{2}-\d{2}$/.test(String(session.date||''))){
+      const date=parseYmd(session.date);
+      if(!Number.isNaN(date.getTime())){
+        const position=academicPositionForDate(date),week=Math.max(1,Math.min(WEEK_COUNT,position.week)),day=date.getDay()-1;
+        if(jumpToBlock&&(day<0||day>4||ymd(addDays(weekStart(week,position.semester),day))!==session.date)){unavailable();return;}
+        selectedSemester=position.semester;selectedWeek=week;selectedDayIndex=Math.max(0,Math.min(4,day));
+        $('filter-month').value='all';$('search-input').value='';activityTypeFilter.reset();selectedYear='all';selectedCourses.clear();courseFilterActive=false;myTimetableOnly=false;teachingFilter='all';populateCourseFilter();
+        if(jumpToBlock){viewMode='day';setViewButtons();}
+        document.querySelectorAll('[data-year]').forEach(b=>b.classList.toggle('active',b.dataset.year==='all'));document.querySelectorAll('[data-semester]').forEach(b=>b.classList.toggle('active',b.dataset.semester===selectedSemester));
+        renderWeekControls();syncWeekUI();
+        const loaded=await refreshSessionScope();
+        if(jumpToBlock&&!loaded){if(currentUser===actor)unavailable();return;}
+      }
+    }
+    if(currentUser!==actor)return;
+    if(!jumpToBlock){openSessionDetail(id,session);return;}
+    const display=calendarDisplaySessions(renderedSessions,{gridOnly:true}).find(row=>row.id===id||row.labDisplayIds?.includes(id));
+    const element=display&&[...$('calendar-body').querySelectorAll('.tg-block[data-session-id]')].find(node=>node.dataset.sessionId===display.id);
+    if(!element){unavailable();return;}
+    reveal?.();
+    element.setAttribute('tabindex','-1');
+    element.focus({preventScroll:true});
+    element.scrollIntoView({block:'center',inline:'nearest'});
   }
 
   function setViewButtons() {

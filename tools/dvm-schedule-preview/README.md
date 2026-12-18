@@ -19,11 +19,11 @@ Source fields observed include `academicCycle`, `date`, `startTime`, `endTime`, 
 
 - The stable external session ID across edits/re-imports; how published-only rows and time zone are represented.
 - Which source session types need instructors, the agreed slot count field, and how cancellations are sent.
-- A staging schedule block they can edit to measure propagation from their interface, and an approved read identity/route from the PAWS server.
+- An approved read identity/route for production. A minimal read from the PAWS Windows host already returned HTTP 200. Do not ask the producer to edit external data just for this phase; observe normal updates in staging or simulate a version change in PAWS tests.
 - Whether their app prefers to **pull** a private PAWS confirmed-Instructor batch or **receive** an authenticated batch at its API; agree the ID mapping, version check and acknowledgement. Firestore's read-only URL cannot be used for writeback.
 
-This folder is an isolated read-side prototype; it does not change the current PAWS default, deploy a feature, read on a timer, or enable writes. The read adapter is verified using synthetic documents only:
+This folder is an isolated prototype. The Working model allows PAWS-only edits and separately prepares one batch without transmitting it. It does not change the current PAWS default, deploy a feature, read on a timer, or enable writes. The tests use synthetic documents and Faculty IDs only:
 
 ```sh
-node --test tools/dvm-schedule-preview/source.test.js
+node --test tools/dvm-schedule-preview/*.test.js
 ```

@@ -70,7 +70,7 @@ async function load(force){
    year=years.includes(academicYear(today()))?academicYear(today()):years[0];
    week=monday(year===academicYear(today())?today():year.slice(0,4)+'-05-01');
   }
-  if(first)mode=preference()==='paws'?'paws':'dvm';
+  if(first)mode=preference()==='dvm'?'dvm':'paws';
  }catch(_){if(token===scope)error='Could not refresh the source. Reopen the original PAWS calendar if needed.';}
  finally{if(token===scope){loading=false;show();}}
 }

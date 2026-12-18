@@ -27,6 +27,9 @@ test('Owner can isolate the Lab / DVM table, switch back without losing PAWS fil
  await page.evaluate(()=>window.PAWS_DVM_CALENDAR.sync({uid:'f1',role:'faculty'}));assert.deepEqual(await page.evaluate(()=>window.requests),[]);
  const panel=page.locator('#paws-dvm-calendar'), select=page.getByLabel('Calendar',{exact:true});
  await page.evaluate(()=>window.PAWS_DVM_CALENDAR.sync({uid:'a1',role:'adfa_general'}));
+ await select.waitFor({state:'visible'});assert.equal(await select.inputValue(),'paws');
+ assert.equal(await panel.isVisible(),false);assert.equal(await original.isVisible(),true);
+ await select.selectOption('dvm');
  await panel.waitFor({state:'visible'});assert.equal(await select.inputValue(),'dvm');assert.match(await panel.innerText(),/Suggested Demo/);
  assert.equal(await original.isVisible(),false);assert.equal(await tasks.isVisible(),false);
  await select.selectOption('paws');assert.equal(await panel.isVisible(),false);

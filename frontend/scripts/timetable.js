@@ -1220,6 +1220,8 @@
     }
     if(currentUser!==actor)return;
     if(!jumpToBlock){openSessionDetail(id,session);return;}
+    // A same-day subscription may reuse its rows. Render the cleared filters before finding the block.
+    render();
     const display=calendarDisplaySessions(renderedSessions,{gridOnly:true}).find(row=>row.id===id||row.labDisplayIds?.includes(id));
     const element=display&&[...$('calendar-body').querySelectorAll('.tg-block[data-session-id]')].find(node=>node.dataset.sessionId===display.id);
     if(!element){unavailable();return;}

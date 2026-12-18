@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "c99fb017eda238d3abe149af7ccb4610b852829e",
+  "sourceCommit": "7e210ee232a0924935befc0b978511db3d96b53c",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -34,7 +34,7 @@
     "faculty-admin-activity-import.js": "1dbbc3a9ce1de00d954440417bf4adc73c1366b1c7c7f59e5061a7bf386b7df0",
     "faculty-admin-afc-batch.js": "1b27898a3e17dcf2c9994d436227526cb085e6fbc699e33af734aeec9ec6be34",
     "faculty-admin-afc-forms.js": "1f8f98c398b3e62c22d246308554a76f7b05a9803b83c0f442f7d9e06020061f",
-    "faculty-admin-afc-records.js": "53e9ec398da13b6bbe4c86471f428a173e33353eeda822151579899eea91b9c3",
+    "faculty-admin-afc-records.js": "340d8efbc948d8b29cdfba10221ede973ecca9d55b6d0826e859eb982568716b",
     "faculty-admin-ccc-replacement.js": "2cd2bb1159f7ab68dfe63c40231756d18ce454562a4316215a2150c34f6ac415",
     "faculty-admin-doe-edit.js": "eba0c0129290f701c672724e69c24ca8879f61cf2396c78d1e54630347eec204",
     "faculty-admin-doe-manual.js": "992ff87c3a9e13c455d0e2a2cd8a9e43dd4256de610f38d6cb8cee9cb9f992de",
@@ -64,7 +64,7 @@
     "leadership-directory.css": "8e90bd635bf53c04e61e456ea6fd24391986ae03885199446475bc4a460fd897",
     "leadership-directory.js": "5330f18a506aea2722a4be8dce030b45eb8a4943110fe8b5ea494e0d204aa5a0",
     "maintenance-state.js": "5b3c31bd41385322776f2eeab88a46827f7b0095f7cd26ac03aa44c267d1f1df",
-    "office-workspace.js": "70770fa1d08dcc042beb86be7b1b1569477561229ea39d571c0dcc41e83f71fb",
+    "office-workspace.js": "1486a0fddc44b2a5504ce3b2e96c83ac964bfa3c8c28065930ed8c3e85385fe5",
     "password.html": "329d3b10211f99a5d13290a52352594da62eee4abf051767bddd0ecd1cc7620d",
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
     "paws-api-origin.js": "d0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a",

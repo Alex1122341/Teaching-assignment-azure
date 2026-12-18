@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "7e210ee232a0924935befc0b978511db3d96b53c",
+  "sourceCommit": "a7ac72d9f8127f083018bac7fcc5f38ba6ca6eb2",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -64,7 +64,7 @@
     "leadership-directory.css": "8e90bd635bf53c04e61e456ea6fd24391986ae03885199446475bc4a460fd897",
     "leadership-directory.js": "5330f18a506aea2722a4be8dce030b45eb8a4943110fe8b5ea494e0d204aa5a0",
     "maintenance-state.js": "5b3c31bd41385322776f2eeab88a46827f7b0095f7cd26ac03aa44c267d1f1df",
-    "office-workspace.js": "1486a0fddc44b2a5504ce3b2e96c83ac964bfa3c8c28065930ed8c3e85385fe5",
+    "office-workspace.js": "f090831103d12b17dc02a62006c1b976e4fe81aaf2a653d4dd657d977a2867ab",
     "password.html": "329d3b10211f99a5d13290a52352594da62eee4abf051767bddd0ecd1cc7620d",
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
     "paws-api-origin.js": "d0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a",
@@ -84,12 +84,12 @@
     "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
-    "timetable.js": "c097f23c53007396333a7403ed0d04d06766ad3c5917765d533370d4fa0f92a4",
+    "timetable.js": "aacd3b3ac0f04a8d22d4f2f0088f7cfc495b4fde5ddd82979b50b3a6b54ff7c0",
     "user-management.css": "200ab53fe4350f6a86fb9951e794551b3208ce55aa2dee436ef9dd5a4b24fde4",
     "user-management.html": "a34085d50cedd2433a89bcc92dcfaafa206d94c4f6632f7ef329c438aac78d7a",
     "user-management.js": "ee13371b43243b55ef304e4dacb9f863692279222a11e94bba0cd609793eac73",
-    "workspace-navigation.js": "f43ecdd705cadbb5dd6d83d2030fee9342e63f3d56f098556da95146381eb3b0",
+    "workspace-navigation.js": "77f8e2919a713208c6dcbdd8118af0b2a49583db7fba9e1ab88e71b5cd57f55e",
     "workspace-tasks.js": "4e4ae7d55be3945cfc8fd8289734f77c74b974d4b261d7ca8893eaa90749e322",
-    "workspace.css": "00ede35273c902b193ddfd34de176c04dc7e3f9c30363f0505fcf3a95f2fc174"
+    "workspace.css": "14b6c3adeeed342872bdaebe8be740316f033a1ea38dbcdfe3f918ca83d6078e"
   }
 }

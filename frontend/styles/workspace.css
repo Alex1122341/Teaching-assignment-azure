@@ -123,7 +123,7 @@ html.dark .paws-navigation-section [aria-current=page]{background:#432435;color:
 .paws-navigation-section [hidden]{display:none!important}
 .paws-navigation-section button:hover,.paws-navigation-section a:hover{background:var(--workspace-line)}
 .paws-navigation-section [aria-current=page]{background:var(--accent-light);color:var(--accent);box-shadow:inset 3px 0 var(--workspace-red);font-weight:700}
-.paws-navigation-icon{width:22px;flex:none;text-align:center;font-size:17px}
+.paws-navigation-icon{width:22px;height:22px;flex:none;display:grid;place-items:center;font-size:17px}
 .paws-navigation-expanded .paws-navigation{width:224px}
 .paws-navigation-expanded .paws-navigation-label{display:inline}
 .paws-navigation-expanded .paws-navigation-section h2,.paws-navigation-expanded .paws-navigation-brand small{display:block}

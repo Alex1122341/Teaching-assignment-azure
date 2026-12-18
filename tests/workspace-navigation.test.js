@@ -59,3 +59,38 @@ test('wide navigation dialogs retain a return target that survives a later narro
  h.destination.onclick=()=>{returnFocus=h.doc.activeElement;h.doc.modal=h.overlay;};h.destination.focus();h.destination.click();
  h.win.innerWidth=390;h.events.resize();assert.equal(returnFocus,h.menu);
 });
+
+test('workspace icons draw 13 distinct decorative SVGs without losing accessible labels',()=>{
+ const keys=['calendar','assignments','ccc','hicc','visc','faculty','swap','afc','history','users','rules','reports','password'];
+ const h=domHarness(1920,{autoMount:false});
+ const entries=keys.map(icon=>{
+  const node=h.doc.createElement('button');node.textContent=icon;
+  return {node,icon};
+ });
+ h.mount({...h.options,groups:[{label:'Test',entries}]}).sync(true);
+ const outlines=entries.map(({node,icon})=>{
+  const [symbol,label]=node.children;
+  assert.equal(node.attrs['aria-label'],icon);
+  assert.equal(label.textContent,icon);
+  assert.equal(symbol.attrs['aria-hidden'],'true');
+  assert.equal(symbol.children[0]?.tagName,'SVG');
+  assert.equal(symbol.children[0].namespaceURI,'http://www.w3.org/2000/svg');
+  assert.equal(symbol.children[0].attrs.focusable,'false');
+  assert.equal(symbol.children[0].attrs.stroke,'currentColor');
+  return symbol.children[0].children.map(path=>path.attrs.d).join('|');
+ });
+ assert.equal(new Set(outlines).size,keys.length);
+});
+
+test('both sidebar controllers use consistent semantic icons across their entries',()=>{
+ const read=name=>fs.readFileSync(repositoryPath(__dirname,'../'+name+'.js'),'utf8');
+ const schedule=read('timetable'), office=read('office-workspace');
+ for(const [id,key] of [['teaching-assignments-btn','assignments'],['ccc-schedule-btn','ccc'],['hicc-cc-list-btn','hicc'],['visc-list-btn','visc'],['faculty-dashboard-btn','faculty'],['swap-inbox-btn','swap'],['afc-request-btn','afc'],['my-change-history-btn','history'],['manage-users-btn','users']]){
+  assert.ok(schedule.includes(`entry('${id}','${key}')`),id);
+ }
+ for(const [node,key] of [['calendar','calendar'],['assignments','assignments'],['dashboard','faculty'],['admin','users']]){
+  assert.ok(office.includes(`node:${node},icon:'${key}'`),node);
+ }
+ for(const key of ['rules','reports','password'])assert.ok(office.includes(`'${key}'`),key);
+ assert.ok(schedule.includes("node:home,icon:'calendar'"));
+});

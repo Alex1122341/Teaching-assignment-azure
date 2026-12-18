@@ -1150,10 +1150,10 @@
     const entry=(id,icon)=>({node:$(id),icon});
     scheduleWorkspace=window.PAWS_WORKSPACE_NAVIGATION.mount({document,window,header:document.querySelector('.ucalgary-masthead-inner'),
       groups:[
-        {label:'Teaching',entries:[{node:home,icon:'▦'},entry('teaching-assignments-btn','≡'),entry('ccc-schedule-btn','C'),entry('hicc-cc-list-btn','H'),entry('visc-list-btn','V')]},
-        {label:'Faculty',entries:[entry('faculty-dashboard-btn','♙')]},
-        {label:'Workflows',entries:[entry('swap-inbox-btn','⇄'),entry('afc-request-btn','↗'),entry('my-change-history-btn','◷')]},
-        {label:'Administration',entries:[entry('manage-users-btn','⚙')]}
+        {label:'Teaching',entries:[{node:home,icon:'calendar'},entry('teaching-assignments-btn','assignments'),entry('ccc-schedule-btn','ccc'),entry('hicc-cc-list-btn','hicc'),entry('visc-list-btn','visc')]},
+        {label:'Faculty',entries:[entry('faculty-dashboard-btn','faculty')]},
+        {label:'Workflows',entries:[entry('swap-inbox-btn','swap'),entry('afc-request-btn','afc'),entry('my-change-history-btn','history')]},
+        {label:'Administration',entries:[entry('manage-users-btn','users')]}
       ],globalNodes:[document.querySelector('.timetable-top-actions'),document.querySelector('.conn-status'),$('account-toggle'),$('dark-toggle')]});
   }
 

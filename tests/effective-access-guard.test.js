@@ -130,7 +130,7 @@ test('timetable stops its auth callback before touching replaced controls and cl
  const source=require('node:fs').readFileSync('frontend/scripts/timetable.js','utf8');
  const listener=source.slice(source.indexOf("window.addEventListener('paws-access-invalidated'"),source.indexOf('auth.onAuthStateChanged(async user =>'));
  for(const fragment of ['currentUser=null','sessions=[]','renderedSessions=[]','sessionSelection.clear()','sessionCache.clear()','invalidateAllSessions()','unsubscribeFacultyDirectory()','currentFacultyRecord=null','workingActivityCache?.invalidate()','publishPageData()','setAppLocked(true)'])assert.ok(listener.includes(fragment),fragment);
- assert.match(source,/pageDataSubscribers\.add\(\(\)=>\{window\.PAWS_TASKS\?\.refresh\(\);\}\);/);
+ assert.match(source,/pageDataSubscribers\.add\(\(\)=>\{window\.PAWS_TASKS\?\.sync\(\);\}\);/);
  const callback=source.slice(source.indexOf('auth.onAuthStateChanged(async user =>'),source.indexOf('if (!user) {',source.indexOf('auth.onAuthStateChanged(async user =>')));
  assert.match(callback,/if\(effectiveAccessBlocked\(\)\)return;/);
  const bootstrap=source.slice(source.indexOf('async function bootstrapForUser'),source.indexOf("window.addEventListener('paws-access-invalidated'"));

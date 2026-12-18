@@ -5,9 +5,18 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  let panel,button,sizeButton,controlsButton,controls,adapter,maximized=false,dockedScroll=0,generation=0,owner=null,started=false,year='',years=[],params={},query='',mode='all';
  let tasks=[],navigation=[],requests=[],total=0,nextCursor=null,errors=[],notice='',loading=false,reviewBusy=false,facets={faculty:[],courses:[]};
- let sourceRows=null, sourceNotes=[];
+ let sourceRows=null, sourceNotes=[],observedScope,refreshedAt=0;
+ const REOPEN_FRESH_MS=30_000;
  const currentOwner=()=>adapter?.identity?.()||String(Boolean(adapter?.hasUser()));
- const current=token=>token===generation&&adapter?.hasUser()&&owner===currentOwner();
+ const scopeKey=()=>adapter.hasUser()?JSON.stringify([currentOwner(),adapter.revision?.()]):null;
+ const current=token=>token===generation&&adapter?.hasUser()&&owner===currentOwner()&&observedScope===scopeKey();
+ // Ordinary calendar publications don't invalidate an all-weeks queue.
+ // Reopening explicitly revalidates after the short in-memory reuse window.
+ function sync({reopen=false}={}){
+  const scope=scopeKey();
+  if(scope===observedScope&&(!reopen||!scope||loading||(!errors.length&&Date.now()-refreshedAt<REOPEN_FRESH_MS)))return;
+  return refresh();
+ }
  const preferenceKey='paws-tasks-open';
  function preferredOpen(){
   try{
@@ -87,7 +96,7 @@
   list.querySelectorAll('[data-review-issue]').forEach(node=>node.onclick=()=>review(tasks.find(task=>task.issueKey===node.dataset.reviewIssue)));
  }
  async function review(task){
-  if(!task?.canReview||reviewBusy||loading)return;
+  if(!current(generation)||!task?.canReview||reviewBusy||loading)return;
   const token=generation;reviewBusy=true;render();
   try{
    await root.UCVM_PAWS_DATA.reviewSchedulingTask(task.issueKey,{academicYear:year,expectedEvidenceVersion:task.evidenceVersion,expectedReviewVersion:task.reviewVersion,reviewStatus:task.reviewStatus==='Reviewed'?'Unreviewed':'Reviewed'});
@@ -116,6 +125,8 @@
   if(!panel||!adapter)return;
   if(append&&loading)return;
   const token=++generation;
+  observedScope=scopeKey();
+  if(!append&&!filtersOnly)refreshedAt=Date.now();
   if(!adapter.hasUser()){resetIdentity();owner=null;loading=false;notice='';render();button.hidden=true;toggle(false);return;}
   const identity=currentOwner();if(owner!==identity){resetIdentity();owner=identity;}
   button.hidden=false;if(!started){started=true;toggle(preferredOpen());}
@@ -164,7 +175,7 @@
   controlsButton=panel.querySelector('[data-task-controls]');controls=panel.querySelector('#paws-task-controls');
   controlsButton.onclick=()=>setControlsExpanded(controls.hidden);
   sizeButton.onclick=()=>setMaximized(!maximized);
-  button.onclick=()=>{toggle(panel.hidden,{remember:true});if(!panel.hidden)refresh();};
+  button.onclick=()=>{const open=panel.hidden;if(open)sync({reopen:true});toggle(open&&adapter.hasUser(),{remember:true});};
   panel.querySelector('[data-close]').onclick=()=>{toggle(false,{remember:true});button.focus();};
   panel.addEventListener('keydown',event=>{
    if(!maximized||event.defaultPrevented)return;
@@ -182,5 +193,5 @@
   panel.querySelectorAll('[data-filter]').forEach(node=>node.onclick=()=>{mode=node.dataset.filter;render();});
   toggle(false);render();
  }
- root.PAWS_TASKS=Object.freeze({configure,refresh});
+ root.PAWS_TASKS=Object.freeze({configure,refresh,sync});
 })(window);

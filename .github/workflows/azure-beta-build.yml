@@ -39,6 +39,7 @@ jobs:
           tests/scheduling-task-ui.test.js
           tests/teaching-assignment-scope-browser.test.js
           tests/change-history-browser.test.js
+          tests/workspace-navigation-icons-browser.test.js
 
   hosting_preview:
     runs-on: ubuntu-latest

@@ -20,11 +20,11 @@
   const theme=doc.createElement('button');theme.type='button';theme.id='office-theme-toggle';
   function syncTheme(){const dark=doc.documentElement.classList.contains('dark');theme.textContent=dark?'Light':'Dark';theme.setAttribute('aria-label',dark?'Switch to light theme':'Switch to dark theme');theme.setAttribute('aria-pressed',String(dark));}
   theme.onclick=()=>{doc.documentElement.classList.toggle('dark');syncTheme();};syncTheme();
-  const groups=[{label:'Teaching',entries:[{node:calendar,icon:'▦'},{node:assignments,icon:'≡'}]},{label:'Faculty',entries:[{node:dashboard,icon:'♙'}]}];
-  if(admin)groups.push({label:'Administration',entries:[{node:admin,icon:'⚙'}]});
+  const groups=[{label:'Teaching',entries:[{node:calendar,icon:'calendar'},{node:assignments,icon:'assignments'}]},{label:'Faculty',entries:[{node:dashboard,icon:'faculty'}]}];
+  if(admin)groups.push({label:'Administration',entries:[{node:admin,icon:'users'}]});
   const settings = [];
   if (page === 'faculty' && doc.querySelector('.tabs a[href="password.html"]')) {
-    for (const [id,label] of [['doe-rules-tab','Annual DOE Rule Book'],['reports-tab','Reports'],['','Change Password']]) {
+    for (const [id,label,icon] of [['doe-rules-tab','Annual DOE Rule Book','rules'],['reports-tab','Reports','reports'],['','Change Password','password']]) {
       const node = id ? doc.createElement('button') : link('password.html', label);
       if (id) {
         node.type = 'button';
@@ -35,7 +35,7 @@
         });
       }
       node.hidden = true;
-      settings.push({ node, id, icon: '⚙' });
+      settings.push({ node, id, icon });
     }
     groups.push({ label: 'Settings', entries: settings });
   }

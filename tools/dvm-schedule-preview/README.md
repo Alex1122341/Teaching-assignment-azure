@@ -2,7 +2,7 @@
 
 ## Verified source and remaining unknowns
 
-The supplied read-only Firestore `sessions` REST list returned 300 records on each of its first two pages and a continuation token on page two. Both samples were from the 2026–27 cycle and carried Firestore document IDs and `updateTime`. More records exist; these two pages are not a complete count. Direct read worked from an interactive browser; PAWS server connectivity still needs its own validation. No external data was changed. No controlled source edit was observed, so the Lab/DVM edit-to-feed delay is not measured.
+The supplied read-only Firestore `sessions` REST list returned 300 records on each of its first two pages and a continuation token on page two. Both samples were from the 2026–27 cycle and carried Firestore document IDs and `updateTime`. More records exist; these two pages are not a complete count. Interactive browser read two pages; the PAWS Windows host returned HTTP 200 on a minimal versioned document request. Full-feed behavior and upstream propagation delay are still unverified. No external data was changed. No controlled source edit was observed, so the Lab/DVM edit-to-feed delay is not measured.
 
 The one-shot REST list does not push. A fresh read sees committed Firestore data by default; it cannot force the upstream app to commit or publish. Plan for manual **Refresh now**, a bounded background refresh for the active academic year, one concurrent refresh per scope, and a visible **Last successful sync**. A failed or partial page load keeps the last complete calendar and does not remove anything. Use Firestore commit `updateTime` for version conflict checks, not a browser clock or the application's separate `updatedAt` field. Prefer a consistent read time across pages or a versioned source snapshot. Verify the producer's authorizations, quota, cancellation contract and exact date/time zone before enabling recurring reads. Cloud Firestore SDK listeners or a producer webhook may be considered later; neither is enabled or inferred from this URL.
 
@@ -27,3 +27,7 @@ This folder is an isolated prototype. The Working model allows PAWS-only edits a
 ```sh
 node --test tools/dvm-schedule-preview/*.test.js
 ```
+
+## Pre-merge calendar UI test
+
+Build the self-contained synthetic test page with `node tools/dvm-schedule-preview/build-preview.cjs /tmp/paws-217-preview.html`. Open that HTML to exercise week navigation, independent Source Suggestions, PAWS drafts and Published fields, explicit batch preview, and a simulated source version conflict. The test has no network API, contains no real schedule or faculty data, and never sends assignments.

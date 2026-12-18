@@ -36,3 +36,13 @@ test('an existing published assignment stays unchanged when saved or staged for 
  view.save('one',['paws-b']);view.preparePublish({batchId:'id',ids:['one'],latestSessions:[v('one')]});
  a.deepEqual(view.display('one').published,['paws-a']);
 });
+
+test('a lost receipt retries the exact staged batch even if the PAWS draft later changes',()=>{
+ const view=enrollment();view.save('one',['paws-a']);
+ const input={batchId:'receipt-lost',ids:['one'],latestSessions:[v('one')]};
+ const original=view.preparePublish(input);view.save('one',['paws-b']);
+ a.deepEqual(view.preparePublish(input),original);
+ a.deepEqual(view.display('one').draft,['paws-b']);
+ a.throws(()=>view.preparePublish({...input,ids:['two']}),/already used/);
+ a.deepEqual(view.preparePublish({...input,batchId:'next'}).assignments[0].facultyIds,['paws-b']);
+});

@@ -57,6 +57,7 @@ const {createSqlLeadershipDirectoryRepository}=require('../data/sql-leadership-d
 const {createLeadershipDirectoryFunctions,PATH:LEADERSHIP_DIRECTORY_PATH}=require('./swa-leadership-directory-functions');
 const {createSqlCalendarActivityRepository}=require('../data/sql-calendar-activity-repository');
 const {createCalendarActivityFunctions}=require('./swa-calendar-activity-functions');
+const {createDvmCalendar,PATH:DVM_CALENDAR_PATH}=require('../calendar/dvm-calendar-api');
 const {createSchedulingTaskApi}=require('../scheduling/scheduling-task-api');
 const {createSqlSchedulingTaskRepository}=require('../data/sql-scheduling-task-repository');
 const {createSchedulingTaskFunctions}=require('./swa-scheduling-task-functions');
@@ -210,6 +211,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const leadershipDirectoryRoutes=createLeadershipDirectoryFunctions({api:createLeadershipDirectoryApi({verifyToken:verify,findUser:users.findByUid,repository:leadershipDirectoryRepository})});
   const calendarActivityRoutes=createCalendarActivityFunctions({api:createCalendarActivityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCalendarActivityRepository(db,{importDb:calendarImportDb}),writeGates})});
   const facultyAvailabilityRoutes=createFacultyAvailabilityFunctions({api:createFacultyAvailabilityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlFacultyAvailabilityRepository(db)})});
+  const dvmCalendarRoute=createDvmCalendar({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID});
   const schedulingTaskRoutes=createSchedulingTaskFunctions({api:createSchedulingTaskApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlSchedulingTaskRepository(db),writeGates})});
   const historyApi=createChangeHistoryApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlChangeHistoryRepository(db)});
   const historyRoutes=createChangeHistoryFunctions({api:historyApi});
@@ -229,6 +231,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     if (pathname==='/api/v1/change-history'||pathname.startsWith('/api/v1/change-history/')) return historyRoutes(request);
     if (pathname.startsWith('/api/v1/faculty/availability/') || /^\/api\/v1\/faculty\/[^/]+\/availability$/.test(pathname))
       return facultyAvailabilityRoutes(request);
+    if(pathname===DVM_CALENDAR_PATH)return dvmCalendarRoute(request);
     if (pathname==='/api/v1/scheduling-tasks'||pathname.startsWith('/api/v1/scheduling-tasks/')) return schedulingTaskRoutes(request);
     if (pathname==='/api/v1/calendar-activities'||pathname.startsWith('/api/v1/calendar-activities/')||pathname==='/api/v1/calendar-activity-imports'||pathname.startsWith('/api/v1/calendar-activity-imports/')) return calendarActivityRoutes(request);
     if (pathname === '/api/v1/swaps' || pathname.startsWith('/api/v1/swaps/')) return swapRoutes(request);

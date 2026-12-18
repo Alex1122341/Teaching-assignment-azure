@@ -279,3 +279,16 @@ html.dark .paws-office-shell .tab.active,html.dark .paws-office-shell .view-tab.
 html.dark .paws-office-shell .queue-card>span:not(.queue-card-top),html.dark .paws-office-shell .session-topic,html.dark .paws-office-shell .activity-row pre{color:var(--workspace-muted)}
 html.dark .paws-office-shell .panel-heading h2,html.dark .paws-office-shell .detail-header h2{color:var(--workspace-ink)}
 html.dark .paws-office-shell .next-action{color:var(--workspace-ink)!important}
+
+/* Separate read-only source; original Calendar controls stay mounted for a safe switch back. */
+.paws-calendar-source-bar:not([hidden]){display:flex;align-items:center;gap:.55rem;margin-bottom:.85rem;font-weight:650}
+.paws-calendar-source-bar select,.paws-dvm-controls select{min-height:34px;padding:.3rem .5rem;border:1px solid var(--workspace-line);border-radius:6px;background:var(--workspace-white);color:var(--workspace-ink)}
+.paws-dvm-calendar h2{margin:0 0 .75rem;font-size:1.35rem}
+.paws-dvm-calendar p{margin:.65rem 0;color:var(--workspace-muted)}
+.paws-dvm-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.paws-dvm-table-wrap{overflow:auto;border:1px solid var(--workspace-line);border-radius:8px}
+.paws-dvm-calendar table{border-collapse:collapse;width:100%;min-width:680px;text-align:left}
+.paws-dvm-calendar th,.paws-dvm-calendar td{padding:.75rem;border-bottom:1px solid var(--workspace-line);vertical-align:top}
+.paws-dvm-calendar td:first-child{white-space:nowrap}
+.paws-dvm-calendar-active .cal-toolbar,.paws-dvm-calendar-active #cal-card,.paws-dvm-calendar-active #compact-export-bar,.paws-dvm-calendar-active #filter-bar-wrap,.paws-dvm-calendar-active #workspace-tasks,.paws-dvm-calendar-active #workspace-tasks-toggle{display:none!important}
+.paws-dvm-calendar-active.workspace-tasks-open .main-view{margin-right:0}

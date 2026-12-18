@@ -20,7 +20,8 @@ test('retired faculty assets are absent from disk, manifest and all runtime link
 
 test('production manifest contains the complete static dependency graph and no stale visible names',()=>{
  const manifest=JSON.parse(read('tools/static-assets.json'));
-  assert.equal(manifest.length,89); // PR 1 adds paws-presentation.js and .css
+  assert.equal(manifest.length,90);
+ assert.ok(manifest.includes('dvm-calendar.js'),'the Calendar switch ships exactly one new frontend asset');
  assert.equal(new Set(manifest).size,manifest.length,'static asset entries must be unique');
  assert.ok(manifest.includes('calendar-tested-features.js'),'accepted candidate asset must be packaged');
  for(const name of ['schedule-filter-view.js','workspace-navigation.js','office-workspace.js','faculty-route-access.js'])assert.ok(manifest.includes(name),name);

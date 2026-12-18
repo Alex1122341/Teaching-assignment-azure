@@ -154,10 +154,11 @@
     }
     return {submit,isUnconfirmed:()=>unconfirmed};
   }
+  const endHeading = '<th><button type="button" class="btn-link" data-end-sort>End</button></th>';
   function renderRows(rows,{body,developer=true,facultyName,canCancel:allowed=false,canEdit:editAllowed=false,canApply:applyAllowed=false,editingKey='',busy=()=>false,canAttachOriginal=()=>false,renderPdf=()=>'<span class="muted">N/A</span>'}={}) {
     const view = typeof window !== 'undefined' && window.PAWS_RECORD_TABLES;
     if (body && view) view.replaceHead(body, developer ? null :
-      '<tr><th>Faculty</th>'+view.startHeading+'<th>End</th><th>Reason</th><th>Notes</th><th>PDF</th><th>Actions</th></tr>');
+      '<tr><th>Faculty</th>'+view.startHeading+endHeading+'<th>Reason</th><th>Notes</th><th>PDF</th><th>Actions</th></tr>');
     if (!developer) rows = [...rows].sort((a,b)=>text(b.startDate).localeCompare(text(a.startDate)));
     return rows.map(row => {
       const key = `${row.sourceKind}:${row.afcRecordId}`;
@@ -174,7 +175,7 @@
       ].filter(Boolean).join(' ');
       const action = buttons || (row.active === false ? 'Withdrawn' : 'Unavailable');
       // UX-07: the ADFA office changes the dates directly; Change History keeps old and new dates.
-      const editor = canEdit && editingKey === key ? `<tr class="afc-date-edit" data-afc-edit-row="${esc(key)}"><td colspan="9"><div class="afc-date-edit-form"><label>New start date<input type="date" data-afc-edit-start value="${esc(row.startDate || '')}"></label><label>New end date<input type="date" data-afc-edit-end value="${esc(row.endDate || '')}"></label><button class="btn btn-primary" type="button" data-afc-edit-save="${esc(key)}" ${busy(key) ? 'disabled' : ''}>${busy(key) ? 'Saving…' : 'Save dates'}</button><button class="btn" type="button" data-afc-edit-cancel="${esc(key)}">Cancel</button><span class="muted">Was ${esc(row.startDate || '—')} to ${esc(row.endDate || '—')}. The change is recorded in Change History.</span></div></td></tr>` : '';
+      const editor = canEdit && editingKey === key ? `<tr class="afc-date-edit" data-afc-edit-row="${esc(key)}"><td colspan="${developer ? 9 : 7}"><div class="afc-date-edit-form"><label>New start date<input type="date" data-afc-edit-start value="${esc(row.startDate || '')}"></label><label>New end date<input type="date" data-afc-edit-end value="${esc(row.endDate || '')}"></label><button class="btn btn-primary" type="button" data-afc-edit-save="${esc(key)}" ${busy(key) ? 'disabled' : ''}>${busy(key) ? 'Saving…' : 'Save dates'}</button><button class="btn" type="button" data-afc-edit-cancel="${esc(key)}">Cancel</button><span class="muted">Was ${esc(row.startDate || '—')} to ${esc(row.endDate || '—')}. The change is recorded in Change History.</span></div></td></tr>` : '';
       const leaveEditor = canApply && editingKey === leaveKey ? `<tr data-afc-edit-row="${esc(key)}"><td colspan="9"><div class="afc-date-edit-form">
         <label class="field">FTE deduction<input class="input" type="number" min="0" step="0.0001" data-leave-fte value="${esc(leave.fteDeduction)}"></label>
         ${yearsForLeave(row.startDate,row.endDate).map(year => allocationInput(year,leave.allocationsByYear?.[year])).join('')}
@@ -188,7 +189,7 @@
           : 'Available' + (Object.values(leave?.confirmedYears || {}).includes(false) ? ' · Pending deduction' : leave?.suspendedIntervals?.length ? ' · Partial adjustment required' : '');
       if (!developer) {
         const state = row.active === false || row.reasonCode === 'special' ? `<strong>${esc(availability)}</strong> · ` : '';
-        return `<tr data-start="${esc(row.startDate)}"><td><button type="button" class="btn-link" data-afc-person="${esc(row.facultyId)}">${esc(facultyName(row,'Name unavailable'))}</button></td>
+        return `<tr data-start="${esc(row.startDate)}" data-end="${esc(row.endDate)}"><td><button type="button" class="btn-link" data-afc-person="${esc(row.facultyId)}">${esc(facultyName(row,'Name unavailable'))}</button></td>
           <td>${esc(row.startDate || '—')}</td><td>${esc(row.endDate || '—')}</td>
           <td>${state}${esc(row.reason || row.legacyPurpose || row.reasonCode || '—')}</td>
           <td>${esc(row.notes || '—')}</td><td>${pdf}</td><td>${action}</td></tr>${editor}${leaveEditor}`;
@@ -284,14 +285,14 @@
     if (!Array.isArray(records)) return '';
     if (!developer) {
       const rows = [...records].sort((a,b)=>text(b.startDate).localeCompare(text(a.startDate)));
-      const content = rows.map(record => `<tr data-start="${esc(record.startDate)}">
+      const content = rows.map(record => `<tr data-start="${esc(record.startDate)}" data-end="${esc(record.endDate)}">
         <td>${esc(record.startDate || '—')}</td><td>${esc(record.endDate || '—')}</td>
         <td>${record.active === false ? '<strong>Withdrawn</strong> · ' : ''}${esc(record.reason || record.purpose || record.reasonCode || '—')}</td>
         <td>${esc(record.notes || record.legacyPurpose || '—')}</td><td>${renderPdf(record)}</td></tr>`).join('');
       return `<section class="section wide" data-personal-afc><h2 class="section-title">Absence from Campus Records</h2>
         <div class="table-wrap"><table class="data-table"><thead><tr>
         <th aria-sort="descending"><button type="button" class="btn-link" data-start-sort>Start ↓</button></th>
-        <th>End</th><th>Reason</th><th>Notes</th><th>PDF</th></tr></thead>
+        ${endHeading}<th>Reason</th><th>Notes</th><th>PDF</th></tr></thead>
         <tbody>${content || '<tr><td colspan="5">No records.</td></tr>'}</tbody></table></div>
         ${selfMode ? '' : '<details><summary>Unlinked Archived PDFs</summary><div id="faculty-afc-originals"></div></details>'}</section>`;
     }

@@ -34,6 +34,7 @@ jobs:
           tests/calendar-teaching-filter-browser.test.js
           tests/swap-requests-browser.test.js
           tests/change-history-personal-browser.test.js
+          tests/dvm-calendar-acceptance-browser.test.js
           tests/faculty-profile-browser.test.js
           tests/selected-schedule-export-ui.test.js
           tests/scheduling-task-ui.test.js

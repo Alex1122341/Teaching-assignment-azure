@@ -7,6 +7,9 @@ const SOURCE='https://firestore.googleapis.com/v1/projects/timetable-23438/datab
 const FIELDS=['academicCycle','date','startTime','endTime','course','type','topic','room','group','primaryInstructor','secondaryInstructor','primaryInstructorDisplay','secondaryInstructorDisplay','instructorProposed','finalizedInstructors'];
 const text=(fields,key)=>typeof fields?.[key]?.stringValue==='string'?fields[key].stringValue.trim().slice(0,500):'';
 const failed=()=>Error('DVM source unavailable');
+// A refresh attempted too soon after a failed source read. The route reports it as a throttle,
+// not as an outage, so the Owner sees when to try again.
+const throttled=retryAfterMs=>Object.assign(Error('DVM source refresh throttled'),{code:'DVM_SOURCE_THROTTLED',retryAfterMs});
 function clockTime(v){
  const m=/^(\d{1,2}):([0-5]\d)(?::00)?$/.exec(v);
  return m&&Number(m[1])<24?m[1].padStart(2,'0')+':'+m[2]:null;
@@ -61,7 +64,7 @@ function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={})
   if(pending)return pending;
   const now=clock();
   if(last&&(!force&&now-last.checkedAtMs<120_000||force&&now-last.checkedAtMs<15_000))return last;
-  if(attemptedAt!==null&&now-attemptedAt<15_000)throw failed();
+  if(attemptedAt!==null&&now-attemptedAt<15_000)throw throttled(15_000-(now-attemptedAt));
   attemptedAt=now;
   pending=collect().then(snapshot=>(last=snapshot)).finally(()=>{pending=null;});
   return pending;
@@ -70,7 +73,7 @@ function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={})
 function createDvmCalendar({verify,findUser,enabled=false,ownerUid='',read=createFirestoreSnapshot()}){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
  const reply=(status,jsonBody)=>({status,headers,jsonBody});
- const error=(status,code,message)=>reply(status,{error:{code,message}});
+ const error=(status,code,message,details)=>reply(status,{error:{code,message,...(details?{details}:{})}});
  return async request=>{
   if(!enabled||typeof ownerUid!=='string'||!ownerUid.trim())return error(404,'DVM_CALENDAR_OFF','The DVM calendar is not enabled.');
   if(request.method!=='GET')return {...error(405,'METHOD_NOT_ALLOWED','GET required.'),headers:{...headers,Allow:'GET'}};
@@ -81,11 +84,25 @@ function createDvmCalendar({verify,findUser,enabled=false,ownerUid='',read=creat
   if(typeof uid!=='string'||!uid||uid.length>128)return error(401,'UNAUTHENTICATED','Sign in to PAWS.');
   const q=new URL(request.url).searchParams;
   if(q.size>1||(q.size===1&&q.get('refresh')!=='1'))return error(400,'INVALID_QUERY','Invalid calendar filter.');
+  // Access is decided first and separately from the source read. Only a request that has passed
+  // the direct-Owner check can learn that the source itself is unavailable or throttled; the
+  // details.eligible flag is that server confirmation. An access check that cannot complete is
+  // not confirmed eligibility.
+  if(uid!==ownerUid)return error(403,'DVM_CALENDAR_DENIED','The DVM calendar requires direct Owner access.');
+  let role;
+  try{role=validateAuthorizedProfile(await findUser(uid))?.role;}
+  catch{return error(503,'DVM_ACCESS_UNVERIFIED','PAWS could not confirm access to the DVM calendar. The original PAWS calendar is still available.');}
+  if(role!=='adfa_general')return error(403,'DVM_CALENDAR_DENIED','The DVM calendar requires direct Owner access.');
   try{
-   if(uid!==ownerUid||validateAuthorizedProfile(await findUser(uid)).role!=='adfa_general')return error(403,'DVM_CALENDAR_DENIED','The DVM calendar requires direct Owner access.');
    const {rows,checkedAt}=await read(q.has('refresh'));
    return reply(200,{rows,checkedAt});
-  }catch{return error(503,'DVM_CALENDAR_UNAVAILABLE','The DVM source could not be refreshed. The original PAWS calendar is still available.');}
+  }catch(failure){
+   if(failure?.code==='DVM_SOURCE_THROTTLED'){
+    const retryAfterSeconds=Math.max(1,Math.ceil(Number(failure.retryAfterMs)/1000)||15);
+    return {...error(429,'DVM_CALENDAR_THROTTLED','The DVM source was checked moments ago. Try again shortly.',{eligible:true,retryAfterSeconds}),headers:{...headers,'Retry-After':String(retryAfterSeconds)}};
+   }
+   return error(503,'DVM_CALENDAR_UNAVAILABLE','The DVM source could not be refreshed. The original PAWS calendar is still available.',{eligible:true});
+  }
  };
 }
 module.exports={PATH,createDvmCalendar,createFirestoreSnapshot};

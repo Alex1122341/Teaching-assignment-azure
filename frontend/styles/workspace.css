@@ -292,3 +292,7 @@ html.dark .paws-office-shell .next-action{color:var(--workspace-ink)!important}
 .paws-dvm-calendar td:first-child{white-space:nowrap}
 .paws-dvm-calendar-active .cal-toolbar,.paws-dvm-calendar-active #cal-card,.paws-dvm-calendar-active #compact-export-bar,.paws-dvm-calendar-active #filter-bar-wrap,.paws-dvm-calendar-active #workspace-tasks,.paws-dvm-calendar-active #workspace-tasks-toggle{display:none!important}
 .paws-dvm-calendar-active.workspace-tasks-open .main-view{margin-right:0}
+/* First-load recovery: an eligible Owner sees why Lab / DVM is unavailable and can retry. */
+.paws-calendar-source-bar:not([hidden]){flex-wrap:wrap}
+.paws-dvm-source-note{display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-weight:400;color:var(--workspace-muted)}
+.paws-dvm-source-note[hidden]{display:none}

@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "afe6f72685ce19d77c06f7124306ffa70c97fc0e",
+  "sourceCommit": "d15dcf34ada8ea97c4aa8b221ac7b019e8821453",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -27,7 +27,7 @@
     "dashboard-view-model.js": "bde3d6831ce7ffe9b241a602bacfcc7ac10578b131eaddb2c4e49ad9b8c3626d",
     "data-index.js": "f13a995cb9056769881270f60db8cdbdbadc15b5e123460fe42a027eaa95a80f",
     "developer-support.js": "b1ffaf2290295481cd6097d073f6fb8f1152097bbded00e721bc68b2780e28aa",
-    "dvm-calendar.js": "49cae570da9ee1059c1ae034dbd1c79ba8c93062fdec2acfded674938ed93b58",
+    "dvm-calendar.js": "2540e7c88ba494453c57e224fa92e4a0c0c9e89b391c8c5dad07377c9720780f",
     "effective-access-guard.js": "aa685e440a1f7c25a9db78a54bff2831d9609fe976166034ebeb146d5c337263",
     "faculty-access.css": "1646f1fcb60614b00b4c1b89eb820aee67ae1be8c8260b80dc73f7fb58bef2df",
     "faculty-access.js": "1f5e819d9a361d07fb6454e1e3d11509daed3e059b16afcb3e8181ffb24518b3",
@@ -59,7 +59,7 @@
     "faculty-reports.js": "ad4f070c3aa319ec20dd9139cec4d6fcfcf23f4350b73a84d0c8b8648aa238c9",
     "faculty-role-periods.js": "ec3bfdff22bcf4101514504d6666556c55fcb18cb39425b73f21b7f75033fbac",
     "faculty-route-access.js": "3e0e361cd02f29f40b4e8452119a40c82a3f644d6c54707502cc270f7c184197",
-    "index.html": "76848d407627d73c059fe729a7674127342800af50224c705be09aff9e427a83",
+    "index.html": "8073ff573d68737d8fc12b394aeb918839a99af4765ff630f59c40fcf2c2a94f",
     "information-center.js": "94bbf58063d358584bbef9608fd6490d52c0631c552f9580c4f53d21a68047d6",
     "lab-session-detail.js": "2028b93e94f214b79886b5ac4d508455aa1c9b915898827226dd7475b738a0c6",
     "leadership-directory.css": "8e90bd635bf53c04e61e456ea6fd24391986ae03885199446475bc4a460fd897",
@@ -68,7 +68,7 @@
     "office-workspace.js": "f090831103d12b17dc02a62006c1b976e4fe81aaf2a653d4dd657d977a2867ab",
     "password.html": "329d3b10211f99a5d13290a52352594da62eee4abf051767bddd0ecd1cc7620d",
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
-    "paws-api-origin.js": "d0c0daada05e38d91986b3a174166c4939292814d19f548fa1159d5f7737b12a",
+    "paws-api-origin.js": "0d7b64ad84bf1a9303d9172eed9ce970101015c005c56cbc8fe85b87baa5a95d",
     "paws-auth-continuity.js": "7e82474e110046104c46a31ada66d76fa0589e1816c3a7a7bf31ed8a047aa94c",
     "paws-data-client.js": "f3dcb4ebc46d5b40928e2b3bb8c5ae1555848ca716bce2301f5313ede916fd0b",
     "paws-login-performance.js": "2cf6cee463e8983f52b0e4e7f34f771aa2b51f3a56040dd447cbde15c6163170",
@@ -85,12 +85,12 @@
     "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
-    "timetable.js": "7114ab0ca48c468d0a4675ba539e8a889cee11d8ef3888dfbef18c9212d14243",
+    "timetable.js": "843cf5d22e12052479d20bdb0059f137205ef7961b0df46e9a64c0eb70e16650",
     "user-management.css": "200ab53fe4350f6a86fb9951e794551b3208ce55aa2dee436ef9dd5a4b24fde4",
     "user-management.html": "a34085d50cedd2433a89bcc92dcfaafa206d94c4f6632f7ef329c438aac78d7a",
     "user-management.js": "ee13371b43243b55ef304e4dacb9f863692279222a11e94bba0cd609793eac73",
     "workspace-navigation.js": "77f8e2919a713208c6dcbdd8118af0b2a49583db7fba9e1ab88e71b5cd57f55e",
     "workspace-tasks.js": "694165222a81945afac560600cf0f832506ea9e4fd4f177e9bc96ec5df51319e",
-    "workspace.css": "56cdc37c69753347e1fc38804f38e69fc2bd94412ca9454a7f8793cab011766a"
+    "workspace.css": "8dfc717b72686f8459b9e85918419b6d81c9747530beebb9e85896d8cd149e59"
   }
 }

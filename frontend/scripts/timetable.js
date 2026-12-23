@@ -944,12 +944,13 @@
     renderWeekControls();
     bindControls();
     bindCalendarSearchInput();
+    window.PAWS_DVM_CALENDAR?.onChange?.(onLabDvmSourceChange);
     updateAuthUI();
     setAppLocked(true, 'Checking login status...');
     initFirebaseAuth();
   }
 
-  function courseCodes() { return [...new Set([...COURSES.map(c=>String(c.code)), ...sessions.map(x=>String(x.course||'')).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})); }
+  function courseCodes() { return [...new Set([...COURSES.map(c=>String(c.code)), ...((typeof labDvmSessions==='function'&&labDvmSessions())||sessions).map(x=>String(x.course||'')).filter(Boolean)])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})); }
   function populateCourseFilter() {
     const host=$('filter-course-options'), codes=courseCodes();
     selectedCourses=new Set([...selectedCourses].filter(code=>codes.includes(code)));
@@ -976,7 +977,7 @@
   }
   function teachingFilterApplies(){return Boolean(currentUser)&&roleIsFaculty(currentUser);}
   function teachingFilterAllows(s){
-    if(!teachingFilterApplies()||teachingFilter==='all'||s.isUniversityClosure||s.isWorkingActivity)return true;
+    if(!teachingFilterApplies()||teachingFilter==='all'||s.isUniversityClosure||s.isWorkingActivity||s.externalSource==='lab-dvm')return true;
     if(teachingFilter==='mine')return s.isMyTeaching===true;
     if(teachingFilter==='hicc')return s.isHiccTeaching===true;
     return true;
@@ -1282,9 +1283,9 @@
       if (!options.ignorePeriod && s.semester !== selectedSemester) return false;
       if (!options.ignorePeriod && month !== 'all' && String(parseYmd(s.date).getMonth()) !== month) return false;
       if (courseFilterActive && !selectedCourses.has(String(s.course))) return false;
-      if (myTimetableOnly && currentUser && !sessionBelongsToCurrentFaculty(s)) return false;
+      if (myTimetableOnly && currentUser && s.externalSource!=='lab-dvm' && !sessionBelongsToCurrentFaculty(s)) return false;
       if (typeof teachingFilterAllows === 'function' && !teachingFilterAllows(s)) return false;
-      if (searchWords.length && !searchWords.every(word=>`${s.course} ${s.topic} ${displayFacultyList(s.instructor||'')} ${s.room} ${s.type}`.toLowerCase().includes(word))) return false;
+      if (searchWords.length && !searchWords.every(word=>`${s.course} ${s.topic} ${displayFacultyList(s.instructor||'')} ${s.room} ${s.type}${s.externalSource==='lab-dvm'?` ${s.sourceCourse} ${s.group} ${s.suggestedInstructors.join(' ')}`:''}`.toLowerCase().includes(word))) return false;
       return true;
     });
   }
@@ -1340,7 +1341,53 @@
     workingActivityCache?.invalidate();window.PAWS_CALENDAR_ACTIVITIES?.clear();
   }
 
+  // Lab/DVM source rows in the PAWS session shape, read-only, memoized per complete snapshot.
+  // Curriculum year and the short course code come only from the PAWS course list (COURSES);
+  // an unmatched course keeps its source text and appears only under All Years.
+  const labDvmRowCache=new WeakMap();
+  function labDvmCourse(sourceCourse){
+    const text=String(sourceCourse||'').trim(),match=text.match(/(?:^|\D)(\d{3})(?:\D|$)/);
+    const course=match&&COURSES.find(item=>String(item.code)===match[1]);
+    return course?{code:String(course.code),year:course.year,name:course.name}:{code:text,year:'',name:''};
+  }
+  function mapLabDvmRow(row){
+    const course=labDvmCourse(row?.course),date=String(row?.date||'');
+    const position=/^\d{4}-\d{2}-\d{2}$/.test(date)?academicPositionForDate(parseYmd(date)):{semester:'',week:null};
+    const timeValid=row?.timeValid===true;
+    return Object.freeze({
+      id:'lab-dvm:'+String(row?.id||''),externalId:String(row?.id||''),sourceVersion:String(row?.version||''),
+      externalSource:'lab-dvm',sourceSystem:'Lab/DVM',academicYear:String(row?.academicYear||''),date,
+      year:course.year,semester:position.semester,week:position.week,
+      course:course.code,courseName:course.name,sourceCourse:String(row?.course||''),
+      topic:String(row?.topic||''),type:String(row?.type||''),
+      start:timeValid?String(row.start):'',end:timeValid?String(row.end):'',timeUnknown:!timeValid,
+      sourceStart:String(row?.start||''),sourceEnd:String(row?.end||''),
+      room:String(row?.room||''),group:String(row?.group||''),
+      instructor:'',assignments:Object.freeze([]),
+      suggestedInstructors:Object.freeze((Array.isArray(row?.suggestions)?row.suggestions:[]).map(String).filter(Boolean)),
+      readOnlyActivity:true,assignmentManagementAvailable:false,batchAssignmentReadOnly:true,batchEditToken:'',unresolvedAssignmentCount:0
+    });
+  }
+  function labDvmSessions(){
+    const snapshot=window.PAWS_DVM_CALENDAR?.snapshot?.();
+    if(!snapshot)return null;
+    if(!labDvmRowCache.has(snapshot))labDvmRowCache.set(snapshot,Object.freeze(snapshot.rows.map(mapLabDvmRow)));
+    return labDvmRowCache.get(snapshot);
+  }
+  // Suggested instructors are labelled as suggestions, never shown as PAWS teaching assignments.
+  function labDvmFacultyText(s){
+    return s.suggestedInstructors.length?'Suggested: '+s.suggestedInstructors.join('; '):'No suggested instructor';
+  }
+  function onLabDvmSourceChange(){
+    // Switching sources keeps the selected date, academic year and view; selection mode is PAWS-only.
+    if(selectionMode)cancelSessionSelection();
+    populateCourseFilter();render();
+  }
+
   function calendarSourceSessions() {
+    // The selected source is shown alone: Lab/DVM never mixes with PAWS sessions, working activities or closures.
+    const labDvm=typeof labDvmSessions==='function'?labDvmSessions():null;
+    if(labDvm)return labDvm;
     const range=workingActivityRange(),scope=workingActivityScope(range);
     const rows=currentUser&&workingCalendarScope===JSON.stringify(scope)?[...sessions,...workingCalendarRows]:sessions;
     return window.PAWS_TESTED_CALENDAR?.withClosures(rows,range,Boolean(currentUser&&$('show-university-closures')?.checked))||rows;
@@ -1514,7 +1561,7 @@
     layoutDaySessions(calendarDisplaySessions(data,{gridOnly:true})).forEach(item=>{
       const s=item.session,startM=Math.max(DAY_START,item.startM),endM=Math.min(DAY_END,item.endM);if(endM<=startM)return;
       const top=((startM-DAY_START)/SPAN)*100,height=Math.max(3.5,((endM-startM)/SPAN)*100),laneWidth=100/item.laneCount,left=item.lane*laneWidth;
-      html+=`<div class="tg-block ${s.isUniversityClosure?'tg-type-closure':colorsOn?sessionTypeClass(s.type):'colors-off'}" data-session-id="${escapeHtml(s.id)}" style="top:${top}%;height:${height}%;left:calc(${left}% + 2px);right:auto;width:calc(${laneWidth}% - 4px)"><div class="tg-block-l1">${s.isUniversityClosure?'University Closed':escapeHtml(s.course)+' - '+escapeHtml(s.type)}${(Array.isArray(s.labDisplayIds)?s.labDisplayIds:[s.id]).some(id=>window.PAWS_SWAP?.isPending(id))?'<span class="sql-swap-pending">SWAP PENDING</span>':''}</div><div class="tg-block-l2">${escapeHtml(s.topic)}</div><div class="tg-block-l3">${escapeHtml(s.start)}-${escapeHtml(s.end)}${s.labDisplayCount>1?' · '+s.labDisplayCount+' LAB sessions':(s.room?` | ${escapeHtml(s.room)}`:'')+'<br>'+(s.isUniversityClosure?'':escapeHtml(displayFacultyList(s.instructor||'TBD')))}</div></div>`;
+      html+=`<div class="tg-block ${s.isUniversityClosure?'tg-type-closure':colorsOn?sessionTypeClass(s.type):'colors-off'}" data-session-id="${escapeHtml(s.id)}" style="top:${top}%;height:${height}%;left:calc(${left}% + 2px);right:auto;width:calc(${laneWidth}% - 4px)"><div class="tg-block-l1">${s.isUniversityClosure?'University Closed':escapeHtml(s.course)+' - '+escapeHtml(s.type)}${(Array.isArray(s.labDisplayIds)?s.labDisplayIds:[s.id]).some(id=>window.PAWS_SWAP?.isPending(id))?'<span class="sql-swap-pending">SWAP PENDING</span>':''}</div><div class="tg-block-l2">${escapeHtml(s.topic)}</div><div class="tg-block-l3">${escapeHtml(s.start)}-${escapeHtml(s.end)}${s.labDisplayCount>1?' · '+s.labDisplayCount+' LAB sessions':(s.room?` | ${escapeHtml(s.room)}`:'')+'<br>'+(s.isUniversityClosure?'':escapeHtml(s.externalSource==='lab-dvm'?labDvmFacultyText(s):displayFacultyList(s.instructor||'TBD')))}</div></div>`;
     });
     html+='</div></div>'+(window.PAWS_TASKS&&!roleIsOtherOffice(currentUser)?'':unpositionedSessionsHtml(data));$('calendar-body').innerHTML=html;bindSessionBlocks();
   }
@@ -1552,7 +1599,7 @@
         html += `<div class="tg-block ${s.isUniversityClosure?'tg-type-closure':colorsOn ? sessionTypeClass(s.type) : 'colors-off'} " data-session-id="${escapeHtml(s.id)}" style="top:${top}%;height:${height}%;left:calc(${left}% + 2px);right:auto;width:calc(${laneWidth}% - 4px)">
           <div class="tg-block-l1">${s.isUniversityClosure?'University Closed':escapeHtml(s.course)+' - '+escapeHtml(s.type)}${(Array.isArray(s.labDisplayIds)?s.labDisplayIds:[s.id]).some(id=>window.PAWS_SWAP?.isPending(id))?'<span class="sql-swap-pending">SWAP PENDING</span>':''}</div>
           <div class="tg-block-l2">${escapeHtml(s.topic)}</div>
-          <div class="tg-block-l3">${escapeHtml(s.start)}-${escapeHtml(s.end)}${s.labDisplayCount>1?' · '+s.labDisplayCount+' LAB sessions':(s.room ? ` | ${escapeHtml(s.room)}` : '')+'<br>'+(s.isUniversityClosure?'Institutional closure':escapeHtml(displayFacultyList(s.instructor || 'TBD')))}</div>
+          <div class="tg-block-l3">${escapeHtml(s.start)}-${escapeHtml(s.end)}${s.labDisplayCount>1?' · '+s.labDisplayCount+' LAB sessions':(s.room ? ` | ${escapeHtml(s.room)}` : '')+'<br>'+(s.isUniversityClosure?'Institutional closure':escapeHtml(s.externalSource==='lab-dvm'?labDvmFacultyText(s):displayFacultyList(s.instructor||'TBD')))}</div>
         </div>`;
       });
       html += '</div>';
@@ -1598,7 +1645,7 @@
   function renderList(){
     if(reviewingSelection){renderSelectionEditor();return}
     const anchor=weekStart(selectedWeek,selectedSemester),baseYear=anchor.getFullYear()-(anchor.getMonth()<4?1:0),currentYear=`${baseYear}-${String(baseYear+1).slice(-2)}`;
-    const years=[...new Set([...sessions.map(session=>String(session.academicYear||'').trim()).filter(Boolean),...[-1,0,1].map(offset=>`${baseYear+offset}-${String(baseYear+offset+1).slice(-2)}`)])].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
+    const years=[...new Set([...((typeof labDvmSessions==='function'&&labDvmSessions())||sessions).map(session=>String(session.academicYear||'').trim()).filter(Boolean),...[-1,0,1].map(offset=>`${baseYear+offset}-${String(baseYear+offset+1).slice(-2)}`)])].sort((a,b)=>b.localeCompare(a,undefined,{numeric:true}));
     if(!years.includes(listAcademicYear))listAcademicYear=currentYear;
     const yearSelect=$('list-academic-year');
     if(yearSelect){const options=years.map(year=>`<option value="${escapeHtml(year)}" ${year===listAcademicYear?'selected':''}>${escapeHtml(year)}</option>`).join('');if(yearSelect.innerHTML!==options)yearSelect.innerHTML=options;yearSelect.value=listAcademicYear}
@@ -1615,7 +1662,7 @@
     const reasonSummary=[...reasonCounts].sort((a,b)=>a[0].localeCompare(b[0])).map(([reason,count])=>`${reason}: ${count}`).join(' · ');
     $('cal-label').textContent=`${listAcademicYear||'No academic year'} · ${selected.filter(row=>!row.session.isUniversityClosure).length} sessions${selected.some(row=>row.session.isUniversityClosure)?' + '+selected.filter(row=>row.session.isUniversityClosure).length+' closures':''}`;
     renderedSessions=data;
-    const rows=data.map(s=>{const disposition=calendarTimingDisposition(s),reason=s.isUniversityClosure?'University closure':disposition.disposition==='grid'?'Grid ready':unpositionedReason(s,disposition.disposition);return `<tr data-session-id="${escapeHtml(s.id)}"><td>${escapeHtml(s.date||'Date unknown')}</td><td>${escapeHtml(s.timeUnknown?'Time TBD':`${s.start||''}-${s.end||''}`)}</td><td>${escapeHtml(reason)}</td><td><strong>${escapeHtml(s.course)}</strong></td><td>${escapeHtml(s.type)}</td><td>${escapeHtml(s.topic)}</td><td>${(s.isUniversityClosure?'':escapeHtml(displayFacultyList(s.instructor||'TBD')))}</td><td>${escapeHtml(s.room||'')}</td></tr>`}).join('');
+    const rows=data.map(s=>{const disposition=calendarTimingDisposition(s),reason=s.isUniversityClosure?'University closure':disposition.disposition==='grid'?'Grid ready':unpositionedReason(s,disposition.disposition);return `<tr data-session-id="${escapeHtml(s.id)}"><td>${escapeHtml(s.date||'Date unknown')}</td><td>${escapeHtml(s.timeUnknown?'Time TBD':`${s.start||''}-${s.end||''}`)}</td><td>${escapeHtml(reason)}</td><td><strong>${escapeHtml(s.course)}</strong></td><td>${escapeHtml(s.type)}</td><td>${escapeHtml(s.topic)}</td><td>${(s.isUniversityClosure?'':escapeHtml(s.externalSource==='lab-dvm'?labDvmFacultyText(s):displayFacultyList(s.instructor||'TBD')))}</td><td>${escapeHtml(s.room||'')}</td></tr>`}).join('');
     const partition=`<p class="list-partition-summary">${gridRows.length} grid ready · ${checkRows.length} check needed${closureRows.length?' | '+closureRows.length+' university closures':''}${reasonSummary?` · ${escapeHtml(reasonSummary)}`:''}</p>`;
     $('calendar-body').innerHTML=`${partition}<div class="schedule-list-wrap"><table class="schedule-list"><thead><tr><th>Date</th><th>Time</th><th>Grid status</th><th>Course</th><th>Type</th><th>Topic</th><th>Faculty</th><th>Room</th></tr></thead><tbody>${rows||'<tr><td colspan="8" class="empty-cell">No sessions match this academic year and filter.</td></tr>'}</tbody></table></div>`;
     bindSessionBlocks();
@@ -1853,6 +1900,7 @@
 
   function openSessionDetail(id, currentSession = null) {
     const s = currentSession || renderedSessions.find(x => x.id === id) || sessions.find(x => x.id === id) || sessionCache.get(id); if (!s) return;
+    if(s.externalSource==='lab-dvm')return openLabDvmSessionDetail(s);
     if(s.isUniversityClosure){
       showModal('<div class="modal-header"><div class="modal-title">University Closure</div></div><div class="modal-body"><p>'+escapeHtml(s.topic)+'</p><p>'+escapeHtml(s.date)+' | 07:30-17:00</p><p>Read-only institutional calendar record. No teaching, DOE or faculty assignment is changed.</p></div><div class="modal-footer"><button class="btn btn-secondary" id="detail-close">Close</button></div>');
       $('detail-close').onclick=closeModal;return;
@@ -1884,6 +1932,25 @@
     if ($('detail-swap')) $('detail-swap').onclick = () => {closeModal();window.PAWS_SWAP.openSession(s.id);};
     if ($('detail-assignments')) $('detail-assignments').onclick = () => openSqlSessionAssignmentForm(s);
     if ($('detail-edit')) $('detail-edit').onclick = () => openSqlSessionEditForm(s);
+  }
+
+  function openLabDvmSessionDetail(s){
+    // Read-only: no Edit, Manage Instructors, SWAP, Assign, To Do or DOE action is offered.
+    const time=s.timeUnknown?(s.sourceStart||s.sourceEnd?`Unusual time in source: ${s.sourceStart||'?'}–${s.sourceEnd||'?'}`:'Time not specified in source'):`${s.start} – ${s.end}`;
+    const suggested=s.suggestedInstructors.length?s.suggestedInstructors.join('\n'):'None provided';
+    const changed=s.sourceVersion&&Number.isFinite(Date.parse(s.sourceVersion))?new Date(s.sourceVersion).toLocaleString(undefined,{timeZone:'America/Edmonton'})+' Calgary time':'unknown';
+    showModal(`<div class="modal-header"><div class="modal-title">${escapeHtml(s.course)} - ${escapeHtml(s.topic||'Untitled session')}</div><div class="modal-subtitle">${escapeHtml(s.type)} | ${formatLongDate(parseYmd(s.date))}</div></div>
+      <div class="modal-body" data-lab-dvm-detail>
+        <p class="form-hint">Lab/DVM schedule · read-only. Nothing here changes PAWS or Lab/DVM.</p>
+        <div class="form-grid">
+          ${detailField('Course',s.courseName?`${s.sourceCourse} · ${s.courseName}`:s.sourceCourse)}${detailField('Session title',s.topic||'Not provided')}${detailField('Session type',s.type)}${detailField('Date',s.date)}
+          ${detailField('Time',time)}${detailField('Room',s.room||'Not provided')}${detailField('Student group',s.group||'Not provided')}${detailField('Academic year',s.academicYear)}${s.year?detailField('Year',`Year ${s.year}`):''}
+        </div>
+        <div class="paws-dvm-suggested" data-lab-dvm-suggested>${detailFieldMultiline('Suggested instructors (from Lab/DVM)',suggested)}<p class="form-hint">Suggestions are not PAWS teaching assignments. Confirmed PAWS assignments are shown only in Original PAWS.</p></div>
+        <p class="form-hint">Source session ${escapeHtml(s.externalId)} · last changed in source ${escapeHtml(changed)}.</p>
+      </div>
+      <div class="modal-footer"><button class="btn btn-secondary" id="detail-close">Close</button><div></div></div>`);
+    $('detail-close').onclick=closeModal;
   }
 
   function openLabSessionDetail(seed) {

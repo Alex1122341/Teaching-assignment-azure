@@ -1,6 +1,6 @@
 # Lab/DVM Calendar acceptance suite (Playwright)
 
-Test-only. Baseline: `main` @ `6104a1c` (PR #218, Owner DVM calendar switch). No business logic, server, SQL or frontend runtime file is changed by this suite.
+Target: shared calendar and first-read recovery (#220 and #221). All tests use synthetic data.
 
 ## What runs
 
@@ -32,16 +32,16 @@ Without `PAWS_UI_PLAYWRIGHT_MODULE` the browser tests are skipped (as with the r
 
 | # | Scenario | Desktop | Mobile |
 |---|---|---|---|
-| 1a | Owner sees the Lab/DVM entry after a successful read; Original PAWS stays the default; switching shows the read-only schedule with Suggested instructors | Pass | Pass |
-| 1b | Switching back to Original PAWS preserves its filters (search text) and restores the calendar; Lab/DVM rows are unmounted | Pass | Pass |
-| 1c | Faculty, Developer and a non-owner ADFA General never see the entry (Faculty/Developer filtered in the browser; non-owner ADFA General refused 403 by the route) | Pass | Pass |
-| 1d | Developer Support impersonating the Owner: no entry, and no Lab/DVM request is sent | Pass | Pass |
-| 1e | Route module: support header → 403, other account → 403 without reading the source, disabled feature → 404, Owner → 200 (synthetic, not a real permission proof) | Pass | Pass |
-| 1f | Owner sees the entry even when the **first** read fails, and can retry | **Not implemented** (todo; fails as expected) | **Not implemented** (todo) |
-| 4a | An incomplete refresh (continuation page fails, or the source is offline) keeps the last complete schedule; a complete two-page read replaces it | Pass | Pass |
-| 5a | Browsing (switch, weeks, academic year, refresh, switch back) sends nothing to Lab/DVM from the browser, makes no write request, and the server reader only issues GET with a field mask that excludes notes | Pass | Pass |
+| 1a | Owner sees the Lab/DVM entry after a successful read; Original PAWS stays the default; switching shows the read-only schedule with Suggested instructors | Required | Required |
+| 1b | Switching back to Original PAWS preserves its filters (search text) and restores the calendar; Lab/DVM rows are unmounted | Required | Required |
+| 1c | Faculty, Developer and a non-owner ADFA General never see the entry (Faculty/Developer filtered in the browser; non-owner ADFA General refused 403 by the route) | Required | Required |
+| 1d | Developer Support impersonating the Owner: no entry, and no Lab/DVM request is sent | Required | Required |
+| 1e | Route module: support header → 403, other account → 403 without reading the source, disabled feature → 404, Owner → 200 (synthetic, not a real permission proof) | Required | Required |
+| 1f | Owner sees the entry even when the **first** read fails, and can retry | Required | Required |
+| 4a | An incomplete refresh (continuation page fails, or the source is offline) keeps the last complete schedule; a complete two-page read replaces it | Required | Required |
+| 5a | Browsing (switch, weeks, academic year, refresh, switch back) sends nothing to Lab/DVM from the browser, makes no write request, and the server reader only issues GET with a field mask that excludes notes | Required | Required |
 
-Totals: **14 pass, 0 fail, 10 todo** (2 device runs of 1f plus 8 declared scenarios below).
+Expected: 16 active cases across two devices and 8 pending scenarios. Check the exact CI run for results.
 
 Observation (not a failure): on mobile the Lab/DVM table scrolls horizontally, so "Suggested instructors" starts off-screen.
 
@@ -51,7 +51,6 @@ The PAWS frontend on `main` has only the read-only Owner view. Post, To Do, Assi
 
 | # | Expected result | Missing integration point |
 |---|---|---|
-| 1f | A directly authorized Owner whose first Lab/DVM read fails still sees the Calendar selector (or a clear unavailable state) and can retry; Original PAWS remains the default. | `dvm-calendar.js` shows the selector only after a first successful read (`bar.hidden=!uid\|\|!snap`) and has no retry before that. `LIVE-PILOT.md` currently documents this as intended, so this is a product decision. |
 | 2 | Posting the Lab/DVM plan creates exactly one To Do per eligible session (matching course, date, time, group; Events/Exams excluded unless policy says otherwise), keeps source instructors as **Suggested**, starts **Assigned** empty, adds **zero** Working DOE, and leaves Original PAWS sessions unchanged. | A Post/link action in the PAWS UI; a persisted Firestore↔PAWS session crosswalk (`link-review.cjs` is review-only); a To Do task source for these sessions; an API returning tasks with Suggested/Assigned/Working DOE. |
 | 3a | After a successful Assign/Save, the UI shows the assigned Faculty, the recalculated Working DOE and the task as Done. | Assign/Save UI and a PAWS API that saves Working assignments and returns DOE from the existing engine (`assign-doe.cjs` is a contract helper only). |
 | 3b | If the DOE calculation fails, the task is not shown as Done (pending/failed state, publish blocked). | An API response that distinguishes a committed save with failed or pending DOE. |
@@ -63,7 +62,7 @@ The PAWS frontend on `main` has only the read-only Owner view. Post, To Do, Assi
 
 ## Handoff for the backend agent
 
-1. **Decide 1f.** Either keep the pilot behaviour (entry hidden until a first successful read) and record it as accepted, or expose an Owner-visible unavailable state with Retry. The todo test describes the second option.
+1. Keep first-read recovery (1f) in the required browser suite.
 2. **Crosswalk API.** Persisted, versioned Firestore session ID ↔ PAWS session ID links, with exact-match suggestions for review only, plus duplicate, missing-group and missing-value review cases.
 3. **Post → To Do.** One task per eligible linked session; Suggested kept separate from PAWS identities; Assigned empty; zero Working DOE; Original PAWS untouched.
 4. **Assign/Save API.** Validate actor, linked session, source revision, active Faculty and teaching role; atomic Working save with DOE results or an explicit pending state; command ID with an actor-scoped receipt; reject a reused ID with different intent.

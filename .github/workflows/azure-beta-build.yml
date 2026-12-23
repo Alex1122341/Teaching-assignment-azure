@@ -34,13 +34,16 @@ jobs:
           tests/calendar-teaching-filter-browser.test.js
           tests/swap-requests-browser.test.js
           tests/change-history-personal-browser.test.js
-          tests/dvm-calendar-acceptance-browser.test.js
           tests/faculty-profile-browser.test.js
           tests/selected-schedule-export-ui.test.js
           tests/scheduling-task-ui.test.js
           tests/teaching-assignment-scope-browser.test.js
           tests/change-history-browser.test.js
           tests/workspace-navigation-icons-browser.test.js
+          tests/dvm-calendar-browser.test.js
+          tests/dvm-calendar-recovery-browser.test.js
+          tests/dvm-calendar-source-switch-browser.test.js
+          tests/dvm-calendar-acceptance-browser.test.js
 
   hosting_preview:
     runs-on: ubuntu-latest

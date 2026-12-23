@@ -60,7 +60,8 @@ function makeArtifact(contents = baseline, extra = []) {
 
 test('API freeze shares the static immutable baseline and protects the complete current runtime', () => {
   assert.equal(freeze.BASELINE_COMMIT, staticFreeze.BASELINE_COMMIT);
-  assert.equal(freeze.currentRuntimeFiles({ root }).length, 143);
+  assert.equal(freeze.currentRuntimeFiles({ root }).length, 146);
+  for(const file of ['server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working.js','server/src/teaching-assignment/dvm-working-api.js'])assert.ok(freeze.currentRuntimeFiles({root}).includes(file),file);
   assert.ok(freeze.currentRuntimeFiles({ root }).includes('server/src/runtime/visc-tags.js'));
   for (const file of ['faculty-availability-coordination.js', 'faculty-availability-window.js']) {
     assert.ok(freeze.currentRuntimeFiles({ root }).includes('server/src/availability/' + file), file);

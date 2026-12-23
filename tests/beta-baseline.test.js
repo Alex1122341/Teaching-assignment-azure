@@ -868,12 +868,13 @@ test('API freeze shares the promoted static baseline and protects the complete c
   const result=apiFreeze.verifyFreeze({root});
   assert.deepEqual(result.drift,[]);
   assert.equal(result.ok,true);
-  assert.equal(result.runtimeFiles.length,143);
+  assert.equal(result.runtimeFiles.length,146);
+  for(const file of ['server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working.js','server/src/teaching-assignment/dvm-working-api.js'])assert.ok(result.runtimeFiles.includes(file),file);
   assert.ok(result.runtimeFiles.includes('server/src/swap/swap-view.js'));
   assert.equal(result.buildDefinitionFiles.length,2);
   assert.deepEqual(result.repositoryInputFiles,[]);
   for(const file of apiFreeze.REPOSITORY_INPUT_FILES) assert.ok(result.runtimeFiles.includes(file));
-  assert.equal(result.protected,145);
+  assert.equal(result.protected,148);
   assert.ok(result.runtimeFiles.includes('server/src/auth/role-policy.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-calculator.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-course-catalog-2026-27.js'));

@@ -37,3 +37,8 @@ test('records with incomplete course metadata are visible without inventing an a
  const [row]=(await read()).rows;
  assert.equal(row.course,'Course not provided');assert.equal(row.type,'Type not provided');
 });
+test('optional explicit source staffing count is not inferred from display suggestions',async()=>{
+ const read=createFirestoreSnapshot({fetchImpl:async()=>payload([doc('slots',{numInstructors:{integerValue:'3'}}),doc('unknown')])});
+ const [known,unknown]=(await read()).rows;
+ assert.equal(known.requiredInstructors,3);assert.equal(known.suggestions.length,1);assert.equal(unknown.requiredInstructors,null);
+});

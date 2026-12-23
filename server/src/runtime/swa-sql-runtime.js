@@ -57,7 +57,10 @@ const {createSqlLeadershipDirectoryRepository}=require('../data/sql-leadership-d
 const {createLeadershipDirectoryFunctions,PATH:LEADERSHIP_DIRECTORY_PATH}=require('./swa-leadership-directory-functions');
 const {createSqlCalendarActivityRepository}=require('../data/sql-calendar-activity-repository');
 const {createCalendarActivityFunctions}=require('./swa-calendar-activity-functions');
-const {createDvmCalendar,PATH:DVM_CALENDAR_PATH}=require('../calendar/dvm-calendar-api');
+const {createDvmCalendar,createFirestoreSnapshot,PATH:DVM_CALENDAR_PATH}=require('../calendar/dvm-calendar-api');
+const {createDvmWorkingRoute,PATH:DVM_WORKING_PATH}=require('../teaching-assignment/dvm-working-api');
+const {createDvmWorking}=require('../teaching-assignment/dvm-working');
+const {createSqlDvmWorkingRepository}=require('../data/sql-dvm-working-repository');
 const {createSchedulingTaskApi}=require('../scheduling/scheduling-task-api');
 const {createSqlSchedulingTaskRepository}=require('../data/sql-scheduling-task-repository');
 const {createSchedulingTaskFunctions}=require('./swa-scheduling-task-functions');
@@ -211,7 +214,9 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const leadershipDirectoryRoutes=createLeadershipDirectoryFunctions({api:createLeadershipDirectoryApi({verifyToken:verify,findUser:users.findByUid,repository:leadershipDirectoryRepository})});
   const calendarActivityRoutes=createCalendarActivityFunctions({api:createCalendarActivityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlCalendarActivityRepository(db,{importDb:calendarImportDb}),writeGates})});
   const facultyAvailabilityRoutes=createFacultyAvailabilityFunctions({api:createFacultyAvailabilityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlFacultyAvailabilityRepository(db)})});
-  const dvmCalendarRoute=createDvmCalendar({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID});
+  const dvmRead=createFirestoreSnapshot({clock});
+  const dvmCalendarRoute=createDvmCalendar({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,read:dvmRead});
+  const dvmWorkingRoute=createDvmWorkingRoute({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true'&&env.PAWS_DVM_WORKING_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,workflow:createDvmWorking({repository:createSqlDvmWorkingRepository(db,sessions),read:dvmRead,calculate:doeCalculationService.preview})});
   const schedulingTaskRoutes=createSchedulingTaskFunctions({api:createSchedulingTaskApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlSchedulingTaskRepository(db),writeGates})});
   const historyApi=createChangeHistoryApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlChangeHistoryRepository(db)});
   const historyRoutes=createChangeHistoryFunctions({api:historyApi});
@@ -232,6 +237,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
     if (pathname.startsWith('/api/v1/faculty/availability/') || /^\/api\/v1\/faculty\/[^/]+\/availability$/.test(pathname))
       return facultyAvailabilityRoutes(request);
     if(pathname===DVM_CALENDAR_PATH)return dvmCalendarRoute(request);
+    if(pathname===DVM_WORKING_PATH)return dvmWorkingRoute(request);
     if (pathname==='/api/v1/scheduling-tasks'||pathname.startsWith('/api/v1/scheduling-tasks/')) return schedulingTaskRoutes(request);
     if (pathname==='/api/v1/calendar-activities'||pathname.startsWith('/api/v1/calendar-activities/')||pathname==='/api/v1/calendar-activity-imports'||pathname.startsWith('/api/v1/calendar-activity-imports/')) return calendarActivityRoutes(request);
     if (pathname === '/api/v1/swaps' || pathname.startsWith('/api/v1/swaps/')) return swapRoutes(request);

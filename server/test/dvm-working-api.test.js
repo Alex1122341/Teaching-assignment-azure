@@ -1,0 +1,17 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {createDvmWorkingRoute,PATH}=require('../src/teaching-assignment/dvm-working-api');
+const request=(token,method='GET',query='?capability=1',support=false,body)=>new Request('https://paws.test'+PATH+query,{method,headers:{...(token?{authorization:'Bearer '+token}:{}),...(support?{'x-paws-support-context':'impersonation'}:{})},...(body?{body:JSON.stringify(body)}:{})});
+test('working endpoint independently confirms exact direct Owner and fails closed when disabled',async()=>{
+ let calls=0;
+ const opts={verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,workflow:{get:async()=>{calls++;return{};},command:async()=>{calls++;return{};}}};
+ const route=createDvmWorkingRoute(opts);
+ for(const [req,expected] of [[request('', 'GET'),401],[request('general'),403],[request('owner','GET','?capability=1',true),403],[request('owner','POST','',true,{}),403]])assert.equal((await route(req)).status,expected);
+ assert.equal((await createDvmWorkingRoute({...opts,enabled:false})(request('owner'))).status,404);
+ assert.equal((await createDvmWorkingRoute({...opts,findUser:async()=>({baseRole:'owner',active:false})})(request('owner'))).status,403);
+ assert.equal(calls,0);
+ const capability=await route(request('owner'));assert.deepEqual(capability.jsonBody,{enabled:true});assert.match(capability.headers['Cache-Control'],/no-store/);
+ assert.equal((await route(request('owner','GET','?academicYear=2026-27'))).status,200);
+ assert.equal((await route(request('owner','POST','',false,{commandId:'command'}))).status,200);
+ assert.equal(calls,2);
+});

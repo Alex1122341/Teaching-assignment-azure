@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "d15dcf34ada8ea97c4aa8b221ac7b019e8821453",
+  "sourceCommit": "0f4f4e464564db888a838a9faf9706d39eae8579",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -70,7 +70,7 @@
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
     "paws-api-origin.js": "0d7b64ad84bf1a9303d9172eed9ce970101015c005c56cbc8fe85b87baa5a95d",
     "paws-auth-continuity.js": "7e82474e110046104c46a31ada66d76fa0589e1816c3a7a7bf31ed8a047aa94c",
-    "paws-data-client.js": "f3dcb4ebc46d5b40928e2b3bb8c5ae1555848ca716bce2301f5313ede916fd0b",
+    "paws-data-client.js": "26e935ac06c250980fc433afed0a2ffdf0c3c190877e24ce59dcaca6337b8870",
     "paws-login-performance.js": "2cf6cee463e8983f52b0e4e7f34f771aa2b51f3a56040dd447cbde15c6163170",
     "paws-presentation.css": "f9d54b6684528914afcd653de969098181d07a9f879317e49937e90a1e2dab94",
     "paws-presentation.js": "2fd96742f790d1faa4c1b00e447798615db06f269d9b76ed3308c4e6d44862f9",
@@ -81,8 +81,8 @@
     "swap-workflow-sql.css": "3ca14d4cb837201625e4904dea7223ae8104f5147e62d8f7d38d4b39fa1aed7c",
     "swap-workflow-sql.js": "2fdb400bd38b6396cc63a20bc274f4dc593012a9311a9f56c71f0fb35665be22",
     "teaching-assignments.css": "f6d5058523b5d78316b7935496370ef52663a8794b20987986affa52c5b0a4ac",
-    "teaching-assignments.html": "af0aa40c34e17c1d3ac549810961223d8eba871fdb2dbdeee92fee55636fbad9",
-    "teaching-assignments.js": "cf50d4bdd627fd61a2ad90a44f78c6b36ed3fa6dcbdd7c2d7941c64c0d4bf845",
+    "teaching-assignments.html": "06f6c6c885f179b0722e37859e04ada279a583d55677706377532a78b8cc73c4",
+    "teaching-assignments.js": "d1e4430f8c40e9ce60e9f8f5e40092fc1c848daf5f7dc65a4a6681315a7b2a9c",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
     "timetable.js": "843cf5d22e12052479d20bdb0059f137205ef7961b0df46e9a64c0eb70e16650",

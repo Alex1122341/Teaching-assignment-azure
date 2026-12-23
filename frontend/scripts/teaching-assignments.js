@@ -20,6 +20,7 @@
   let profile = null, packages = [], selectedId = '', selectedPackage = null, capabilities = {}, facultyOptions = [], facultyEvidence = new Map();
   let auth = null, authGeneration = 0, activeView = 'queue', busy = false, focusedAssignmentEditor = null, controlsBound = false;
 
+  let dvmAllowed=false,dvmState=null,dvmEdit=null,dvmPending=null,dvmBusy=false,dvmPolling=false;
   let appliedYear = '', viewRequest = null, packageRequest = 0, publication = null;
 
   function currentView(request) {
@@ -279,6 +280,8 @@
   }
   function apiError(error) { return error?.message || 'The University API could not complete this request. Refresh and try again.'; }
   async function selectView(view, applyYear = false) {
+    if(dvmBusy){setStatus('Wait for the Lab/DVM command to finish.');return;}
+    if(activeView==='dvm'&&dvmPending){setStatus('Resolve the pending Lab/DVM command or clear the retry and reload.');return;}
     const year = applyYear || !appliedYear ? $('academic-year').value.trim() : appliedYear;
     if (!/^\d{4}-\d{2}$/.test(year) || Number(year.slice(-2)) !== (Number(year.slice(0,4)) + 1) % 100) {
       setStatus('Enter a consecutive academic year such as 2026-27.', true);
@@ -296,6 +299,7 @@
       $('publish-status').textContent = '';
       for (const id of ['queue-list','queue-caption','release-history','published-content','contribution-targets']) $(id).textContent = '';
     }
+    if (view==='dvm'&&!dvmAllowed)view='queue';
     if (view === 'queue' && !queueAccess()) view = 'published';
     if (isContributionOffice()) view = 'contributions';
     else if (view === 'contributions') view = 'published';
@@ -311,11 +315,12 @@
     }
     document.querySelectorAll('.view-tab').forEach(button => button.classList.toggle('active',button.dataset.view === view));
     $('queue-view').classList.toggle('hidden',view !== 'queue');
-    for (const name of ['contributions','published','releases','publish']) $(name+'-view').classList.toggle('hidden',view !== name);
+    for (const name of ['contributions','published','releases','publish','dvm']) $(name+'-view').classList.toggle('hidden',view !== name);
     if (view === 'queue') await loadQueue();
     if (view === 'contributions') await loadContributionTargets();
     if (view === 'published') await loadPublished();
     if (view === 'releases') await loadReleaseHistory();
+    if (view === 'dvm') {dvmEdit=null;dvmPending=null;dvmState=null;await loadDvmWorking();}
   }
   async function loadContributionTargets() {
     const request = viewRequest;
@@ -442,8 +447,113 @@
     }
     if (view.identity === authGeneration) setBusy(false);
   }
+  function dvmCurrent(request){return currentView(request)&&activeView==='dvm'&&dvmAllowed;}
+  function dvmCourse(value){return String(value||'').trim().replace(/\s+/g,' ').toUpperCase();}
+  function dvmName(id){return displayFaculty(facultyOptions.find(f=>String(f.facultyId).toLowerCase()===id),id);}
+  function renderDvmWorking(){
+    if(!dvmState)return;
+    const node=$('dvm-working-content'),chosen=node.querySelector('#dvm-course')?.value, plans=dvmState.plans||[], courses=[...new Set((dvmState.sourceRows||[]).map(r=>dvmCourse(r.course)))].sort().filter(c=>c!=='COURSE NOT PROVIDED'&&!plans.some(p=>p.course===c));
+    const disabled=dvmBusy||!!dvmPending;
+    const toggle=disabled?'disabled':'';
+    const chunks=plans.map((plan,pi)=>{
+      const done=plan.tasks.filter(t=>t.status==='done').length, amount=plan.tasks.reduce((sum,t)=>sum+Number(t.workingDoe||0),0);
+      const totals=new Map();for(const task of plan.tasks)for(const a of task.assignments||[])totals.set(a.facultyId,(totals.get(a.facultyId)||0)+Number(a.doe||0));
+      return `<article class="session-card"><div class="section-heading"><div><h3>${esc(plan.course)}</h3><p>${done}/${plan.tasks.length} Done · Working DOE ${amount.toFixed(4)} · revision ${plan.revision}</p></div><button class="button" data-dvm-refresh="${pi}" ${toggle}>Refresh source &amp; To Dos</button></div>${totals.size?`<details><summary>Working DOE by Faculty</summary><ul>${[...totals].map(([id,a])=>`<li>${esc(dvmName(id))}: ${a.toFixed(4)}</li>`).join('')}</ul></details>`:''}${plan.tasks.map((t,ti)=>`<div class="session-card" data-dvm-task="${pi}:${ti}"><div class="session-heading"><strong>${esc(t.status==='done'?'Done':t.status==='source_review'?'Source Review':'To Do')}</strong><span class="session-date">${esc(t.source.date)} · ${esc(t.source.start||'?')}–${esc(t.source.end||'?')}</span></div><p class="session-topic">${esc(t.source.topic||t.source.type)} · ${esc(t.source.group||'')} · ${esc(t.source.room||'')}</p><p>Suggested (Lab/DVM): ${esc(window.PAWS_FACULTY_NAME.formatList((t.source.suggestions||[]).join('; '))||'None')}</p><p>Source staffing count: ${esc(t.source.requiredInstructors??'Unconfirmed')} · Owner confirmed: ${esc(t.confirmedSlots??'Not set')}</p><p>Assigned: ${t.assignments.length?t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join('; '):'None'} · Working DOE ${Number(t.workingDoe).toFixed(4)}</p>${t.reviewReason?`<p class="notice">${esc(t.reviewReason)}</p>`:''}<button class="button" data-dvm-edit="${pi}:${ti}" ${toggle}>Review &amp; assign</button>${dvmEdit&&dvmEdit.pi===pi&&dvmEdit.ti===ti?dvmEditor():''}</div>`).join('')}</article>`;
+    });
+    node.innerHTML=`<p class="notice">${dvmState.sourceAvailable?'Last source check: '+esc(dvmState.checkedAt):'Source unavailable. Saved plans are preserved.'}</p><div class="action-row"><label>Source course <select id="dvm-course"><option value="">Choose course</option>${courses.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label><button class="button button-primary" data-dvm-post ${toggle||(!courses.length?'disabled':'')}>Post course</button>${dvmPending&&!dvmBusy?`<button class="button button-primary" data-dvm-retry>Retry last command</button><button class="button" data-dvm-discard>Clear retry and reload</button>`:''}</div>${chunks.join('')||'<p class="empty">Post a source course to start its independent To Do list.</p>'}`;
+    if(chosen&&courses.includes(chosen))$('dvm-course').value=chosen;
+  }
+  function dvmEditor(){
+    const edit=dvmEdit, task=dvmState.plans[edit.pi].tasks[edit.ti];
+    return `<form data-dvm-save class="publish-form"><p>Review the exact source row. Choose the matching Original PAWS session or, for a new external session, the canonical PAWS course. The reference is not modified.</p><label>Confirmed PAWS reference<select name="link" required><option value="">Choose matching session</option>${edit.links.map((r,i)=>`<option value="${i}" ${(edit.selectedLink!==undefined?String(i)===edit.selectedLink:task.link?.pawsId===r.id&&(task.link?.referenceKind??'session')===(r.kind??'session'))?'selected':''}>${r.kind==='course'?esc(r.courseCode)+' · '+esc(r.courseName)+' (new external session)':esc(r.courseCode)+' · '+esc(r.date)+' '+esc(r.startTime)+' · '+esc(r.room)+' · '+esc(r.topic)+' · '+esc(r.id.slice(-8))}</option>`).join('')}</select></label>${edit.links.length?'':'<p class="notice">No exact matching reference. Keep this task for review; no assignment will be saved.</p>'}<label>Confirmed required instructor slots<input name="slots" type="number" min="1" max="50" required value="${esc(edit.slots??'')}"></label><p>Choose Faculty and teaching role. Suggested names are not auto-selected.</p>${edit.assignments.map((a,i)=>`<div class="assignment-picker"><label>Faculty<select data-dvm-faculty="${i}" required><option value="">Select Faculty</option>${facultyOptions.map(f=>`<option value="${esc(f.facultyId)}" ${String(f.facultyId).toLowerCase()===a.facultyId?'selected':''}>${esc(displayFaculty(f,f.facultyId))}</option>`).join('')}</select></label><label>Teaching role<input data-dvm-role="${i}" required maxlength="80" value="${esc(a.teachingRole)}"></label><button class="button" type="button" data-dvm-remove="${i}">Remove</button></div>`).join('')}<div class="action-row"><button type="button" class="button" data-dvm-add>Add instructor</button><button class="button button-primary" type="submit" ${edit.links.length&&!dvmBusy&&!dvmPending?'':'disabled'}>Save assignment &amp; Working DOE</button><button type="button" class="button" data-dvm-close>Close</button></div></form>`;
+  }
+  async function loadDvmWorking(){
+    const request=viewRequest;
+    try{const value=await UCVM_PAWS_DATA.dvmWorkingState(request.year);if(!dvmCurrent(request))return;dvmState=value;renderDvmWorking();}
+    catch(error){if(dvmCurrent(request)){$('dvm-working-content').textContent=apiError(error);}}
+  }
+  function captureDvmEdit(){
+    if(!dvmEdit)return;
+    const form=$('dvm-working-content').querySelector('[data-dvm-save]');if(!form)return;
+    dvmEdit.slots=form.elements.slots.value;
+    const link=form.elements.link.value;dvmEdit.selectedLink=link;
+    dvmEdit.assignments=Array.from(form.querySelectorAll('[data-dvm-faculty]')).map((f,i)=>({facultyId:f.value.toLowerCase(),teachingRole:form.querySelector('[data-dvm-role="'+i+'"]').value.trim()}));
+  }
+  async function sendDvmCommand(command){
+    if(dvmBusy)return;
+    const request=viewRequest;
+    dvmPending=command;dvmBusy=true;renderDvmWorking();
+    try{
+      await UCVM_PAWS_DATA.dvmWorkingCommand(command);
+      if(!dvmCurrent(request))return;
+      dvmPending=null;dvmEdit=null;setStatus('Lab/DVM working plan saved. No data sent to DVM.');
+      await loadDvmWorking();
+    }catch(error){
+      if(!dvmCurrent(request))return;
+      if([400,403,404,409].includes(error?.status))dvmPending=null;
+      setStatus(apiError(error),true);
+    }finally{if(dvmCurrent(request)){dvmBusy=false;renderDvmWorking();}}
+  }
+  async function checkDvmChanges(){
+    // Real source is pull-only. Only poll while the Owner is in the working tab.
+    // No incomplete read can reopen or erase tasks. A refresh uses the versioned
+    // PAWS-only command, not a request to write the other office's schedule.
+    if(!dvmAllowed||activeView!=='dvm'||dvmBusy||dvmPending||dvmEdit||dvmPolling||!dvmState)return;
+    const request=viewRequest;dvmPolling=true;
+    try{
+      const latest=await UCVM_PAWS_DATA.dvmWorkingState(request.year,{refresh:true});
+      if(!dvmCurrent(request)||dvmBusy||dvmPending||dvmEdit)return;
+      dvmState=latest;renderDvmWorking();
+      if(!latest.sourceAvailable)return;
+      const changed=(latest.plans||[]).find(plan=>{
+        const incoming=new Map((latest.sourceRows||[]).filter(row=>dvmCourse(row.course)===plan.course).map(row=>[row.id,row]));
+        for(const task of plan.tasks){
+          const next=incoming.get(task.source.id);incoming.delete(task.source.id);
+          const missing=task.reviewReason?.startsWith('Source row missing');
+          if(next&&(missing||next.version!==task.source.version))return true;
+          if(!next&&!missing)return true;
+        }
+        return incoming.size>0;
+      });
+      if(changed)await sendDvmCommand({action:'refresh',year:request.year,course:changed.course,expectedRevision:changed.revision,commandId:crypto.randomUUID()});
+    }catch(_){/* keep the last complete local plan when a refresh cannot finish */}
+    finally{dvmPolling=false;}
+  }
+  function bindDvm(){
+    window.setInterval?.(checkDvmChanges,30_000);
+    const host=$('dvm-working-content');
+    host.addEventListener('click',async event=>{
+      const b=event.target.closest('button');if(!b||dvmBusy||activeView!=='dvm'||!dvmState)return;
+      const cmd=(action,course,expectedRevision,extra={})=>({action,year:appliedYear,course,expectedRevision,commandId:crypto.randomUUID(),...extra});
+      if(b.hasAttribute('data-dvm-retry')&&dvmPending){await sendDvmCommand(dvmPending);return;}
+      if(b.hasAttribute('data-dvm-discard')){dvmPending=null;dvmEdit=null;await loadDvmWorking();return;}
+      if(dvmPending)return;
+      if(b.hasAttribute('data-dvm-post')){const course=$('dvm-course').value;if(course)await sendDvmCommand(cmd('post',course,0));return;}
+      if(b.dataset.dvmRefresh!==undefined){const plan=dvmState.plans[Number(b.dataset.dvmRefresh)];await sendDvmCommand(cmd('refresh',plan.course,plan.revision));return;}
+      if(b.dataset.dvmEdit!==undefined){
+        const [pi,ti]=b.dataset.dvmEdit.split(':').map(Number),task=dvmState.plans[pi].tasks[ti],request=viewRequest;
+        try{const result=await UCVM_PAWS_DATA.dvmWorkingCandidates(appliedYear,task.source.id);if(!dvmCurrent(request))return;
+          if(result.source.version!==task.source.version){setStatus('Source version changed. Refresh the course before assigning.',true);return;}
+          dvmEdit={pi,ti,links:result.links,slots:task.confirmedSlots??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};renderDvmWorking();
+        }catch(error){if(dvmCurrent(request))setStatus(apiError(error),true);}return;
+      }
+      if(!dvmEdit)return;
+      if(b.hasAttribute('data-dvm-close')){dvmEdit=null;renderDvmWorking();return;}
+      if(b.hasAttribute('data-dvm-add')||b.dataset.dvmRemove!==undefined){
+        captureDvmEdit();if(b.hasAttribute('data-dvm-add'))dvmEdit.assignments.push({facultyId:'',teachingRole:''});else dvmEdit.assignments.splice(Number(b.dataset.dvmRemove),1);
+        renderDvmWorking();const select=host.querySelector('[data-dvm-save] [name=link]');if(select&&dvmEdit.selectedLink!==undefined)select.value=dvmEdit.selectedLink;return;
+      }
+    });
+    host.addEventListener('submit',async event=>{
+      if(!event.target.matches('[data-dvm-save]'))return;event.preventDefault();
+      if(!dvmEdit||dvmBusy||dvmPending||!yearReady())return;
+      captureDvmEdit();const {pi,ti,links,selectedLink,assignments,slots}=dvmEdit,plan=dvmState.plans[pi],task=plan.tasks[ti],link=selectedLink===''?null:links[Number(selectedLink)];
+      if(!link||!Number.isInteger(Number(slots))||Number(slots)<1||assignments.length>Number(slots)||assignments.some(a=>!uuid.test(a.facultyId)||!a.teachingRole)){setStatus('Review the PAWS reference, staffing count and Faculty roles.',true);return;}
+      await sendDvmCommand({action:'assign',year:appliedYear,course:plan.course,commandId:crypto.randomUUID(),expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,pawsId:link.id,pawsVersion:link.version,referenceKind:link.kind??'session',requiredInstructors:Number(slots),assignments});
+    });
+  }
   function bind() {
-    if(controlsBound)return;controlsBound=true;
+    if(controlsBound)return;controlsBound=true;if(typeof bindDvm==='function')bindDvm();
     document.querySelectorAll('.view-tab').forEach(button => button.addEventListener('click',() => selectView(button.dataset.view)));
     $('reload-button').addEventListener('click',() => selectView(activeView,true)); $('queue-filter').addEventListener('change',renderQueue); $('publish-button').addEventListener('click',publish);
     $('queue-list').addEventListener('click',event => { const button = event.target.closest('[data-open-package]'); if (button) openPackage(button.dataset.openPackage); });
@@ -516,6 +626,7 @@
   }
   async function start(user) {
     const generation=++authGeneration;
+    dvmAllowed=false;dvmState=null;dvmEdit=null;dvmPending=null;dvmBusy=false;dvmPolling=false;$('dvm-working-tab')?.remove?.();$('dvm-working-content').textContent='';
     viewRequest = null;
     appliedYear = '';
     publication = null;
@@ -552,6 +663,9 @@
       unlock(); $('academic-year').value = academicYearNow(); bind(); await Promise.all([loadCapabilities(),loadFacultyReference()]);
       if(generation!==authGeneration || auth.currentUser?.uid!==user.uid)return;
       await selectView(queueAccess() ? 'queue' : 'published');
+      if(['owner','adfa_general'].includes(role())&&!window.PAWS_SUPPORT?.contextId?.()){
+        try{const cap=await UCVM_PAWS_DATA.dvmWorkingCapability();if(generation===authGeneration&&auth.currentUser?.uid===user.uid){dvmAllowed=cap.enabled===true;if(dvmAllowed){const tab=document.createElement('button');tab.className='view-tab';tab.dataset.view='dvm';tab.id='dvm-working-tab';tab.setAttribute('data-paws-standard-only','');tab.textContent='Lab/DVM Working';tab.addEventListener('click',()=>selectView('dvm'));document.querySelector('.view-tabs').append(tab);}}}catch(_){}
+      }
     } catch (error) { if(generation!==authGeneration)return; console.error(error); showGate(apiError(error)); }
   }
   try {

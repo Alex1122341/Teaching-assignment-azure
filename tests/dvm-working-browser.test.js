@@ -9,14 +9,14 @@ const source={id:'dvm-synthetic-410',version:'v1',academicYear:year,course,type:
 const original={...FIXTURE.pawsSessions[1],version:'p1'};
 const policy={version:{policyVersionId:'test-policy',academicYear:year,status:'active',revision:1},rules:[{ruleId:'r1',ruleKey:'lab_primary',category:'teaching',activityType:'LAB',ruleLabel:'Lab Primary',priority:1,calculationMode:'per_hour',resultKind:'credit',enabled:true,reviewStatus:'approved',parameters:[{name:'rate',valueNumber:.21}],inputs:[{inputName:'hours',required:true}],selectors:[{field:'activityType',operator:'equals',valueText:'LAB'},{field:'teachingRole',operator:'equals',valueText:'Lab Primary'}]}],references:[],exceptions:[],courseMappings:[],subjectMappings:[]};
 async function open(browser,device,uid='owner'){
- const page=await browser.newPage(device.options);const errors=[];page.on('pageerror',e=>errors.push(e.message));
- const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,receipts=new Map(),fail=false,lose=false,rows=[source];const posts=[];
+ const page=await browser.newPage(device.options);const traffic=[],errors=[];page.on('request',q=>traffic.push({url:q.url(),method:q.method()}));page.on('pageerror',e=>errors.push(e.message));
+ const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[];
  const service=createDoeCalculationService({repository:{loadActivePolicy:async()=>{if(fail)throw Error('DOE unavailable');return policy;}}});
  const repo={
   list:async()=>plan?[structuredClone(plan)]:[],candidates:async()=>[original],
   transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>original,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
  };
- const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,workflow:createDvmWorking({repository:repo,read:async()=>({rows,checkedAt:'2026-12-10T08:00:00Z'}),calculate:service.preview})});
+ const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,workflow:createDvmWorking({repository:repo,read:async()=>{if(down)throw Error('Synthetic incomplete source');return {rows,checkedAt:'2026-12-10T08:00:00Z'};},calculate:service.preview})});
  const html=fs.readFileSync(path.join(frontend,'pages/teaching-assignments.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]+>/gi,'');
  await page.route('**/*',async r=>{
   const q=r.request(),url=new URL(q.url());if(url.hostname!=='paws-fixture.test')return r.abort();
@@ -40,7 +40,7 @@ async function open(browser,device,uid='owner'){
  },{uid,id});
  for(const name of ['faculty-name','faculty-route-access','teaching-assignments'])await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  await page.locator('#app').waitFor({state:'visible'});
- return {page,errors,posts,plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,originalBefore};
+ return {page,errors,traffic,posts,plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,originalBefore};
 }
 for(const device of DEVICES)test(device.name+' Post → To Do → assign → real policy calculation with lost response and no upstream write',{skip:!modulePath},async t=>{
  const browser=await launch(t),f=await open(browser,device),p=f.page;
@@ -49,16 +49,25 @@ for(const device of DEVICES)test(device.name+' Post → To Do → assign → rea
  await p.locator('[data-dvm-task]').waitFor();assert.equal(f.plan().tasks[0].status,'todo');assert.equal(f.plan().tasks[0].workingDoe,0);assert.deepEqual(f.plan().tasks[0].assignments,[]);
  await p.locator('[data-dvm-edit]').click();await p.locator('[data-dvm-save]').waitFor();
  await p.locator('[name=link]').selectOption('0');await p.locator('[name=slots]').fill('1');await p.locator('[data-dvm-add]').click();await p.locator('[data-dvm-faculty]').selectOption(id);await p.locator('[data-dvm-role]').fill('Lab Primary');
+ f.setFail(true);
+ await p.locator('[data-dvm-save] button[type=submit]').click();
+ await p.getByText('Working DOE could not be calculated. Nothing was saved.',{exact:true}).waitFor();
+ assert.equal(f.plan().tasks[0].status,'todo');assert.equal(f.plan().tasks[0].workingDoe,0);
+ assert.equal(await p.locator('[data-dvm-save] [name=link]').inputValue(),'0');f.setFail(false);
  f.lose();await p.locator('[data-dvm-save] button[type=submit]').click();await p.locator('[data-dvm-retry]').waitFor();assert.equal(f.plan().tasks[0].status,'done');
  await p.locator('[data-dvm-retry]').click();await p.locator('[data-dvm-task]').getByText('Done',{exact:true}).waitFor();
- assert.equal(f.posts[1].commandId,f.posts[2].commandId);assert.equal(f.plan().revision,2);assert.equal(f.plan().tasks[0].workingDoe,.385);
+ assert.equal(f.posts[2].commandId,f.posts[3].commandId);assert.equal(f.plan().revision,2);assert.equal(f.plan().tasks[0].workingDoe,.385);
  assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);assert.deepEqual(f.errors,[]);
+ f.setDown(true);await p.clock.fastForward(31_000);await p.getByText(/Source unavailable. Saved plans are preserved/).waitFor();assert.equal(f.plan().tasks[0].workingDoe,.385);assert.equal(f.plan().tasks[0].status,'done');assert.equal(f.plan().revision,2);f.setDown(false);
  f.setRows([{...source,id:'replacement',version:'v2'}]);
  await p.clock.fastForward(31_000);
  await p.getByText('Source Review',{exact:true}).waitFor();
  assert.equal(f.plan().tasks.find(t=>t.source.id===source.id).workingDoe,.385);
  assert.equal(f.plan().tasks.find(t=>t.source.id==='replacement').workingDoe,0);
  assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);
+ assert.ok(f.traffic.some(q=>q.method==='POST'&&new URL(q.url).pathname==='/api/v1/dvm-working'));
+ assert.equal(f.traffic.filter(q=>new URL(q.url).hostname!=='paws-fixture.test').length,0,'browser never contacted DVM');
+ assert.equal(f.traffic.filter(q=>q.method==='POST'&&new URL(q.url).pathname!=='/api/v1/dvm-working').length,0);
  await p.locator('[data-view=queue]').click();assert.equal(await p.locator('#dvm-view').isVisible(),false);
 });
 test('non-Owner direct ADFA General never sees the Lab/DVM Working entry',{skip:!modulePath},async t=>{

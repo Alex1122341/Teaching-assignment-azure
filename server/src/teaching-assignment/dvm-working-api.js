@@ -1,6 +1,7 @@
 'use strict';
 const {validateAuthorizedProfile}=require('../data/data-api');
-const {bearer,readJson,READ_HEADERS}=require('../runtime/http-route');
+const {bearer,readJson}=require('../runtime/http-route');
+const READ_HEADERS=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
 const PATH='/api/v1/dvm-working';
 function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',workflow}){
  const reply=(status,jsonBody)=>({status,headers:READ_HEADERS,jsonBody});

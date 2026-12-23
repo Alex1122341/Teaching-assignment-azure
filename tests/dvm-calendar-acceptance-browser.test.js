@@ -126,12 +126,7 @@ for(const device of DEVICES){
  });
 }
 
-// ---------- Scenarios with no PAWS frontend/API on main (see the handoff document) ----------
-test.todo('2. Post the Lab/DVM plan: one To Do per eligible session, source instructors kept as Suggested, Assigned empty, zero Working DOE, Original PAWS unchanged (missing: Post/link UI, To Do task source and a PAWS crosswalk API)');
-test.todo('3a. Assign: after a successful save the UI shows the assigned faculty, the updated Working DOE and the task as Done (missing: Assign/Save UI and PAWS Working assignment + DOE API)');
-test.todo('3b. A DOE calculation failure never shows the task as Done (missing: Assign/Save API with a pending or failed DOE state)');
-test.todo('3c. Retrying after a lost response shows one assignment and counts Working DOE once (missing: Assign command ID with an actor-scoped receipt)');
-test.todo('4b. An incomplete refresh does not clear assignments or duplicate tasks (missing: persisted tasks and assignments to protect)');
-test.todo('4c. A staffing-relevant source change reopens only the affected task (missing: source version reconciliation and task reopen)');
-test.todo('4d. A missing source row goes to Source Review, not automatic cancellation (missing: Source Review queue)');
-test.todo('5b. Importing and assigning send nothing to Lab/DVM (missing: import and assign actions to exercise)');
+// The previously unimplemented local-workflow cases 2, 3a–3c, 4b–4d and 5b are
+// now mandatory assertions in dvm-working-browser.test.js, server/test/dvm-working.test.js
+// and the isolated SQL workflow. Publish and authoritative external cancellation are
+// outside this candidate; an absent source document does not establish cancellation.

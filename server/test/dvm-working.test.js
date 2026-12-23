@@ -65,3 +65,11 @@ test('a new source session may explicitly link to the canonical course rather th
  const result=await f.cmd('assign',{expectedRevision:1,sourceId:'new-lab',sourceVersion:'v1',referenceKind:'course',pawsId:original.id,pawsVersion:'c1',requiredInstructors:1,assignments:[{facultyId:faculty,teachingRole:'Lab Primary'}]});
  assert.equal(result.tasks[0].status,'done');assert.equal(result.tasks[0].link.referenceKind,'course');assert.equal(result.tasks[0].workingDoe,.21);
 });
+test('a staffing-relevant edit reopens only its exact source row, preserving sibling DOE',async()=>{
+ const f=fixture();f.setRows([make(),make('lab-b','v1',{group:'B'})]);await f.cmd('post');
+ const base={sourceVersion:'v1',referenceKind:'course',pawsId:original.id,pawsVersion:'c1',requiredInstructors:1,assignments:[{facultyId:faculty,teachingRole:'Lab Primary'}]};
+ await f.cmd('assign',{...base,expectedRevision:1,sourceId:'lab-a'});
+ await f.cmd('assign',{...base,expectedRevision:2,sourceId:'lab-b',commandId:'assign-b'});
+ f.setRows([make('lab-a','v2',{start:'09:15'}),make('lab-b','v1',{group:'B'})]);
+ const p=await f.cmd('refresh',{expectedRevision:3});assert.equal(p.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(p.tasks.find(t=>t.source.id==='lab-b').status,'done');assert.equal(p.tasks.find(t=>t.source.id==='lab-b').workingDoe,.21);
+});

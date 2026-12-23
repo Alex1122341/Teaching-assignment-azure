@@ -10,7 +10,7 @@ test('working endpoint independently confirms exact direct Owner and fails close
  assert.equal((await createDvmWorkingRoute({...opts,enabled:false})(request('owner'))).status,404);
  assert.equal((await createDvmWorkingRoute({...opts,findUser:async()=>({baseRole:'owner',active:false})})(request('owner'))).status,403);
  assert.equal(calls,0);
- assert.deepEqual((await route(request('owner'))).jsonBody,{enabled:true});
+ const capability=await route(request('owner'));assert.deepEqual(capability.jsonBody,{enabled:true});assert.match(capability.headers['Cache-Control'],/no-store/);
  assert.equal((await route(request('owner','GET','?academicYear=2026-27'))).status,200);
  assert.equal((await route(request('owner','POST','',false,{commandId:'command'}))).status,200);
  assert.equal(calls,2);

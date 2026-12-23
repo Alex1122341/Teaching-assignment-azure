@@ -70,3 +70,7 @@ The PAWS frontend on `main` has only the read-only Owner view. Post, To Do, Assi
 6. **SQL/API tests.** The transactional and permission guarantees above need their own server/SQL tests (disposable SQL, as with migrations 081–083). This browser suite cannot prove them.
 7. **Then** replace each `test.todo` in `tests/dvm-calendar-acceptance-browser.test.js` with a browser test against the new endpoints, reusing `openPaws()` and the shared fixture.
 8. **Publish** stays untested until the receiving interface is agreed.
+
+
+## 2026-12-23: Lab/DVM Working candidate (#222)
+The eight original TODO specifications are retained above as historical #218 coverage. They are now exercised by the mandatory `tests/dvm-working-browser.test.js`, `server/test/dvm-working.test.js` and the actual disposable SQL workflow. See [working-plan boundaries](dvm-working-plan.md). These are isolated acceptance results, not real Owner login or a deployed SQL migration. Publish and an authoritative producer cancellation contract remain outside this candidate.

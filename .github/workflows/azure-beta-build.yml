@@ -44,6 +44,7 @@ jobs:
           tests/dvm-calendar-recovery-browser.test.js
           tests/dvm-calendar-source-switch-browser.test.js
           tests/dvm-calendar-acceptance-browser.test.js
+          tests/dvm-working-browser.test.js
 
   hosting_preview:
     runs-on: ubuntu-latest

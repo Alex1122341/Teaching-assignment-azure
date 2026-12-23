@@ -4,8 +4,13 @@ const { bearer }=require('../runtime/http-route');
 
 const PATH='/api/v1/dvm-calendar';
 const SOURCE='https://firestore.googleapis.com/v1/projects/timetable-23438/databases/(default)/documents/sessions';
-const FIELDS=['academicCycle','date','startTime','endTime','course','type','topic','room','group','primaryInstructor','secondaryInstructor','primaryInstructorDisplay','secondaryInstructorDisplay','instructorProposed','finalizedInstructors'];
+const FIELDS=['academicCycle','date','startTime','endTime','course','type','topic','room','group','primaryInstructor','secondaryInstructor','primaryInstructorDisplay','secondaryInstructorDisplay','instructorProposed','finalizedInstructors','numInstructors'];
 const text=(fields,key)=>typeof fields?.[key]?.stringValue==='string'?fields[key].stringValue.trim().slice(0,500):'';
+const sourceSlots=fields=>{
+ const raw=fields?.numInstructors?.integerValue??fields?.numInstructors?.stringValue;
+ if((typeof raw!=='string'&&typeof raw!=='number')||!/^\d+$/.test(String(raw)))return null;
+ const n=Number(raw);return Number.isInteger(n)&&n>=0&&n<=50?n:null;
+};
 const failed=()=>Error('DVM source unavailable');
 // A refresh attempted too soon after a failed source read. The route reports it as a throttle,
 // not as an outage, so the Owner sees when to try again.
@@ -25,7 +30,7 @@ function project(d){
  // Rows with incomplete or unusual time are still visible in the dated list.
  const start=clockTime(text(f,'startTime')),end=clockTime(text(f,'endTime'));
  return {id,version:d.updateTime,academicYear:year[1]+'-'+year[2].slice(-2),date,start,end,timeValid:Boolean(start&&end&&end>start),
-  course:course||'Course not provided',type:type||'Type not provided',topic:text(f,'topic'),room:text(f,'room'),group:text(f,'group'),
+  course:course||'Course not provided',type:type||'Type not provided',topic:text(f,'topic'),room:text(f,'room'),group:text(f,'group'),requiredInstructors:sourceSlots(f),
   suggestions:[...new Set([text(f,'primaryInstructorDisplay')||text(f,'primaryInstructor'),text(f,'secondaryInstructorDisplay')||text(f,'secondaryInstructor'),
    text(f,'instructorProposed'),text(f,'finalizedInstructors')].filter(Boolean))]};
 }

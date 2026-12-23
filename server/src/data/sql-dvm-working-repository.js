@@ -1,0 +1,35 @@
+'use strict';
+const parse=value=>JSON.parse(value);
+const {createHash}=require('node:crypto');
+function createSqlDvmWorkingRepository(db,sessions){
+ const query=(s,p)=>db.query(s,p);
+ const courseKey=v=>String(v||'').trim().toUpperCase().replace(/^VTMD\s+(?=\d)/,'');
+ const courseRecord=async(id,year,uid)=>{
+  const rows=await query('EXEC paws_api.GetDvmWorkingCourse @FirebaseUid=@uid,@AcademicYear=@year,@CourseId=@id',{uid,id,year});
+  const row=rows[0];if(!row)return null;
+  return {...row,kind:'course',version:createHash('sha256').update(JSON.stringify([row.id,row.courseCode,row.courseName,row.curriculumYear])).digest('hex')};
+ };
+ return {
+  async list(uid,year){const rows=await query('EXEC paws_api.ListDvmWorkingPlans @FirebaseUid=@uid,@AcademicYear=@year',{uid,year});return rows.map(r=>parse(r.stateJson));},
+  async candidates(uid,year,source){
+   const end=new Date(Date.parse(source.date+'T00:00:00Z')+86400000).toISOString().slice(0,10);
+   const rows=await sessions.list({academicYear:year,start:source.date,end,includeAssignmentTargets:true,includeBatchEditToken:true});
+   const matches=rows.filter(r=>courseKey(r.courseCode)===courseKey(source.course)&&String(r.sessionType).toUpperCase()===String(source.type).toUpperCase()&&r.startTime?.slice(0,5)===source.start&&r.endTime?.slice(0,5)===source.end)
+     .map(r=>({kind:'session',id:r.id,version:r.batchEditToken,courseCode:r.courseCode,date:r.date,startTime:r.startTime,endTime:r.endTime,room:r.room,topic:r.topic}));
+   const full=String(source.course).trim().toUpperCase(),short=courseKey(full),prefixed=/^\d+$/.test(short)&&short.length<=27?'VTMD '+short:full;
+   if(full.length<=32){const courses=await query('EXEC paws_api.ListDvmWorkingCourses @FirebaseUid=@uid,@Full=@full,@Short=@short,@Prefixed=@prefixed',{uid,full,short,prefixed});
+    if(courses.length===1){const c=await courseRecord(courses[0].id,year,uid);if(c)matches.push(c);}
+   }
+   return matches;
+  },
+  transaction:fn=>db.transaction(()=>fn({
+   async load(year,course,uid){const data=await query('EXEC paws_api.LockDvmWorkingPlan @FirebaseUid=@uid,@AcademicYear=@year,@Course=@course',{uid,year,course});return data[0]?parse(data[0].stateJson):null;},
+   async receipt(uid,id){const rows=await query('EXEC paws_api.LockDvmWorkingReceipt @FirebaseUid=@uid,@CommandId=@id',{uid,id});return rows[0]?{intent:rows[0].intent,result:parse(rows[0].resultJson)}:null;},
+   async store(plan,uid,id,intent,result,expectedRevision){await query('EXEC paws_api.SaveDvmWorkingPlan @FirebaseUid=@uid,@AcademicYear=@year,@Course=@course,@ExpectedRevision=@expectedRevision,@CommandId=@id,@IntentHash=@intent,@StateJson=@stateJson,@ResultJson=@resultJson',{uid,year:plan.year,course:plan.course,expectedRevision,id,intent,stateJson:JSON.stringify(plan),resultJson:JSON.stringify(result)});},
+   async faculty(facultyId,date){return (await query('SELECT TOP (1) FacultyId FROM paws.Faculty WITH (HOLDLOCK) WHERE FacultyId=@facultyId AND Active=1 AND (ActivationDate IS NULL OR ActivationDate<=@date)',{facultyId,date})).length===1;},
+   courseLink:courseRecord,
+   async link(sessionId){const row=(await sessions.list({sessionId,includeAssignmentTargets:true,includeBatchEditToken:true}))[0];return row?{...row,version:row.batchEditToken}:null;}
+  }))
+ };
+}
+module.exports={createSqlDvmWorkingRepository};

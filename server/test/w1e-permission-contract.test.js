@@ -36,7 +36,7 @@ test('W1E permission contract covers every SQL repository object and stored proc
     ...Object.values(contract.afcCancelWriteSets).flat(), ...contract.outsideW1eWriteProcedures, ...contract.swapReadProcedures, ...Object.values(contract.swapWriteSets).flat(),
     ...contract.calendarReadProcedures, ...contract.cccScheduleReadProcedures, ...Object.values(contract.calendarWriteSets).flat(),
     ...contract.schedulingReadProcedures,...Object.values(contract.schedulingWriteSets).flat(),
-    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures
+    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures,...contract.dvmWorkingProcedures
   ];
   assert.deepEqual([...new Set(objects)].sort(), [...new Set([...contract.teachingAccessReadFunctions, ...contract.calendarScopeReadFunctions,...contract.accessReadObjects,...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects,...contract.afcRecordDocumentReadObjects,...contract.masterRefreshReadObjects,...contract.afcSpecialLeaveReadObjects])].sort());
   assert.deepEqual([...new Set(procedures)].sort(), [...new Set(expectedObjects.filter(name => name.startsWith('paws_api.')))].sort());
@@ -226,4 +226,10 @@ test('PR 1 081 grants only SELECT on the Calendar teaching scope function to the
  assert.deepEqual([...sql.matchAll(/^GRANT [^\r\n]+/gm)].map(m=>m[0]),['GRANT SELECT ON OBJECT::paws_api.TeachingResponsibilityYear TO paws_runtime_account_access;']);
  assert.deepEqual(contract.calendarScopeReadFunctions,['paws_api.TeachingResponsibilityYear']);
  assert.doesNotMatch(sql,/ALTER ROLE|CREATE USER|CREATE ROLE|CREATE TABLE|GRANT[^;]*ON SCHEMA|GRANT\s+(?:INSERT|UPDATE|DELETE|EXECUTE)/i);
+});
+
+test('DVM working plan grants only the dedicated execute procedures; no automatic role membership or raw data writes',()=>{
+ const sql=fs.readFileSync(path.join(root,'database/azure-sql/085_dvm_working_plan.sql'),'utf8');
+ assert.deepEqual([...sql.matchAll(/GRANT EXECUTE ON OBJECT::([\w.]+) TO paws_runtime_dvm_working/g)].map(m=>m[1]),contract.dvmWorkingProcedures);
+ assert.doesNotMatch(sql,/ALTER\s+ROLE[^;]+ADD\s+MEMBER|GRANT\s+(?:UPDATE|INSERT|DELETE|SELECT)\s+ON|GRANT\s+EXECUTE\s+ON\s+SCHEMA/i);
 });

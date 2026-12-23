@@ -248,5 +248,13 @@
   ],
   "calendarScopeReadFunctions": [
     "paws_api.TeachingResponsibilityYear"
+  ],
+  "dvmWorkingProcedures": [
+    "paws_api.ListDvmWorkingCourses",
+    "paws_api.GetDvmWorkingCourse",
+    "paws_api.ListDvmWorkingPlans",
+    "paws_api.LockDvmWorkingPlan",
+    "paws_api.LockDvmWorkingReceipt",
+    "paws_api.SaveDvmWorkingPlan"
   ]
 }

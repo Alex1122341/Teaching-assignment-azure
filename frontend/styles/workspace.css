@@ -282,17 +282,26 @@ html.dark .paws-office-shell .next-action{color:var(--workspace-ink)!important}
 
 /* Separate read-only source; original Calendar controls stay mounted for a safe switch back. */
 .paws-calendar-source-bar:not([hidden]){display:flex;align-items:center;gap:.55rem;margin-bottom:.85rem;font-weight:650}
-.paws-calendar-source-bar select,.paws-dvm-controls select{min-height:34px;padding:.3rem .5rem;border:1px solid var(--workspace-line);border-radius:6px;background:var(--workspace-white);color:var(--workspace-ink)}
+.paws-dvm-controls select{min-height:34px;padding:.3rem .5rem;border:1px solid var(--workspace-line);border-radius:6px;background:var(--workspace-white);color:var(--workspace-ink)}
 .paws-dvm-calendar h2{margin:0 0 .75rem;font-size:1.35rem}
 .paws-dvm-calendar p{margin:.65rem 0;color:var(--workspace-muted)}
 .paws-dvm-controls{display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
-.paws-dvm-table-wrap{overflow:auto;border:1px solid var(--workspace-line);border-radius:8px}
-.paws-dvm-calendar table{border-collapse:collapse;width:100%;min-width:680px;text-align:left}
-.paws-dvm-calendar th,.paws-dvm-calendar td{padding:.75rem;border-bottom:1px solid var(--workspace-line);vertical-align:top}
-.paws-dvm-calendar td:first-child{white-space:nowrap}
-.paws-dvm-calendar-active .cal-toolbar,.paws-dvm-calendar-active #cal-card,.paws-dvm-calendar-active #compact-export-bar,.paws-dvm-calendar-active #filter-bar-wrap,.paws-dvm-calendar-active #workspace-tasks,.paws-dvm-calendar-active #workspace-tasks-toggle{display:none!important}
+/* Lab/DVM selected: the shared calendar stays; PAWS-only tools (export, selection, Tasks, working activities, closures, My Teaching) are hidden. */
+.paws-dvm-calendar-active #compact-export-bar,.paws-dvm-calendar-active #workspace-tasks,.paws-dvm-calendar-active #workspace-tasks-toggle,.paws-dvm-calendar-active #working-activities-lane,.paws-dvm-calendar-active #selection-controls,.paws-dvm-calendar-active #bulk-add-session-btn,.paws-dvm-calendar-active #teaching-filter-item,.paws-dvm-calendar-active #my-timetable-btn,.paws-dvm-calendar-active .paws-closure-toggle{display:none!important}
+/* Lab/DVM selected before any complete read: show the unavailable state, never an empty calendar. */
+.paws-dvm-calendar-unavailable .cal-toolbar,.paws-dvm-calendar-unavailable #cal-card,.paws-dvm-calendar-unavailable #filter-bar-wrap{display:none!important}
 .paws-dvm-calendar-active.workspace-tasks-open .main-view{margin-right:0}
 /* First-load recovery: an eligible Owner sees why Lab / DVM is unavailable and can retry. */
 .paws-calendar-source-bar:not([hidden]){flex-wrap:wrap}
 .paws-dvm-source-note{display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-weight:400;color:var(--workspace-muted)}
 .paws-dvm-source-note[hidden]{display:none}
+.paws-calendar-source-label{font-weight:650}
+.paws-calendar-source-switch{display:inline-flex;border:1px solid var(--workspace-line);border-radius:8px;overflow:hidden}
+.paws-calendar-source-btn{min-height:36px;padding:.35rem .9rem;border:0;background:var(--workspace-white);color:var(--workspace-ink);font:inherit;font-weight:600;cursor:pointer}
+.paws-calendar-source-btn+.paws-calendar-source-btn{border-left:1px solid var(--workspace-line)}
+.paws-calendar-source-btn[aria-pressed="true"]{background:var(--workspace-ink);color:var(--workspace-white)}
+.paws-calendar-source-btn:focus-visible{outline:2px solid var(--workspace-ink);outline-offset:-4px}
+.paws-dvm-calendar:not([hidden]){display:block;margin-bottom:.85rem;padding:.75rem 1rem;border:1px solid var(--workspace-line);border-radius:8px;background:var(--workspace-white)}
+.paws-dvm-calendar-active:not(.paws-dvm-calendar-unavailable) .paws-dvm-calendar h2{font-size:1.05rem;margin:0 0 .35rem}
+.paws-dvm-readonly-note{font-size:.88rem}
+.paws-dvm-suggested{margin-top:.75rem;padding:.6rem .75rem;border:1px dashed var(--workspace-line);border-radius:8px}

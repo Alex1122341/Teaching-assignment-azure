@@ -40,6 +40,9 @@ jobs:
           tests/teaching-assignment-scope-browser.test.js
           tests/change-history-browser.test.js
           tests/workspace-navigation-icons-browser.test.js
+          tests/dvm-calendar-browser.test.js
+          tests/dvm-calendar-recovery-browser.test.js
+          tests/dvm-calendar-source-switch-browser.test.js
 
   hosting_preview:
     runs-on: ubuntu-latest

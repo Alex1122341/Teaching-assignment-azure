@@ -8,7 +8,7 @@
 
   return Object.freeze({
     // TEMPORARY BETA INGRESS. Replace this single origin when institutional ingress is approved.
-    apiOrigin: 'https://scientific-permission-albert-managers.trycloudflare.com',
+    apiOrigin: 'https://kyle-dis-tex-occurs.trycloudflare.com',
     releaseLabel: 'TEMPORARY BETA INGRESS'
   });
 });

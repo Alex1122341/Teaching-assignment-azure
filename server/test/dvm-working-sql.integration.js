@@ -32,7 +32,8 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  const {createEditions}=require('../src/teaching-assignment/dvm-working-editions');
  const readFixture=async()=> (await db.query('SELECT People, Credit FROM dbo.EditionFixture WHERE Id=1'))[0];
  let rejectDoe=false;
- const editions=createEditions({db,repository,fresh:async()=>({rows}),
+ const editions=createEditions({db,repository,fresh:async()=>({rows}),ownerUid:'fixture-owner',
+  calculator:()=>svc.preview,checkSchedule:async(uid,changes)=>changes.map(()=>'clear'),
   gates:{sessionBatchEdit:true,sessionEdit:true,taPublish:true,doeRecalculate:true},
   sessions:{
    list:async()=>[{...original,batchAssignmentReadOnly:false,assignmentsJson:(await readFixture()).People}],
@@ -63,10 +64,22 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  rows=originalRows;
  await editions.command(uid,pub);
  assert.equal((await readFixture()).People,'[]');
- const activate={...pub,action:'switch',seq:1,edition:1,commandId:require('crypto').randomUUID()};
+ const switchTo=async(seq,edition)=>{
+  const impact=await editions.command(uid,{...pub,action:'impact',seq,edition,commandId:require('crypto').randomUUID()});
+  return {...pub,action:'switch',seq,edition,commandId:require('crypto').randomUUID(),impactKey:impact.impactKey};
+ };
+ const activate=await switchTo(1,1);
+ const frozen=await editions.command(uid,{...pub,seq:1,edition:1,action:'version',commandId:require('crypto').randomUUID()});
+ assert.equal(frozen.rows[0].credits[0].doe,.21);
+ assert.equal(frozen.rows[0].source.group,'A');
+ await assert.rejects(editions.command('other',{...activate}),/Owner/);
  await db.query("INSERT paws.SwapRequest VALUES(@id,'pending')",{id:pawsId});
  await assert.rejects(editions.command(uid,activate),/Swap Requests/);
  await db.query('DELETE FROM paws.SwapRequest');
+ await db.query("INSERT paws.SwapRequest VALUES(@id,'applied')",{id:pawsId});
+ await assert.rejects(editions.command(uid,activate),/Swap Requests/);
+ await db.query('DELETE FROM paws.SwapRequest');
+ await db.query("INSERT paws.SwapRequest VALUES(@id,'pending')",{id:'99999999-9999-4999-8999-999999999999'});
  rejectDoe=true;await assert.rejects(editions.command(uid,activate),/synthetic policy/);
  assert.equal((await readFixture()).People,'[]');assert.equal((await readFixture()).Credit,0);
  rejectDoe=false;
@@ -74,7 +87,7 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  assert.equal(switched.active,1);assert.equal((await readFixture()).Credit,.21);
  assert.equal((await editions.command(uid,activate)).seq,2);
  await assert.rejects(editions.command(uid,{...activate,edition:0}),/already used/);
- await editions.command(uid,{...activate,seq:2,edition:0,commandId:require('crypto').randomUUID()});
+ await editions.command(uid,await switchTo(2,0));
  assert.equal((await readFixture()).Credit,0);
  assert.equal((await readFixture()).People,'[]');
  const draft={action:'draft',year,course,expectedRevision:2,commandId:require('crypto').randomUUID(),
@@ -90,4 +103,46 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  const canonical=await repository.candidates('fixture-owner',year,rows[0]);
  assert.ok(canonical.some(r=>r.kind==='course'&&r.courseCode===course));
  const [saved]=await repository.list('fixture-owner',year);assert.equal(saved.revision,4);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').workingDoe,.21);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(saved.tasks.find(t=>t.source.id==='replacement').workingDoe,0);
+ await t.test('year import and mixed-course batch use the real 085 locks, atomic receipts and rollback',async()=>{
+  const {randomUUID}=require('node:crypto');
+  const batchYear='2027-28';
+  const faculty=[{facultyId,active:true,preferredFirstName:'Avery',preferredLastName:'Lindqvist'}];
+  const sample=['306','410'].map((number,i)=>({...originalRows[0],course:'VTMD '+number,
+    id:'test-'+i,academicYear:batchYear,date:'2027-12-1'+i,requiredInstructors:1,suggestions:['Avery Lindqvist']}));
+  const refs=sample.map(s=>({...original,academicYear:batchYear,courseCode:s.course,date:s.date,
+    id:randomUUID(),batchAssignmentReadOnly:false,assignmentsJson:'[]'}));
+  const repo=createSqlDvmWorkingRepository(db,{list:async({sessionId})=>refs.filter(r=>r.id===sessionId)});
+  repo.planning=async()=>({faculty,sessions:refs});
+  const batchSvc=createDoeCalculationService({repository:{loadActivePolicy:async()=>({...policy,version:{...policy.version,academicYear:batchYear}})}});
+  let rejectSecond=false;
+  const api=createDvmWorking({repository:repo,read:async()=>({rows:sample,checkedAt:'2027-12-01T08:00:00Z'}),
+    checkSchedule:async(_uid,items)=>items.map(()=>'clear'),
+    calculate:async({facts})=>{
+      if(rejectSecond&&facts.courseCode==='VTMD 410')throw Error('synthetic second-course failure');
+      return batchSvc.preview({academicYear:batchYear,facts});
+    }});
+  const first=await api.get(uid,batchYear);
+  const post={year:batchYear,action:'import',commandId:randomUUID(),courses:first.planning.courses};
+  const initial=await api.command(uid,post);
+  assert.equal(initial.revisions.length,2);
+  assert.deepEqual(await api.command(uid,post),initial);
+  const items=(await api.get(uid,batchYear)).plans.map(p=>({
+    course:p.course,sourceId:p.tasks[0].source.id,sourceVersion:p.tasks[0].source.version,expectedRevision:p.revision,
+    reference:p.tasks[0].proposal.link,requiredInstructors:1,teachingRole:'Lab Primary',mode:'matched'
+  }));
+  const preview=await api.command(uid,{year:batchYear,action:'checkBatch',items});
+  assert.equal(preview.total,.42);
+  const commit={year:batchYear,action:'assignBatch',commandId:randomUUID(),items,previewKey:preview.key};
+  rejectSecond=true;
+  await assert.rejects(api.command(uid,commit),/could not be calculated/);
+  assert.ok((await repo.list(uid,batchYear)).every(p=>p.revision===1&&p.tasks[0].workingDoe===0));
+  rejectSecond=false;
+  const committed=await Promise.all([api.command(uid,commit),api.command(uid,commit)]);
+  assert.deepEqual(committed[0],committed[1]);
+  assert.deepEqual(await api.command(uid,commit),committed[0]);
+  assert.ok((await repo.list(uid,batchYear)).every(p=>p.revision===2&&p.tasks[0].workingDoe===.21));
+  const changed=structuredClone(commit);changed.items[0].sourceVersion='later';
+  await assert.rejects(api.command(uid,changed),/different contents/);
+  await assert.rejects(api.command('fixture-faculty',commit),/authorized/);
+ });
 });

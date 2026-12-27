@@ -3,7 +3,7 @@ const {validateAuthorizedProfile}=require('../data/data-api');
 const {bearer,readJson}=require('../runtime/http-route');
 const READ_HEADERS=Object.freeze({'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'});
 const PATH='/api/v1/dvm-working';
-function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',workflow}){
+function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowPlanning=false,workflow}){
  const reply=(status,jsonBody)=>({status,headers:READ_HEADERS,jsonBody});
  const fail=(status,code,message)=>reply(status,{error:{code,message}});
  return async request=>{
@@ -13,18 +13,26 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',workfl
   if(!token)return fail(401,'UNAUTHENTICATED','Sign in to PAWS.');
   if(request.headers.get('x-paws-support-context'))return fail(403,'DVM_WORKING_DENIED','Direct Owner access is required.');
   let uid;try{uid=(await verify(token)).uid;}catch(_){return fail(401,'UNAUTHENTICATED','Sign in to PAWS.');}
-  if(uid!==ownerUid)return fail(403,'DVM_WORKING_DENIED','Direct Owner access is required.');
+  const isOwner=uid===ownerUid;
+  if(!isOwner&&!allowPlanning)return fail(403,'DVM_WORKING_DENIED','Direct Owner access is required.');
   try{
-   if(validateAuthorizedProfile(await findUser(uid))?.role!=='adfa_general')return fail(403,'DVM_WORKING_DENIED','Direct Owner access is required.');
+   const profile=await findUser(uid);
+   if(validateAuthorizedProfile(profile)?.role!=='adfa_general'||(!isOwner&&profile.baseRole!=='adfa_general'))return fail(403,'DVM_WORKING_DENIED','Direct Owner access is required.');
    const q=new URL(request.url).searchParams;
    if(request.method==='GET'){
     if(q.size===1&&q.get('capability')==='1')return reply(200,{enabled:true});
-    if(q.has('academicYear')&&(q.size===1||(q.size===2&&q.get('refresh')==='1')))return reply(200,await workflow.get(uid,q.get('academicYear'),q.has('refresh')));
+    if(q.has('academicYear')&&(q.size===1||(q.size===2&&q.get('refresh')==='1'))){
+     const data=await workflow.get(uid,q.get('academicYear'),q.has('refresh'));
+     return reply(200,{...data,canSwitch:isOwner});
+    }
     if(q.size===2&&q.has('academicYear')&&q.has('sourceId'))return reply(200,await workflow.candidates(uid,q.get('academicYear'),q.get('sourceId')));
     return fail(400,'INVALID_QUERY','Academic year is required.');
    }
    if(q.size)return fail(400,'INVALID_QUERY','Unexpected query.');
-   return reply(200,await workflow.command(uid,await readJson(request)));
+   const body=await readJson(request);
+   if(!isOwner&&!['draft','post','refresh','assign','import','checkSlot','identify','checkBatch','assignBatch','workload','publish','version'].includes(body?.action))
+    return fail(403,'DVM_WORKING_DENIED','Only the direct ADFA Owner can switch calendars.');
+   return reply(200,await workflow.command(uid,body));
   }catch(e){
    if(e?.code==='DVM_SOURCE_THROTTLED')return fail(429,'DVM_SOURCE_THROTTLED','Source refresh is cooling down. Try again in 15 seconds.');
    if(typeof e?.status==='number'&&[400,403,409,503].includes(e.status))return fail(e.status,e.code,e.message);

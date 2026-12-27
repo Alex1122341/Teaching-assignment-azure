@@ -1,0 +1,201 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { randomUUID } = require('node:crypto');
+const { createDvmWorking } = require('../src/teaching-assignment/dvm-working');
+const { createDvmWorkingRoute, PATH } = require('../src/teaching-assignment/dvm-working-api');
+const year = '2026-27', owner = 'owner', course = 'VTMD 410';
+const a = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', b = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+const person = { facultyId: a, preferredFirstName: 'Avery', preferredLastName: 'Lindqvist', teachingArea: 'Small Animal', active: true };
+const row = { id:'one', course, version:'v1', date:'2026-12-10', start:'09:00', end:'10:00', type:'LAB',
+  academicYear:year, group:'A', timeValid:true, requiredInstructors:1, suggestions:['Avery Lindqvist'] };
+const other = { ...row, id:'two', course:'VTMD 306', start:'11:00', end:'12:00', group:'B', suggestions:['Lindqvist, Avery'] };
+const originals = [row, other].map((r,i)=>({
+  id: i ? '33333333-3333-4333-8333-333333333333' : '22222222-2222-4222-8222-222222222222',
+  academicYear:year, date:r.date, startTime:r.start, endTime:r.end, sessionType:r.type, courseCode:r.course,
+  curriculumYear:2, batchAssignmentReadOnly:false, batchEditToken:'s1', assignmentsJson:'[]'
+}));
+
+function fixture() {
+  const f = { rows:[row,other], faculty:[person], originals:structuredClone(originals), plans:[], receipts:new Map(), reads:0 };
+  const repo = {
+    list:async()=>structuredClone(f.plans),
+    planning:async()=>({ faculty:f.faculty, sessions:f.originals, previous:f.previous || [], tags:[],courses:f.courses||[] }),
+    transaction:async fn=>{
+      const plans=structuredClone(f.plans), receipts=structuredClone(f.receipts);
+      const value=await fn({
+        load:async(y,c)=>plans.find(p=>p.year===y && p.course===c),
+        courseLink:async id=>f.courses?.find(c=>c.id===id),
+        link:async id=>{const r=f.originals.find(r=>r.id===id);return r && {...r,version:r.batchEditToken};},
+        faculty:async id=>f.faculty.some(p=>p.facultyId===id),
+        receipt:async(uid,id)=>receipts.get(uid+'/'+id),
+        store:async(plan,uid,id,intent,result,expected)=>{
+          assert.equal(plan.revision,expected+1);
+          assert.deepEqual(result,plan);
+          const pos=plans.findIndex(p=>p.course===plan.course);
+          if (pos<0) plans.push(plan); else plans[pos]=plan;
+          receipts.set(uid+'/'+id,structuredClone({intent,result}));
+        }
+      });
+      f.plans=plans; f.receipts=receipts;
+      return value;
+    }
+  };
+  const api=createDvmWorking({
+    repository:repo,
+    read:async()=>{f.reads++; if (f.failure) throw Error('short page with continuation failed');return {checkedAt:'2026-12-10T08:00:00Z',rows:f.rows};},
+    calculate:async({facts})=>{
+      if (f.failCourse===facts.courseCode) throw Error('DOE unavailable');
+      return {status:'calculated',resultDoe:f.rate??0.21,policyVersionId:'p1',policyRevision:1,ruleKey:'lab'};
+    },
+    checkSchedule:async(uid,items)=>items.map(()=>f.conflict||'clear')
+  });
+  f.get=()=>api.get(owner,year);
+  f.send=(body,uid=owner)=>api.command(uid,structuredClone(body));
+  f.importBody=async()=>({action:'import',year,commandId:randomUUID(), courses:(await f.get()).planning.courses});
+  f.batch=plans=>({action:'checkBatch',year,items:plans.map(p=>({course:p.course,expectedRevision:p.revision,
+    sourceId:p.tasks[0].source.id,sourceVersion:p.tasks[0].source.version,reference:p.tasks[0].proposal.link,
+    requiredInstructors:1,teachingRole:'Lab Primary',mode:'matched'}))});
+  f.propose=async()=>{const current=await f.get();return f.batch(current.plans);};
+  f.commit=(check,preview)=>({...check,action:'assignBatch',commandId:randomUUID(),previewKey:preview.key});
+  return f;
+}
+
+test('whole-year import checks the exact preview, preserves separate groups and never assigns a suggested person',async()=>{
+  const f=fixture();
+  f.rows.push({...other,id:'three',group:'C',requiredInstructors:null});
+  const body=await f.importBody();
+  assert.equal(body.courses.length,2);
+  f.rows[0]={...row,version:'v2'};
+  await assert.rejects(f.send(body),{code:'SOURCE_CHANGED'});
+  assert.deepEqual(f.plans,[]);
+  f.rows[0]=row;
+  await f.send(body);
+  const data=await f.get(), tasks=data.plans.flatMap(p=>p.tasks);
+  assert.equal(tasks.length,3);
+  assert.ok(tasks.every(t=>t.status==='todo'&&!t.assignments.length&&!t.workingDoe&&!t.confirmedSlots));
+  assert.equal(tasks.filter(t=>t.proposal.link).length,1);
+  assert.equal(tasks.find(t=>t.source.id==='three').proposal.slots,null);
+  assert.equal(tasks.find(t=>t.source.id==='one').proposal.people[0].name,'Lindqvist, Avery');
+  assert.equal(f.plans[0].tasks[0].proposal,undefined,'suggestions are derived on read only');
+  assert.deepEqual(f.originals,originals);
+});
+test('ambiguous, surname, initial and missing-count cases stay manual, same-name references stay distinct',async()=>{
+  const f=fixture();
+  f.faculty.push({...person,facultyId:b});
+  f.rows=[{...row,suggestions:['Lindqvist','Lindqvist, A.','Avery Lindqvist']},{...other,suggestions:['Nobody'],requiredInstructors:null}];
+  await f.send(await f.importBody());
+  const {plans,planning}=await f.get();
+  assert.ok(plans.every(p=>!p.tasks[0].proposal.ready));
+  assert.equal(new Set(planning.faculty.map(f=>f.reference)).size,2);
+  assert.equal(plans.find(p=>p.course===course).tasks[0].proposal.people[0].choices.length,2);
+  await assert.rejects(f.send(await f.propose()),{code:'REVIEW_REQUIRED'});
+});
+test('batch preview is read-only, policy failure rolls back every course, lost reply replays exact results without a second read',async()=>{
+  const f=fixture();
+  const body=await f.importBody(), saved=await f.send(body);
+  f.failure=true; assert.deepEqual(await f.send(body),saved); f.failure=false;
+  const batch=await f.propose(),preview=await f.send(batch);
+  assert.equal(preview.rows.length,2);
+  assert.equal(preview.total,.42);
+  assert.ok(f.plans.every(p=>p.revision===1&&!p.tasks[0].workingDoe));
+  const confirm=f.commit(batch,preview);
+  f.failCourse=course;
+  await assert.rejects(f.send(confirm),{code:'DOE_CALCULATION_FAILED'});
+  assert.ok(f.plans.every(p=>p.revision===1&&!p.tasks[0].workingDoe));
+  f.failCourse=null; f.rate=.25;
+  await assert.rejects(f.send(confirm),{code:'PREVIEW_CHANGED'});
+  f.rate=.21;
+  const receipt=await f.send(confirm),reads=f.reads;
+  f.failure=true;
+  assert.deepEqual(await f.send(confirm),receipt);
+  assert.equal(reads,f.reads);
+  assert.ok(f.plans.every(p=>p.revision===2&&p.tasks[0].workingDoe===.21&&p.tasks[0].status==='done'));
+  const changed=structuredClone(confirm); changed.items[0].expectedRevision++;
+  await assert.rejects(f.send(changed),{code:'REPLAY_CONFLICT'});
+  changed.items[0].sourceVersion='v4';
+  await assert.rejects(f.send(changed),{code:'REPLAY_CONFLICT'});
+  await assert.rejects(f.send(confirm,'planner'),/continuation failed/);
+  assert.deepEqual(f.originals,originals);
+});
+test('batch refuses duplicates, changed source or target, incomplete refresh and newly conflicted slots',async()=>{
+  const f=fixture();
+  await f.send(await f.importBody());
+  const batch=await f.propose(),confirm=f.commit(batch,await f.send(batch));
+  await assert.rejects(f.send({...batch,items:[batch.items[0],batch.items[0]]}),{code:'INVALID_BATCH'});
+  f.failure=true;
+  await assert.rejects(f.send(confirm),/continuation failed/);f.failure=false;
+  f.rows=[other];await assert.rejects(f.send(confirm),{code:'SOURCE_CHANGED'});f.rows=[row,other];
+  f.originals[0].batchEditToken='v2';await assert.rejects(f.send(confirm),{code:'LINK_CHANGED'});
+  f.originals[0].batchEditToken='s1'; f.conflict='unavailable';
+  await assert.rejects(f.send(confirm),{code:'REVIEW_REQUIRED'});
+  assert.ok(f.plans.every(p=>p.revision===1));
+});
+test('previous teaching and an explicit assignment never turn into automatic future credit',async()=>{
+  const f=fixture();
+  f.previous=[{...originals[0],academicYear:'2025-26',assignmentsJson:JSON.stringify([{facultyId:a,teachingRole:'Lab Primary'}])}];
+  f.rows=[{...row,suggestions:[],requiredInstructors:null}];
+  await f.send(await f.importBody());
+  const data=await f.get(),task=data.plans[0].tasks[0];
+  assert.deepEqual(task.proposal.previous,[a]);
+  assert.equal(task.proposal.ready,false);
+  const check=await f.propose();
+  Object.assign(check.items[0],{mode:'manual',facultyId:a,requiredInstructors:2});
+  const preview=await f.send(check);
+  await f.send(f.commit(check,preview));
+  const partial=f.plans[0].tasks[0];
+  assert.equal(partial.status,'todo');
+  assert.equal(partial.workingDoe,.21);
+  await assert.rejects(f.send({...check,items:[{...check.items[0],expectedRevision:2}]}),{code:'REVIEW_REQUIRED'});
+});
+test('a single verified existing course can stage a new session without touching Original PAWS',async()=>{
+  const f=fixture();
+  f.originals=[]; f.rows=[row];
+  const reference={id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',courseCode:'410',version:'c1',curriculumYear:2};
+  f.courses=[reference];
+  await f.send(await f.importBody());
+  const check=await f.propose();
+  assert.equal(check.items[0].reference.kind,'course');
+  const preview=await f.send(check);
+  assert.equal(preview.rows[0].newSession,true);
+  f.courses.push({...reference,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd'});
+  await assert.rejects(f.send(f.commit(check,preview)),{code:'LINK_CHANGED'});
+  f.courses=[reference];
+  await f.send(f.commit(check,preview));
+  assert.equal(f.plans[0].tasks[0].link.referenceKind,'course');
+  assert.deepEqual(f.originals,[]);
+});
+test('confirming an abbreviation is scoped to selected occurrences and never assigns or credits',async()=>{
+  const f=fixture();
+  f.rows=[{...row,suggestions:['Lindqvist']},{...other,suggestions:['Lindqvist']}];
+  await f.send(await f.importBody());
+  const body={year,action:'identify',course,raw:'Lindqvist',facultyId:a,expectedRevision:1,commandId:randomUUID(),
+    items:[{sourceId:row.id,sourceVersion:row.version}]};
+  const saved=await f.send(body);
+  assert.deepEqual(await f.send(body),saved);
+  const {plans}=await f.get();
+  assert.equal(plans.find(p=>p.course===course).tasks[0].proposal.ready,true);
+  assert.equal(plans.find(p=>p.course===other.course).tasks[0].proposal.ready,false);
+  assert.ok(plans.every(p=>p.tasks[0].workingDoe===0&&p.tasks[0].assignments.length===0));
+  await assert.rejects(f.send({...body,items:[{sourceId:other.id,sourceVersion:'v1'}]}),{code:'REPLAY_CONFLICT'});
+});
+test('delegation is explicit, never impersonated, and a planner cannot switch or roll back',async()=>{
+  let calls=0;
+  const opts={verify:async uid=>({uid}),ownerUid:owner,enabled:true,
+    findUser:async uid=>({baseRole:uid==='planner'?'adfa_general':uid,active:true}),
+    workflow:{get:async()=>({}),command:async()=>{calls++;return{};}}};
+  async function request(uid,action,delegate=true,support=false){
+    return createDvmWorkingRoute({...opts,allowPlanning:delegate})(new Request('https://paws.test'+PATH,{
+      method:'POST',headers:{authorization:'Bearer '+uid,...(support?{'x-paws-support-context':'on'}:{})},body:JSON.stringify({action})
+    }));
+  }
+  assert.equal((await request('planner','import',false)).status,403);
+  for(const uid of ['developer','adfa_regular','faculty','administrator'])assert.equal((await request(uid,'import')).status,403);
+  assert.equal((await request('planner','import',true,true)).status,403);
+  assert.equal((await request('planner','import')).status,200);
+  assert.equal((await request('planner','publish')).status,200);
+  assert.equal((await request('planner','switch')).status,403);
+  assert.equal((await request('planner','future-action')).status,403);
+  assert.equal((await request(owner,'switch')).status,200);
+  assert.equal(calls,3);
+});

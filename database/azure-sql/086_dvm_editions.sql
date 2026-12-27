@@ -6,6 +6,14 @@ CREATE TABLE paws.DvmEdition(
  SnapshotJson nvarchar(max) NOT NULL CHECK(ISJSON(SnapshotJson)=1),
  PRIMARY KEY(AcademicYear,Edition)
 );
+-- Only IDs minted here may be retired. Keep the audit marker and its
+-- immutable edition after the temporary timetable projection is removed.
+CREATE TABLE paws.DvmEditionProjection(
+ SessionId uniqueidentifier PRIMARY KEY, AcademicYear nvarchar(7) NOT NULL,
+ OriginEdition int NOT NULL, CreatedUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+ RetiredUtc datetime2 NULL,
+ FOREIGN KEY(AcademicYear,OriginEdition) REFERENCES paws.DvmEdition(AcademicYear,Edition)
+);
 CREATE TABLE paws.DvmEditionEvent(
  AcademicYear nvarchar(7) NOT NULL, Seq int NOT NULL, ActiveEdition int NOT NULL,
  ActionName varchar(10) NOT NULL, Actor nvarchar(128) NOT NULL, CommandId uniqueidentifier NOT NULL,
@@ -17,7 +25,8 @@ GO
 CREATE PROCEDURE paws_api.DvmEditionCommand
  @FirebaseUid nvarchar(128), @Year nvarchar(7), @Action varchar(10),
  @Edition int=0, @Seq int=0, @CommandId uniqueidentifier=NULL, @Intent char(64)=NULL,
- @State nvarchar(max)=NULL, @Snapshot nvarchar(max)=NULL
+ @State nvarchar(max)=NULL, @Snapshot nvarchar(max)=NULL,
+ @OwnerUid nvarchar(128)=NULL, @SessionId uniqueidentifier=NULL
 AS
 BEGIN
  SET NOCOUNT ON;
@@ -26,10 +35,29 @@ BEGIN
  IF @Action='list'
  BEGIN
   SELECT Seq seq,ActiveEdition edition,ActionName action,RecordedUtc recorded,
-    JSON_VALUE(StateJson,'$.published') published
+    JSON_VALUE(StateJson,'$.published') published, JSON_VALUE(StateJson,'$.name') name,
+    JSON_VALUE(StateJson,'$.size') size
    FROM paws.DvmEditionEvent WHERE AcademicYear=@Year ORDER BY Seq DESC;
   RETURN;
  END;
+ IF @Action='courses'
+ BEGIN
+  SELECT c.CourseId id,c.CourseCode courseCode,c.CourseName courseName,
+    CASE WHEN COUNT(DISTINCT s.CurriculumYear)=1 THEN MAX(s.CurriculumYear) ELSE NULL END curriculumYear
+  FROM paws.Course c
+  LEFT JOIN paws.Session s ON s.CourseId=c.CourseId AND s.AcademicYear=@Year
+   AND NOT EXISTS(SELECT 1 FROM paws.DvmEditionProjection p WHERE p.SessionId=s.SessionId)
+  GROUP BY c.CourseId,c.CourseCode,c.CourseName;
+  RETURN;
+ END;
+ IF @Action='managed'
+ BEGIN
+  SELECT SessionId id FROM paws.DvmEditionProjection WHERE AcademicYear=@Year AND RetiredUtc IS NULL;
+  RETURN;
+ END;
+ IF @Action IN ('switch','create','retire','swaps') AND
+    (@OwnerUid IS NULL OR @FirebaseUid IS NULL OR @OwnerUid COLLATE Latin1_General_100_BIN2 <> @FirebaseUid COLLATE Latin1_General_100_BIN2)
+  THROW 58605,'Direct Owner required.',1;
  IF @@TRANCOUNT=0 THROW 58600,'Transaction required',1;
  DECLARE @current int=0,@previous nvarchar(max);
  SELECT TOP(1) @current=Seq,@previous=StateJson FROM paws.DvmEditionEvent WITH(UPDLOCK,HOLDLOCK)
@@ -48,9 +76,40 @@ BEGIN
  END;
  IF @Action='swaps'
  BEGIN
+  IF @Snapshot IS NULL OR ISJSON(@Snapshot)<>1 OR LEFT(@Snapshot,1)<>N'[' THROW 58606,'Affected IDs required.',1;
   SELECT COUNT_BIG(*) pending FROM paws.SwapRequest r WITH(UPDLOCK,HOLDLOCK)
    JOIN paws.Session s WITH(HOLDLOCK) ON s.SessionId=r.SessionId
-   WHERE s.AcademicYear=@Year AND r.Status='pending';
+   JOIN OPENJSON(@Snapshot) j ON TRY_CONVERT(uniqueidentifier,j.value)=s.SessionId
+   WHERE s.AcademicYear=@Year AND r.Status IN ('pending','changes_requested','applied');
+  RETURN;
+ END;
+ IF @Action='create'
+ BEGIN
+  IF @Seq<>@current OR @Snapshot IS NULL OR NOT EXISTS(
+    SELECT 1 FROM paws.DvmEdition d CROSS APPLY OPENJSON(d.SnapshotJson) j
+    WHERE d.AcademicYear=@Year AND d.Edition=@Edition
+      AND JSON_QUERY(j.value,'$.session') COLLATE Latin1_General_100_BIN2=@Snapshot COLLATE Latin1_General_100_BIN2
+      AND JSON_VALUE(@Snapshot,'$.academicYear')=@Year)
+   THROW 58607,'Only a published new calendar session may be created.',1;
+  DECLARE @created uniqueidentifier;
+  EXEC paws_api.CreateCalendarSession @SessionJson=@Snapshot,@ActorFirebaseUid=@FirebaseUid,
+    @SessionId=@created OUTPUT,@ReturnSession=0;
+  INSERT paws.DvmEditionProjection(SessionId,AcademicYear,OriginEdition) VALUES(@created,@Year,@Edition);
+  SELECT @created id;
+  RETURN;
+ END;
+ IF @Action='retire'
+ BEGIN
+  IF @Seq<>@current OR @SessionId IS NULL OR NOT EXISTS(
+      SELECT 1 FROM OPENJSON(@previous,'$.created') WITH(id uniqueidentifier '$.id') c WHERE c.id=@SessionId)
+     OR EXISTS(SELECT 1 FROM paws.SwapRequest WITH(UPDLOCK,HOLDLOCK) WHERE SessionId=@SessionId)
+     OR EXISTS(SELECT 1 FROM paws.SessionAssignment WITH(UPDLOCK,HOLDLOCK) WHERE SessionId=@SessionId)
+   THROW 58608,'Only an empty active edition projection may be retired.',1;
+  DELETE s FROM paws.Session s
+   JOIN paws.DvmEditionProjection d WITH(UPDLOCK,HOLDLOCK) ON s.SessionId=d.SessionId AND d.AcademicYear=s.AcademicYear
+   WHERE s.SessionId=@SessionId AND s.AcademicYear=@Year AND d.RetiredUtc IS NULL;
+  IF @@ROWCOUNT<>1 THROW 58608,'Edition projection changed.',1;
+  UPDATE paws.DvmEditionProjection SET RetiredUtc=SYSUTCDATETIME() WHERE SessionId=@SessionId;
   RETURN;
  END;
  IF @current<>@Seq OR @Action NOT IN ('publish','switch') OR @CommandId IS NULL OR @Intent IS NULL

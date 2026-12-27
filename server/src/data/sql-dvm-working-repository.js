@@ -1,20 +1,51 @@
 'use strict';
 const parse=value=>JSON.parse(value);
 const {createHash}=require('node:crypto');
-function createSqlDvmWorkingRepository(db,sessions){
+function createSqlDvmWorkingRepository(db,sessions,{tagsEnabled=false,editionsEnabled=false}={}){
  const query=(s,p)=>db.query(s,p);
  const courseKey=v=>String(v||'').trim().toUpperCase().replace(/^VTMD\s+(?=\d)/,'');
+ const managed=async(uid,year)=>editionsEnabled?(await query(
+  "EXEC paws_api.DvmEditionCommand @FirebaseUid=@uid,@Year=@year,@Action='managed'",{uid,year}
+ )).map(r=>String(r.id).toLowerCase()):[];
+ const withVersion=row=>({...row,kind:'course',version:createHash('sha256').update(JSON.stringify([row.id,row.courseCode,row.courseName,row.curriculumYear])).digest('hex')});
+ const editionCourses=async(uid,year)=>query("EXEC paws_api.DvmEditionCommand @FirebaseUid=@uid,@Year=@year,@Action='courses'",{uid,year});
  const courseRecord=async(id,year,uid)=>{
-  const rows=await query('EXEC paws_api.GetDvmWorkingCourse @FirebaseUid=@uid,@AcademicYear=@year,@CourseId=@id',{uid,id,year});
+  const rows=editionsEnabled?(await editionCourses(uid,year)).filter(c=>String(c.id).toLowerCase()===String(id).toLowerCase()):await query('EXEC paws_api.GetDvmWorkingCourse @FirebaseUid=@uid,@AcademicYear=@year,@CourseId=@id',{uid,id,year});
   const row=rows[0];if(!row)return null;
-  return {...row,kind:'course',version:createHash('sha256').update(JSON.stringify([row.id,row.courseCode,row.courseName,row.curriculumYear])).digest('hex')};
+  return withVersion(row);
  };
  return {
+  courseLink:courseRecord,managed,
   async list(uid,year){const rows=await query('EXEC paws_api.ListDvmWorkingPlans @FirebaseUid=@uid,@AcademicYear=@year',{uid,year});return rows.map(r=>parse(r.stateJson));},
+  async planning(uid,year,{currentOnly=false}={}){
+   // Both callers first read ListDvmWorkingPlans for this UID and year. The
+   // internal assertion procedure intentionally has no direct runtime grant.
+   const faculty=await query(
+    `SELECT f.FacultyId AS facultyId,f.PreferredFirstName AS preferredFirstName,
+            f.PreferredLastName AS preferredLastName,f.DisplayName AS displayName,f.Active AS active,
+            profile.TeachingArea AS teachingArea,profile.ProfessionalCategory AS professionalCategory
+       FROM paws.Faculty f
+       LEFT JOIN paws.FacultyProfessionalProfile profile ON profile.FacultyId=f.FacultyId
+      WHERE f.Active=1`,{});
+   const managedIds=new Set(await managed(uid,year));
+   const current=(await sessions.list({academicYear:year,includeAssignmentTargets:true,includeBatchEditToken:true}))
+     .filter(r=>!managedIds.has(String(r.id).toLowerCase()));
+   const courses=(editionsEnabled?await editionCourses(uid,year):await query(
+    `SELECT c.CourseId id,c.CourseCode courseCode,c.CourseName courseName,
+       CASE WHEN COUNT(DISTINCT s.CurriculumYear)=1 THEN MAX(s.CurriculumYear) ELSE NULL END curriculumYear
+     FROM paws.Course c LEFT JOIN paws.Session s ON s.CourseId=c.CourseId AND s.AcademicYear=@year
+     GROUP BY c.CourseId,c.CourseCode,c.CourseName`,{year})).map(withVersion);
+   if(currentOnly)return {faculty,sessions:current,courses};
+   const start=Number(year.slice(0,4));
+   const previous=await sessions.list({academicYear:(start-1)+'-'+String(start).slice(-2),includeAssignmentTargets:true});
+   const tags=tagsEnabled?await query('EXEC paws_api.ListViscFacultyTags @uid,@year',{uid,year}):[];
+   return {faculty,sessions:current,previous,tags,courses};
+  },
   async candidates(uid,year,source){
    const end=new Date(Date.parse(source.date+'T00:00:00Z')+86400000).toISOString().slice(0,10);
    const rows=await sessions.list({academicYear:year,start:source.date,end,includeAssignmentTargets:true,includeBatchEditToken:true});
-   const matches=rows.filter(r=>courseKey(r.courseCode)===courseKey(source.course)&&String(r.sessionType).toUpperCase()===String(source.type).toUpperCase()&&r.startTime?.slice(0,5)===source.start&&r.endTime?.slice(0,5)===source.end)
+   const managedIds=new Set(await managed(uid,year));
+   const matches=rows.filter(r=>!managedIds.has(String(r.id).toLowerCase())&&courseKey(r.courseCode)===courseKey(source.course)&&String(r.sessionType).toUpperCase()===String(source.type).toUpperCase()&&r.startTime?.slice(0,5)===source.start&&r.endTime?.slice(0,5)===source.end)
      .map(r=>({kind:'session',id:r.id,version:r.batchEditToken,courseCode:r.courseCode,date:r.date,startTime:r.startTime,endTime:r.endTime,room:r.room,topic:r.topic}));
    const full=String(source.course).trim().toUpperCase(),short=courseKey(full),prefixed=/^\d+$/.test(short)&&short.length<=27?'VTMD '+short:full;
    if(full.length<=32){const courses=await query('EXEC paws_api.ListDvmWorkingCourses @FirebaseUid=@uid,@Full=@full,@Short=@short,@Prefixed=@prefixed',{uid,full,short,prefixed});

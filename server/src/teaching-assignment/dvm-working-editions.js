@@ -1,9 +1,12 @@
 'use strict';
+const {validateSessionAssignmentReplacement}=require('../data/data-api');
 const {createHash}=require('node:crypto');
 const fail=message=>{throw Object.assign(Error(message),{code:'CALENDAR_REVIEW',status:409});};
 const hash=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const course=v=>String(v).trim().toUpperCase().replace(/\s+/g,' ');
-const people=rows=>rows.map(({facultyId,teachingRole})=>({facultyId:facultyId.toLowerCase(),teachingRole}));
+const people=rows=>rows.map(({facultyId,teachingRole})=>({
+ facultyId:facultyId.toLowerCase(),...(teachingRole==null?{}:{teachingRole})
+})).sort((a,b)=>a.facultyId.localeCompare(b.facultyId));
 const geometry=r=>hash([r.academicYear,r.date,r.startTime,r.endTime,r.sessionType,r.courseCode,r.topic,r.room,r.curriculumYear]);
 const versionKey=plans=>hash(plans.map(p=>[p.course,p.revision]));
 function snapshot(plans,rows,year){
@@ -18,6 +21,7 @@ function snapshot(plans,rows,year){
       !current.some(r=>r.id===source.id&&r.version===source.version))
     fail('Finish all tasks and confirm each current PAWS session link.');
    const id=link.pawsId.toLowerCase();
+   if(validateSessionAssignmentReplacement(id,{assignments:people(assignments)}))fail('Review linked Faculty assignments.');
    if(sessions.has(id)||sources.has(source.id))fail('Review duplicate session links.');
    sources.add(source.id);
    sessions.set(id,{id,token:link.pawsVersion,assignments:people(assignments),sourceId:source.id,revision:source.version});
@@ -39,7 +43,7 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates}){
  async function command(uid,body){
   const {year,action,seq,edition,key,commandId}=body;
   if(!gates.taPublish||!['publish','switch'].includes(action)||
-   (action==='switch'&&(!gates.sessionEdit||!gates.doeRecalculate))||
+   (action==='switch'&&(!gates.sessionBatchEdit||!gates.sessionEdit||!gates.doeRecalculate))||
    !/^\d{4}-\d{2}$/.test(year)||typeof year!=='string'||!Number.isSafeInteger(seq)||seq<0||
    !Number.isSafeInteger(edition)||edition<0||typeof key!=='string'||!/^[a-f0-9]{64}$/.test(key)||
    typeof commandId!=='string'||!/^([a-f0-9]{8}-)([a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(commandId)||
@@ -90,15 +94,19 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates}){
      if((target&&geometry(row)!==target.geometry)||row.batchEditToken!==(state.tokens[id]??target.token))fail('Calendar changed. Review assignments and swaps first.');
      if(!originals.has(id))originals.set(id,{id,assignments:people(JSON.parse(row.assignmentsJson))});
      const assignments=(target||originals.get(id)).assignments;
+     if(validateSessionAssignmentReplacement(id,{assignments}))fail('Original PAWS assignments require review.');
      for(const a of assignments){
       const active=await db.query('SELECT FacultyId FROM paws.Faculty WITH(HOLDLOCK) WHERE FacultyId=@id AND Active=1 AND (ActivationDate IS NULL OR ActivationDate<=@date)',{id:a.facultyId,date:row.date});
       if(!active.length)fail('Faculty eligibility changed.');
      }
-     await sessions.replaceAssignments({sessionId:id,assignments,actorFirebaseUid:uid});
+     if(hash(people(JSON.parse(row.assignmentsJson)))!==hash(assignments)){
+      await sessions.replaceAssignments({sessionId:id,assignments,actorFirebaseUid:uid});
+     }
      const result=await recalculate({sessionId:id,actor:{uid},trigger:'session_change'});
-     const empty=!assignments.length&&result.issueCodes?.[0]==='NO_RESOLVED_FACULTY_ASSIGNMENTS';
+     const empty=!assignments.length&&result.assignmentCount===0&&result.issueCodes?.[0]==='NO_RESOLVED_FACULTY_ASSIGNMENTS';
      if(!empty&&(result.status!=='calculated'||result.calculatedCount!==assignments.length))fail('DOE needs review. Calendar was not switched.');
      const after=await load(id);
+     if(hash(people(JSON.parse(after.assignmentsJson)))!==hash(assignments))fail('Assignment verification failed.');
      state.tokens[id]=after.batchEditToken;
     }
     await checkSwaps();

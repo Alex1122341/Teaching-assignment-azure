@@ -33,20 +33,34 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  const readFixture=async()=> (await db.query('SELECT People, Credit FROM dbo.EditionFixture WHERE Id=1'))[0];
  let rejectDoe=false;
  const editions=createEditions({db,repository,fresh:async()=>({rows}),
-  gates:{sessionEdit:true,taPublish:true,doeRecalculate:true},
+  gates:{sessionBatchEdit:true,sessionEdit:true,taPublish:true,doeRecalculate:true},
   sessions:{
    list:async()=>[{...original,batchAssignmentReadOnly:false,assignmentsJson:(await readFixture()).People}],
    replaceAssignments:async({assignments})=>db.query('UPDATE dbo.EditionFixture SET People=@people',{people:JSON.stringify(assignments)})
   },
-  recalculate:async()=>{
-   const count=JSON.parse((await readFixture()).People).length;
-   await db.query('UPDATE dbo.EditionFixture SET Credit=@credit',{credit:count*.21});
-   if(rejectDoe)throw Error('synthetic policy failure');
-   return count?{status:'calculated',calculatedCount:count}:{issueCodes:['NO_RESOLVED_FACULTY_ASSIGNMENTS']};
-  }});
+  recalculate:require('../src/doe/doe-session-service').createDoeSessionService({
+   calculationService:svc,
+   repository:{
+    async loadSessionDoeFacts(){
+     const fixture=await readFixture();
+     const assignments=JSON.parse(fixture.People).map(a=>({...a,sessionAssignmentId:'fixture-a'}));
+     return {...original,sessionDate:original.date,assignments,
+      orphanedAssignments:!assignments.length&&fixture.Credit?[{assignmentFactId:'old'}]:[]};
+    },
+    async deactivateOrphanedSessionDoeFacts(){await db.query('UPDATE dbo.EditionFixture SET Credit=0');},
+    async saveSessionDoeCalculations({rows}){
+     await db.query('UPDATE dbo.EditionFixture SET Credit=@credit',{credit:rows[0].resultDoe});
+     if(rejectDoe)throw Error('synthetic policy failure');
+    }
+   }
+  }).recalculate});
  const uid='fixture-owner', key=(await editions.list(uid,year,[assigned])).key;
  const pub={year,action:'publish',seq:0,edition:0,key,commandId:require('crypto').randomUUID()};
  await assert.rejects(editions.command('fixture-faculty',pub),/authorized/);
+ const originalRows=rows;
+ rows=[{...rows[0],version:'newer'}];
+ await assert.rejects(editions.command(uid,pub),/confirm each current/);
+ rows=originalRows;
  await editions.command(uid,pub);
  assert.equal((await readFixture()).People,'[]');
  const activate={...pub,action:'switch',seq:1,edition:1,commandId:require('crypto').randomUUID()};
@@ -63,10 +77,17 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  await editions.command(uid,{...activate,seq:2,edition:0,commandId:require('crypto').randomUUID()});
  assert.equal((await readFixture()).Credit,0);
  assert.equal((await readFixture()).People,'[]');
+ const draft={action:'draft',year,course,expectedRevision:2,commandId:require('crypto').randomUUID(),
+  sourceId:'lab-a',sourceVersion:'v1',slots:'2',assignments:[{facultyId:'',teachingRole:'Lab'}],reference:null};
+ await workflow.command(uid,draft);
+ const draftResult=await workflow.command(uid,draft);
+ assert.equal(draftResult.revision,3);assert.equal(draftResult.tasks[0].workingDoe,.21);
+ const blocked={...pub,seq:3,key:(await editions.list(uid,year,[draftResult])).key,commandId:require('crypto').randomUUID()};
+ await assert.rejects(editions.command(uid,blocked),/Finish all tasks/);
  rows=[{...rows[0],id:'replacement'}];
- const races=await Promise.allSettled([command('refresh',{expectedRevision:2,commandId:'refresh-a'}),command('refresh',{expectedRevision:2,commandId:'refresh-b'})]);
+ const races=await Promise.allSettled([command('refresh',{expectedRevision:3,commandId:'refresh-a'}),command('refresh',{expectedRevision:3,commandId:'refresh-b'})]);
  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);
  const canonical=await repository.candidates('fixture-owner',year,rows[0]);
  assert.ok(canonical.some(r=>r.kind==='course'&&r.courseCode===course));
- const [saved]=await repository.list('fixture-owner',year);assert.equal(saved.revision,3);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').workingDoe,.21);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(saved.tasks.find(t=>t.source.id==='replacement').workingDoe,0);
+ const [saved]=await repository.list('fixture-owner',year);assert.equal(saved.revision,4);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').workingDoe,.21);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(saved.tasks.find(t=>t.source.id==='replacement').workingDoe,0);
 });

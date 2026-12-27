@@ -216,7 +216,13 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const facultyAvailabilityRoutes=createFacultyAvailabilityFunctions({api:createFacultyAvailabilityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlFacultyAvailabilityRepository(db)})});
   const dvmRead=createFirestoreSnapshot({clock});
   const dvmCalendarRoute=createDvmCalendar({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,read:dvmRead});
-  const dvmWorkingRoute=createDvmWorkingRoute({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true'&&env.PAWS_DVM_WORKING_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,workflow:createDvmWorking({repository:createSqlDvmWorkingRepository(db,sessions),read:dvmRead,calculate:doeCalculationService.preview})});
+  const workingRepo=createSqlDvmWorkingRepository(db,sessions);
+  const editions=env.PAWS_DVM_EDITIONS_ENABLED==='true'
+    ? require('../teaching-assignment/dvm-working-editions').createEditions({
+      db,sessions,repository:workingRepo,gates:writeGates,recalculate:doeSessionService.recalculate,
+      fresh:()=>dvmRead('publish')
+    }):null;
+  const dvmWorkingRoute=createDvmWorkingRoute({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true'&&env.PAWS_DVM_WORKING_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,workflow:createDvmWorking({repository:workingRepo,editions,read:dvmRead,calculate:doeCalculationService.preview})});
   const schedulingTaskRoutes=createSchedulingTaskFunctions({api:createSchedulingTaskApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlSchedulingTaskRepository(db),writeGates})});
   const historyApi=createChangeHistoryApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlChangeHistoryRepository(db)});
   const historyRoutes=createChangeHistoryFunctions({api:historyApi});

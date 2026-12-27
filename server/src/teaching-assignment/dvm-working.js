@@ -11,14 +11,39 @@ const minutes=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Num
 const fingerprint=s=>JSON.stringify([s.academicYear,s.date,s.start,s.end,courseKey(s.course),canon(s.type),s.group,s.room,s.topic,s.requiredInstructors??null]);
 const pending=source=>({source,status:source.timeValid&&source.type!=='Type not provided'?'todo':'source_review',assignments:[],workingDoe:0,confirmedSlots:null,link:null,reviewReason:source.timeValid&&source.type!=='Type not provided'?null:'Source metadata needs review.'});
 const digest=v=>createHash('sha256').update(JSON.stringify(v)).digest('hex');
-function createDvmWorking({repository,read,calculate}){
+function createDvmWorking({repository,read,calculate,editions}){
  if(!repository?.transaction||typeof read!=='function'||typeof calculate!=='function')throw TypeError('DVM working dependencies required');
  async function get(uid,year,force=false){if(!validYear(year))throw error('INVALID_YEAR','Invalid academic year.',400);
   const plans=await repository.list(uid,year);
-  try{const snapshot=await read(force===true);return {plans,sourceRows:snapshot.rows.filter(row=>row.academicYear===year),checkedAt:snapshot.checkedAt,sourceAvailable:true};}
-  catch(_){return {plans,sourceRows:[],checkedAt:null,sourceAvailable:false};}
+  const versions=editions?await editions.list(uid,year,plans):null;
+  try{const snapshot=await read(force===true);return {plans,versions,sourceRows:snapshot.rows.filter(row=>row.academicYear===year),checkedAt:snapshot.checkedAt,sourceAvailable:true};}
+  catch(_){return {plans,versions,sourceRows:[],checkedAt:null,sourceAvailable:false};}
  }
  async function command(uid,body){
+  if(editions&&validYear(body?.year)&&['publish','switch'].includes(body.action))return editions.command(uid,body);
+  if(body?.action==='draft'){
+   const {year,course,commandId,expectedRevision,sourceId,sourceVersion,slots,assignments,reference}=body;
+   if(!validYear(year)||!clean(course,128)||!uuid(commandId)||!clean(sourceId,500)||!clean(sourceVersion,128)||
+      !Number.isSafeInteger(expectedRevision)||typeof slots!=='string'||!/^\d{0,2}$/.test(slots)||
+      !Array.isArray(assignments)||assignments.length>50||assignments.some(a=>!a||(a.facultyId!==''&&!uuid(a.facultyId))||
+      typeof a.teachingRole!=='string'||a.teachingRole.length>80)||
+      reference!==null&&(!uuid(reference?.id)||!clean(reference.version,128)||!['session','course'].includes(reference.kind)))
+    throw error('INVALID_DRAFT','Check draft fields.',400);
+   const draft={slots,reference:reference&&{id:reference.id,version:reference.version,kind:reference.kind},
+    assignments:assignments.map(({facultyId,teachingRole})=>({facultyId,teachingRole})),sourceVersion};
+   const intent=digest(['draft',year,course,sourceId,expectedRevision,draft]);
+   return repository.transaction(async tx=>{
+    const old=await tx.receipt(uid,commandId);
+    if(old){if(old.intent!==intent)throw error('REPLAY_CONFLICT','Draft command changed.');return old.result;}
+    const plan=await tx.load(year,course,uid);
+    const task=plan?.tasks.find(t=>t.source.id===sourceId);
+    if(!task||plan.revision!==expectedRevision||task.source.version!==sourceVersion)throw error('STALE_PLAN','Reload before editing this draft.');
+    task.draft=draft;
+    plan.revision++;
+    await tx.store(plan,uid,commandId,intent,plan,expectedRevision);
+    return plan;
+   });
+  }
   if(!body||!validYear(body.year)||!clean(body.course,128)||!clean(body.commandId,128)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!['post','refresh','assign'].includes(body.action))throw error('INVALID_COMMAND','Invalid working plan command.',400);
   const {year,action,commandId,expectedRevision}=body,course=canon(body.course);
   if(action!=='assign'&&Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision'].includes(k)))throw error('INVALID_COMMAND','Unexpected command fields.',400);
@@ -74,6 +99,7 @@ function createDvmWorking({repository,read,calculate}){
      if(calc?.status!=='calculated'||typeof calc.resultDoe!=='number'||!Number.isFinite(calc.resultDoe)||calc.resultDoe<0)throw error('DOE_CALCULATION_FAILED','Working DOE requires review. Nothing was saved.');
      results.push({...a,doe:calc.resultDoe,policyVersionId:calc.policyVersionId,policyRevision:calc.policyRevision,ruleKey:calc.ruleKey??null});
     }
+    delete task.draft;
     Object.assign(task,{source,link:{referenceKind,pawsId:link.id,pawsVersion:link.version,sourceVersion:source.version},confirmedSlots:requiredInstructors,assignments:results,workingDoe:Number(results.reduce((sum,a)=>sum+a.doe,0).toFixed(8)),status:results.length===requiredInstructors?'done':'todo',reviewReason:null});
    }
    plan.revision++;plan.checkedAt=snapshot.checkedAt;

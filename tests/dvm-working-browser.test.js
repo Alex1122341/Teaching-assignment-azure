@@ -16,7 +16,16 @@ async function open(browser,device,uid='owner'){
   list:async()=>plan?[structuredClone(plan)]:[],candidates:async()=>[original],
   transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>original,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
  };
- const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,workflow:createDvmWorking({repository:repo,read:async()=>{if(down)throw Error('Synthetic incomplete source');return {rows,checkedAt:'2026-12-10T08:00:00Z'};},calculate:service.preview})});
+ let seq=0,active=0;
+ const editions={
+  list:async()=>({seq,active,key:'a'.repeat(64),versions:seq?[{id:1,at:'2026-12-10'}]:[]}),
+  command:async(actor,body)=>{
+   assert.equal(actor,'owner');assert.equal(body.seq,seq);
+   if(body.action==='switch')active=body.edition;
+   return {seq:++seq,active};
+  }
+ };
+ const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,workflow:createDvmWorking({repository:repo,editions,read:async()=>{if(down)throw Error('Synthetic incomplete source');return {rows,checkedAt:'2026-12-10T08:00:00Z'};},calculate:service.preview})});
  const html=fs.readFileSync(path.join(frontend,'pages/teaching-assignments.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]+>/gi,'');
  await page.route('**/*',async r=>{
   const q=r.request(),url=new URL(q.url());if(url.hostname!=='paws-fixture.test')return r.abort();
@@ -73,4 +82,38 @@ for(const device of DEVICES)test(device.name+' Post → To Do → assign → rea
 test('non-Owner direct ADFA General never sees the Lab/DVM Working entry',{skip:!modulePath},async t=>{
  const browser=await launch(t),f=await open(browser,DEVICES[0],'general');
  await f.page.waitForTimeout(400);assert.equal(await f.page.locator('#dvm-working-tab').isVisible(),false);assert.deepEqual(f.posts,[]);
+});
+
+for(const device of DEVICES)test(device.name+' incomplete draft survives close and reopen without DOE',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device),p=f.page;
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('#dvm-course').selectOption(course);await p.locator('[data-dvm-post]').click();
+ await p.locator('[data-dvm-edit]').click();await p.locator('[name=slots]').fill('2');
+ await p.locator('[data-dvm-add]').click();await p.locator('[data-dvm-role]').fill('Lab');
+ await p.clock.fastForward(1000);
+ await p.getByText(/Draft saved/).waitFor();
+ assert.equal(f.plan().tasks[0].workingDoe,0);
+ assert.equal(f.plan().tasks[0].status,'todo');
+ await p.locator('[data-dvm-close]').click();
+ await p.locator('[data-dvm-edit]').click();
+ assert.equal(await p.locator('[name=slots]').inputValue(),'2');
+ assert.equal(await p.locator('[data-dvm-role]').inputValue(),'Lab');
+ assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES)test(device.name+' publish is separate from explicit activation and return to Original PAWS',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device),p=f.page;
+ p.on('dialog',dialog=>dialog.accept());
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-edition=publish]').click();
+ await p.locator('#dvm-target').waitFor();
+ assert.equal(await p.locator('.session-card strong').first().innerText(),'Original PAWS');
+ await p.locator('#dvm-target').selectOption('1');
+ await p.locator('[data-edition=switch]').click();
+ await p.locator('.session-card strong').getByText('Version 1',{exact:true}).or(p.locator('strong').filter({hasText:'Version 1'})).first().waitFor();
+ await p.locator('#dvm-target').selectOption('0');
+ await p.locator('[data-edition=switch]').click();
+ await p.locator('strong').filter({hasText:'Original PAWS'}).first().waitFor();
+ assert.deepEqual(f.posts.map(x=>[x.action,x.edition]),[['publish',0],['switch',1],['switch',0]]);
+ assert.deepEqual(f.errors,[]);
 });

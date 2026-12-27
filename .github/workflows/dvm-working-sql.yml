@@ -1,10 +1,10 @@
 name: Lab-DVM Working SQL Acceptance
 on:
   pull_request:
-    paths: ['database/azure-sql/085_*','database/azure-sql/rollback_085_*','server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working*.js','server/test/dvm-working*','.github/workflows/dvm-working-sql.yml']
+    paths: ['database/azure-sql/086_*','database/azure-sql/rollback_086_*','database/azure-sql/085_*','database/azure-sql/rollback_085_*','server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working*.js','server/test/dvm-working*','.github/workflows/dvm-working-sql.yml']
   push:
     branches: [main]
-    paths: ['database/azure-sql/085_*','database/azure-sql/rollback_085_*','server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working*.js','server/test/dvm-working*','.github/workflows/dvm-working-sql.yml']
+    paths: ['database/azure-sql/086_*','database/azure-sql/rollback_086_*','database/azure-sql/085_*','database/azure-sql/rollback_085_*','server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working*.js','server/test/dvm-working*','.github/workflows/dvm-working-sql.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -55,11 +55,20 @@ jobs:
           INSERT paws.Course VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','VTMD 410','Synthetic course');
           CREATE TABLE paws.Session(CourseId uniqueidentifier,AcademicYear nvarchar(32),CurriculumYear nvarchar(64));
           INSERT paws.Session VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','2026-27','2');
+          ALTER TABLE paws.Session ADD SessionId uniqueidentifier;
+          GO
+          UPDATE paws.Session SET SessionId='22222222-2222-4222-8222-222222222222';
+          CREATE TABLE paws.SwapRequest(SessionId uniqueidentifier,Status varchar(16));
+          CREATE TABLE dbo.EditionFixture(Id int PRIMARY KEY,People nvarchar(max),Credit decimal(12,6));
+          INSERT dbo.EditionFixture VALUES(1,N'[]',0);
           CREATE USER paws_dvm_fixture FOR LOGIN paws_dvm_fixture;
+          GRANT SELECT,UPDATE ON OBJECT::dbo.EditionFixture TO paws_dvm_fixture;
+          GRANT INSERT,DELETE ON OBJECT::paws.SwapRequest TO paws_dvm_fixture;
           GRANT SELECT ON OBJECT::dbo.PawsDisposable085 TO paws_dvm_fixture;
           GRANT SELECT ON OBJECT::paws.Faculty TO paws_dvm_fixture;
           SQL
           sqlcmd -d PawsDvm085Disposable < database/azure-sql/085_dvm_working_plan.sql
+          sqlcmd -d PawsDvm085Disposable < database/azure-sql/086_dvm_editions.sql
           sqlcmd -d PawsDvm085Disposable -Q 'ALTER ROLE paws_runtime_dvm_working ADD MEMBER paws_dvm_fixture;'
       - name: Exercise real transaction and restricted runtime principal
         env:

@@ -28,6 +28,41 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  fail=false;const assigned=await command('assign',assign);assert.equal(assigned.tasks[0].workingDoe,.21);assert.equal(assigned.tasks[0].status,'done');
  assert.deepEqual(await command('assign',assign),assigned);
  await assert.rejects(command('assign',{...assign,expectedRevision:2}),/replay/i);
+ // Exercise real version storage / transaction with synthetic session and credit adapters.
+ const {createEditions}=require('../src/teaching-assignment/dvm-working-editions');
+ const readFixture=async()=> (await db.query('SELECT People, Credit FROM dbo.EditionFixture WHERE Id=1'))[0];
+ let rejectDoe=false;
+ const editions=createEditions({db,repository,fresh:async()=>({rows}),
+  gates:{sessionEdit:true,taPublish:true,doeRecalculate:true},
+  sessions:{
+   list:async()=>[{...original,batchAssignmentReadOnly:false,assignmentsJson:(await readFixture()).People}],
+   replaceAssignments:async({assignments})=>db.query('UPDATE dbo.EditionFixture SET People=@people',{people:JSON.stringify(assignments)})
+  },
+  recalculate:async()=>{
+   const count=JSON.parse((await readFixture()).People).length;
+   await db.query('UPDATE dbo.EditionFixture SET Credit=@credit',{credit:count*.21});
+   if(rejectDoe)throw Error('synthetic policy failure');
+   return count?{status:'calculated',calculatedCount:count}:{issueCodes:['NO_RESOLVED_FACULTY_ASSIGNMENTS']};
+  }});
+ const uid='fixture-owner', key=(await editions.list(uid,year,[assigned])).key;
+ const pub={year,action:'publish',seq:0,edition:0,key,commandId:require('crypto').randomUUID()};
+ await assert.rejects(editions.command('fixture-faculty',pub),/authorized/);
+ await editions.command(uid,pub);
+ assert.equal((await readFixture()).People,'[]');
+ const activate={...pub,action:'switch',seq:1,edition:1,commandId:require('crypto').randomUUID()};
+ await db.query("INSERT paws.SwapRequest VALUES(@id,'pending')",{id:pawsId});
+ await assert.rejects(editions.command(uid,activate),/Swap Requests/);
+ await db.query('DELETE FROM paws.SwapRequest');
+ rejectDoe=true;await assert.rejects(editions.command(uid,activate),/synthetic policy/);
+ assert.equal((await readFixture()).People,'[]');assert.equal((await readFixture()).Credit,0);
+ rejectDoe=false;
+ const switched=await editions.command(uid,activate);
+ assert.equal(switched.active,1);assert.equal((await readFixture()).Credit,.21);
+ assert.equal((await editions.command(uid,activate)).seq,2);
+ await assert.rejects(editions.command(uid,{...activate,edition:0}),/already used/);
+ await editions.command(uid,{...activate,seq:2,edition:0,commandId:require('crypto').randomUUID()});
+ assert.equal((await readFixture()).Credit,0);
+ assert.equal((await readFixture()).People,'[]');
  rows=[{...rows[0],id:'replacement'}];
  const races=await Promise.allSettled([command('refresh',{expectedRevision:2,commandId:'refresh-a'}),command('refresh',{expectedRevision:2,commandId:'refresh-b'})]);
  assert.equal(races.filter(x=>x.status==='fulfilled').length,1);

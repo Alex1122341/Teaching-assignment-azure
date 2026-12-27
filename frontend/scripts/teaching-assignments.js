@@ -281,6 +281,7 @@
   function apiError(error) { return error?.message || 'The University API could not complete this request. Refresh and try again.'; }
   async function selectView(view, applyYear = false) {
     if(dvmBusy){setStatus('Wait for the Lab/DVM command to finish.');return;}
+    if(activeView==='dvm'&&(dvmEdit?.saving||dvmEdit?.dirty)){setStatus('Wait for your draft to save.',true);return;}
     if(activeView==='dvm'&&dvmPending){setStatus('Resolve the pending Lab/DVM command or clear the retry and reload.');return;}
     const year = applyYear || !appliedYear ? $('academic-year').value.trim() : appliedYear;
     if (!/^\d{4}-\d{2}$/.test(year) || Number(year.slice(-2)) !== (Number(year.slice(0,4)) + 1) % 100) {
@@ -450,6 +451,57 @@
   function dvmCurrent(request){return currentView(request)&&activeView==='dvm'&&dvmAllowed;}
   function dvmCourse(value){return String(value||'').trim().replace(/\s+/g,' ').toUpperCase();}
   function dvmName(id){return displayFaculty(facultyOptions.find(f=>String(f.facultyId).toLowerCase()===id),id);}
+  function editionPanel(disabled){
+    const v=dvmState.versions;
+    if(!v)return '';
+    const options=[{id:0},...v.versions].filter(x=>x.id!==v.active);
+    const label=id=>id?'Version '+id:'Original PAWS';
+    const blocked=disabled||dvmEdit?'disabled':'';
+    return `<section class="session-card"><h3>Calendar versions · ${esc(appliedYear)}</h3>
+      <p>Currently visible: <strong>${esc(label(v.active))}</strong>. Publish saves a new version without switching calendars.</p>
+      <div class="action-row"><button class="button" data-edition="publish" ${blocked||(!dvmState.sourceAvailable?'disabled':'')}>Publish version</button>
+      ${options.length?`<label>Switch to <select id="dvm-target"><option value="">Choose version</option>${options.map(x=>`<option value="${x.id}">${esc(label(x.id))} ${esc(x.at||'')}</option>`).join('')}</select></label>
+      <button class="button button-primary" data-edition="switch" ${blocked}>Switch calendar</button>`:''}</div>
+      <p>Switching updates linked sessions for everyone, checks Swap Requests and recalculates DOE.</p></section>`;
+  }
+  function queueDraft(){
+    if(!dvmEdit||dvmBusy||dvmPending||!yearReady())return;
+    captureDvmEdit();
+    const edit=dvmEdit;
+    edit.dirty=true;
+    clearTimeout(edit.timer);
+    edit.timer=setTimeout(()=>saveDraft(edit),650);
+    draftMessage('Unsaved changes');
+  }
+  function draftMessage(message){
+    const output=$('dvm-working-content').querySelector('[data-draft-status]');
+    if(output)output.textContent=message;
+  }
+  async function saveDraft(edit){
+    if(!edit||edit!==dvmEdit||dvmBusy||dvmPending)return;
+    if(edit.saving)return edit.saving;
+    if(!edit.dirty)return;
+    const req=viewRequest,plan=dvmState.plans[edit.pi],task=plan.tasks[edit.ti];
+    const link=edit.selectedLink===''?null:edit.links[edit.selectedLink];
+    const body={action:'draft',commandId:crypto.randomUUID(),year:req.year,course:plan.course,
+      expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,
+      slots:edit.slots,assignments:structuredClone(edit.assignments),
+      reference:link?{id:link.id,kind:link.kind||'session',version:link.version}:null};
+    edit.dirty=false;
+    draftMessage('Saving…');
+    edit.saving=UCVM_PAWS_DATA.dvmWorkingCommand(body).then(saved=>{
+      if(!dvmCurrent(req)||edit!==dvmEdit)return;
+      if(saved.revision!==plan.revision+1)throw Error('Unexpected draft revision');
+      dvmState.plans[edit.pi]=saved;
+      draftMessage('Draft saved · assignment not confirmed');
+    }).catch(()=>{
+      if(edit===dvmEdit){edit.failed=true;edit.dirty=true;draftMessage('Draft not saved. Check your connection or reload before retrying.');}
+    }).finally(()=>{
+      edit.saving=null;
+      if(edit.dirty&&!edit.failed&&edit===dvmEdit)queueDraft();
+    });
+    return edit.saving;
+  }
   function renderDvmWorking(){
     if(!dvmState)return;
     const node=$('dvm-working-content'),chosen=node.querySelector('#dvm-course')?.value, plans=dvmState.plans||[], courses=[...new Set((dvmState.sourceRows||[]).map(r=>dvmCourse(r.course)))].sort().filter(c=>c!=='COURSE NOT PROVIDED'&&!plans.some(p=>p.course===c));
@@ -458,14 +510,14 @@
     const chunks=plans.map((plan,pi)=>{
       const done=plan.tasks.filter(t=>t.status==='done').length, amount=plan.tasks.reduce((sum,t)=>sum+Number(t.workingDoe||0),0);
       const totals=new Map();for(const task of plan.tasks)for(const a of task.assignments||[])totals.set(a.facultyId,(totals.get(a.facultyId)||0)+Number(a.doe||0));
-      return `<article class="session-card"><div class="section-heading"><div><h3>${esc(plan.course)}</h3><p>${done}/${plan.tasks.length} Done · Working DOE ${amount.toFixed(4)} · revision ${plan.revision}</p></div><button class="button" data-dvm-refresh="${pi}" ${toggle}>Refresh source &amp; To Dos</button></div>${totals.size?`<details><summary>Working DOE by Faculty</summary><ul>${[...totals].map(([id,a])=>`<li>${esc(dvmName(id))}: ${a.toFixed(4)}</li>`).join('')}</ul></details>`:''}${plan.tasks.map((t,ti)=>`<div class="session-card" data-dvm-task="${pi}:${ti}"><div class="session-heading"><strong>${esc(t.status==='done'?'Done':t.status==='source_review'?'Source Review':'To Do')}</strong><span class="session-date">${esc(t.source.date)} · ${esc(t.source.start||'?')}–${esc(t.source.end||'?')}</span></div><p class="session-topic">${esc(t.source.topic||t.source.type)} · ${esc(t.source.group||'')} · ${esc(t.source.room||'')}</p><p>Suggested (Lab/DVM): ${esc(window.PAWS_FACULTY_NAME.formatList((t.source.suggestions||[]).join('; '))||'None')}</p><p>Source staffing count: ${esc(t.source.requiredInstructors??'Unconfirmed')} · Owner confirmed: ${esc(t.confirmedSlots??'Not set')}</p><p>Assigned: ${t.assignments.length?t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join('; '):'None'} · Working DOE ${Number(t.workingDoe).toFixed(4)}</p>${t.reviewReason?`<p class="notice">${esc(t.reviewReason)}</p>`:''}<button class="button" data-dvm-edit="${pi}:${ti}" ${toggle}>Review &amp; assign</button>${dvmEdit&&dvmEdit.pi===pi&&dvmEdit.ti===ti?dvmEditor():''}</div>`).join('')}</article>`;
+      return `<article class="session-card"><div class="section-heading"><div><h3>${esc(plan.course)}</h3><p>${done}/${plan.tasks.length} Done · Working DOE ${amount.toFixed(4)} · revision ${plan.revision}</p></div><button class="button" data-dvm-refresh="${pi}" ${toggle}>Refresh source &amp; To Dos</button></div>${totals.size?`<details><summary>Working DOE by Faculty</summary><ul>${[...totals].map(([id,a])=>`<li>${esc(dvmName(id))}: ${a.toFixed(4)}</li>`).join('')}</ul></details>`:''}${plan.tasks.map((t,ti)=>`<div class="session-card" data-dvm-task="${pi}:${ti}"><div class="session-heading"><strong>${esc(t.draft?'Draft':t.status==='done'?'Done':t.status==='source_review'?'Source Review':'To Do')}</strong><span class="session-date">${esc(t.source.date)} · ${esc(t.source.start||'?')}–${esc(t.source.end||'?')}</span></div><p class="session-topic">${esc(t.source.topic||t.source.type)} · ${esc(t.source.group||'')} · ${esc(t.source.room||'')}</p><p>Suggested (Lab/DVM): ${esc(window.PAWS_FACULTY_NAME.formatList((t.source.suggestions||[]).join('; '))||'None')}</p><p>Source staffing count: ${esc(t.source.requiredInstructors??'Unconfirmed')} · Owner confirmed: ${esc(t.confirmedSlots??'Not set')}</p><p>Assigned: ${t.assignments.length?t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join('; '):'None'} · Working DOE ${Number(t.workingDoe).toFixed(4)}</p>${t.reviewReason?`<p class="notice">${esc(t.reviewReason)}</p>`:''}<button class="button" data-dvm-edit="${pi}:${ti}" ${toggle}>Review &amp; assign</button>${dvmEdit&&dvmEdit.pi===pi&&dvmEdit.ti===ti?dvmEditor():''}</div>`).join('')}</article>`;
     });
-    node.innerHTML=`<p class="notice">${dvmState.sourceAvailable?'Last source check: '+esc(dvmState.checkedAt):'Source unavailable. Saved plans are preserved.'}</p><div class="action-row"><label>Source course <select id="dvm-course"><option value="">Choose course</option>${courses.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label><button class="button button-primary" data-dvm-post ${toggle||(!courses.length?'disabled':'')}>Post course</button>${dvmPending&&!dvmBusy?`<button class="button button-primary" data-dvm-retry>Retry last command</button><button class="button" data-dvm-discard>Clear retry and reload</button>`:''}</div>${chunks.join('')||'<p class="empty">Post a source course to start its independent To Do list.</p>'}`;
+    node.innerHTML=`${editionPanel(disabled)}<p class="notice">${dvmState.sourceAvailable?'Last source check: '+esc(dvmState.checkedAt):'Source unavailable. Saved plans are preserved.'}</p><div class="action-row"><label>Source course <select id="dvm-course"><option value="">Choose course</option>${courses.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label><button class="button button-primary" data-dvm-post ${toggle||(!courses.length?'disabled':'')}>Post course</button>${dvmPending&&!dvmBusy?`<button class="button button-primary" data-dvm-retry>Retry last command</button><button class="button" data-dvm-discard>Clear retry and reload</button>`:''}</div>${chunks.join('')||'<p class="empty">Post a source course to start its independent To Do list.</p>'}`;
     if(chosen&&courses.includes(chosen))$('dvm-course').value=chosen;
   }
   function dvmEditor(){
     const edit=dvmEdit, task=dvmState.plans[edit.pi].tasks[edit.ti];
-    return `<form data-dvm-save class="publish-form"><p>Review the exact source row. Choose the matching Original PAWS session or, for a new external session, the canonical PAWS course. The reference is not modified.</p><label>Confirmed PAWS reference<select name="link" required><option value="">Choose matching session</option>${edit.links.map((r,i)=>`<option value="${i}" ${(edit.selectedLink!==undefined?String(i)===edit.selectedLink:task.link?.pawsId===r.id&&(task.link?.referenceKind??'session')===(r.kind??'session'))?'selected':''}>${r.kind==='course'?esc(r.courseCode)+' · '+esc(r.courseName)+' (new external session)':esc(r.courseCode)+' · '+esc(r.date)+' '+esc(r.startTime)+' · '+esc(r.room)+' · '+esc(r.topic)+' · '+esc(r.id.slice(-8))}</option>`).join('')}</select></label>${edit.links.length?'':'<p class="notice">No exact matching reference. Keep this task for review; no assignment will be saved.</p>'}<label>Confirmed required instructor slots<input name="slots" type="number" min="1" max="50" required value="${esc(edit.slots??'')}"></label><p>Choose Faculty and teaching role. Suggested names are not auto-selected.</p>${edit.assignments.map((a,i)=>`<div class="assignment-picker"><label>Faculty<select data-dvm-faculty="${i}" required><option value="">Select Faculty</option>${facultyOptions.map(f=>`<option value="${esc(f.facultyId)}" ${String(f.facultyId).toLowerCase()===a.facultyId?'selected':''}>${esc(displayFaculty(f,f.facultyId))}</option>`).join('')}</select></label><label>Teaching role<input data-dvm-role="${i}" required maxlength="80" value="${esc(a.teachingRole)}"></label><button class="button" type="button" data-dvm-remove="${i}">Remove</button></div>`).join('')}<div class="action-row"><button type="button" class="button" data-dvm-add>Add instructor</button><button class="button button-primary" type="submit" ${edit.links.length&&!dvmBusy&&!dvmPending?'':'disabled'}>Save assignment &amp; Working DOE</button><button type="button" class="button" data-dvm-close>Close</button></div></form>`;
+    return `<form data-dvm-save class="publish-form"><output data-draft-status aria-live="polite">${task.draft?'Saved draft':''}</output><p>Review the exact source row. Choose the matching Original PAWS session or, for a new external session, the canonical PAWS course. The reference is not modified.</p><label>Confirmed PAWS reference<select name="link" required><option value="">Choose matching session</option>${edit.links.map((r,i)=>`<option value="${i}" ${(edit.selectedLink!==undefined?String(i)===edit.selectedLink:task.link?.pawsId===r.id&&(task.link?.referenceKind??'session')===(r.kind??'session'))?'selected':''}>${r.kind==='course'?esc(r.courseCode)+' · '+esc(r.courseName)+' (new external session)':esc(r.courseCode)+' · '+esc(r.date)+' '+esc(r.startTime)+' · '+esc(r.room)+' · '+esc(r.topic)+' · '+esc(r.id.slice(-8))}</option>`).join('')}</select></label>${edit.links.length?'':'<p class="notice">No exact matching reference. Keep this task for review; no assignment will be saved.</p>'}<label>Confirmed required instructor slots<input name="slots" type="number" min="1" max="50" required value="${esc(edit.slots??'')}"></label><p>Choose Faculty and teaching role. Suggested names are not auto-selected.</p>${edit.assignments.map((a,i)=>`<div class="assignment-picker"><label>Faculty<select data-dvm-faculty="${i}" required><option value="">Select Faculty</option>${facultyOptions.map(f=>`<option value="${esc(f.facultyId)}" ${String(f.facultyId).toLowerCase()===a.facultyId?'selected':''}>${esc(displayFaculty(f,f.facultyId))}</option>`).join('')}</select></label><label>Teaching role<input data-dvm-role="${i}" required maxlength="80" value="${esc(a.teachingRole)}"></label><button class="button" type="button" data-dvm-remove="${i}">Remove</button></div>`).join('')}<div class="action-row"><button type="button" class="button" data-dvm-add>Add instructor</button><button class="button button-primary" type="submit" ${edit.links.length&&!dvmBusy&&!dvmPending?'':'disabled'}>Save assignment &amp; Working DOE</button><button type="button" class="button" data-dvm-close>Close</button></div></form>`;
   }
   async function loadDvmWorking(){
     const request=viewRequest;
@@ -486,7 +538,7 @@
     try{
       await UCVM_PAWS_DATA.dvmWorkingCommand(command);
       if(!dvmCurrent(request))return;
-      dvmPending=null;dvmEdit=null;setStatus('Lab/DVM working plan saved. No data sent to DVM.');
+      dvmPending=null;dvmEdit=null;setStatus(command.action==='switch'?'Calendar switched and DOE recalculated.':command.action==='publish'?'Version published. Active calendar unchanged.':'Lab/DVM working plan saved. No data sent to DVM.');
       await loadDvmWorking();
     }catch(error){
       if(!dvmCurrent(request))return;
@@ -520,6 +572,12 @@
     finally{dvmPolling=false;}
   }
   function bindDvm(){
+    $('dvm-working-content').addEventListener('input',e=>{
+      if(e.target.closest('[data-dvm-save]')){if(dvmEdit)dvmEdit.failed=false;queueDraft();}
+    });
+    window.addEventListener('beforeunload',event=>{
+      if(dvmEdit?.dirty||dvmEdit?.saving||dvmBusy){event.preventDefault();event.returnValue='';}
+    });
     window.setInterval?.(checkDvmChanges,30_000);
     const host=$('dvm-working-content');
     host.addEventListener('click',async event=>{
@@ -528,25 +586,46 @@
       if(b.hasAttribute('data-dvm-retry')&&dvmPending){await sendDvmCommand(dvmPending);return;}
       if(b.hasAttribute('data-dvm-discard')){dvmPending=null;dvmEdit=null;await loadDvmWorking();return;}
       if(dvmPending)return;
+      if(b.dataset.edition){
+        if(dvmEdit||!yearReady())return;
+        const {seq,active,key}=dvmState.versions,action=b.dataset.edition;
+        const target=action==='switch'?$('dvm-target').value:String(active);
+        if(!target||!window.confirm(action==='switch'?'Switch the selected academic year for everyone and recalculate DOE?':'Publish a new calendar version without switching?'))return;
+        await sendDvmCommand({year:appliedYear,action,seq,key,commandId:crypto.randomUUID(),edition:Number(target)});
+        return;
+      }
+      if(dvmEdit&&(b.hasAttribute('data-dvm-post')||b.dataset.dvmRefresh!==undefined||b.dataset.dvmEdit!==undefined)){
+        setStatus('Close the open assignment before changing tasks.',true);return;
+      }
       if(b.hasAttribute('data-dvm-post')){const course=$('dvm-course').value;if(course)await sendDvmCommand(cmd('post',course,0));return;}
       if(b.dataset.dvmRefresh!==undefined){const plan=dvmState.plans[Number(b.dataset.dvmRefresh)];await sendDvmCommand(cmd('refresh',plan.course,plan.revision));return;}
       if(b.dataset.dvmEdit!==undefined){
         const [pi,ti]=b.dataset.dvmEdit.split(':').map(Number),task=dvmState.plans[pi].tasks[ti],request=viewRequest;
         try{const result=await UCVM_PAWS_DATA.dvmWorkingCandidates(appliedYear,task.source.id);if(!dvmCurrent(request))return;
           if(result.source.version!==task.source.version){setStatus('Source version changed. Refresh the course before assigning.',true);return;}
-          dvmEdit={pi,ti,links:result.links,slots:task.confirmedSlots??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};renderDvmWorking();
+          dvmEdit={pi,ti,links:result.links,slots:task.confirmedSlots??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};
+          const draft=task.draft;
+          if(draft&&draft.sourceVersion===task.source.version){
+            const i=result.links.findIndex(r=>r.id===draft.reference?.id&&r.version===draft.reference.version);
+            Object.assign(dvmEdit,{assignments:structuredClone(draft.assignments),slots:draft.slots,selectedLink:i<0?'':String(i)});
+          }
+          renderDvmWorking();
         }catch(error){if(dvmCurrent(request))setStatus(apiError(error),true);}return;
       }
       if(!dvmEdit)return;
-      if(b.hasAttribute('data-dvm-close')){dvmEdit=null;renderDvmWorking();return;}
+      if(b.hasAttribute('data-dvm-close')){await saveDraft(dvmEdit);if(!dvmEdit||dvmEdit.dirty)return;dvmEdit=null;renderDvmWorking();return;}
       if(b.hasAttribute('data-dvm-add')||b.dataset.dvmRemove!==undefined){
         captureDvmEdit();if(b.hasAttribute('data-dvm-add'))dvmEdit.assignments.push({facultyId:'',teachingRole:''});else dvmEdit.assignments.splice(Number(b.dataset.dvmRemove),1);
-        renderDvmWorking();const select=host.querySelector('[data-dvm-save] [name=link]');if(select&&dvmEdit.selectedLink!==undefined)select.value=dvmEdit.selectedLink;return;
+        renderDvmWorking();const select=host.querySelector('[data-dvm-save] [name=link]');if(select&&dvmEdit.selectedLink!==undefined)select.value=dvmEdit.selectedLink;queueDraft();return;
       }
     });
     host.addEventListener('submit',async event=>{
       if(!event.target.matches('[data-dvm-save]'))return;event.preventDefault();
       if(!dvmEdit||dvmBusy||dvmPending||!yearReady())return;
+      const currentEdit=dvmEdit;
+      clearTimeout(currentEdit.timer);
+      if(currentEdit.saving)await currentEdit.saving;
+      if(currentEdit!==dvmEdit||currentEdit.failed||dvmBusy)return;
       captureDvmEdit();const {pi,ti,links,selectedLink,assignments,slots}=dvmEdit,plan=dvmState.plans[pi],task=plan.tasks[ti],link=selectedLink===''?null:links[Number(selectedLink)];
       if(!link||!Number.isInteger(Number(slots))||Number(slots)<1||assignments.length>Number(slots)||assignments.some(a=>!uuid.test(a.facultyId)||!a.teachingRole)){setStatus('Review the PAWS reference, staffing count and Faculty roles.',true);return;}
       await sendDvmCommand({action:'assign',year:appliedYear,course:plan.course,commandId:crypto.randomUUID(),expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,pawsId:link.id,pawsVersion:link.version,referenceKind:link.kind??'session',requiredInstructors:Number(slots),assignments});

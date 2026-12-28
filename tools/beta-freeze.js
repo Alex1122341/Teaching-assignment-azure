@@ -21,7 +21,7 @@ const {createGitBlobReader}=require('./build/git-blobs');
 // evidence in governance tests.
 // The three trainee breakdown rows are display-only; the API calculation is unchanged.
 // Owner-authorized Published Other Office candidate adds a distinct read-only role.
-const BASELINE_COMMIT='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
+const BASELINE_COMMIT='adfad572328e1d04022fe9192377073a40c7b5e7';
 const MANIFEST_PATH='tools/static-assets.json';
 const { assetSourcePath, sourcePathAtCommit } = require('./build/frontend-paths');
 

@@ -46,7 +46,7 @@ function fixture() {
     read:async()=>{f.reads++; if (f.failure) throw Error('short page with continuation failed');return {checkedAt:'2026-12-10T08:00:00Z',rows:f.rows};},
     calculate:async({facts})=>{
       if (f.failCourse===facts.courseCode) throw Error('DOE unavailable');
-      return {status:'calculated',resultDoe:f.rate??0.21,policyVersionId:'p1',policyRevision:1,ruleKey:'lab'};
+      return {status:'calculated',resultDoe:f.rate??(f.hourly?facts.hours*.21:0.21),policyVersionId:'p1',policyRevision:1,ruleKey:'lab'};
     },
     checkSchedule:async(uid,items)=>items.map(()=>f.conflict||'clear')
   });
@@ -198,4 +198,31 @@ test('delegation is explicit, never impersonated, and a planner cannot switch or
   assert.equal((await request('planner','future-action')).status,403);
   assert.equal((await request(owner,'switch')).status,200);
   assert.equal(calls,3);
+});
+
+test('a credited hour change invalidates an open batch even across two sessions with the same total',async()=>{
+  const f=fixture();
+  f.hourly=true;
+  const credit=(index,hours)=>{
+    f.originals[index].assignmentsJson=JSON.stringify([{facultyId:a.toUpperCase(),active:true,
+      teachingRole:'Lab Primary',creditedHours:hours}]);
+  };
+  credit(0,2);credit(1,0);
+  await f.send(await f.importBody());
+  const request=await f.propose(),preview=await f.send(request);
+  const amounts=rows=>Object.fromEntries(rows.map(r=>[r.sourceId,r.doe]));
+  assert.deepEqual(amounts(preview.rows),{one:.42,two:0});
+  assert.equal(preview.total,.42);
+  assert.doesNotMatch(JSON.stringify(preview),/creditedHours/i);
+  const confirm=f.commit(request,preview);
+  credit(0,0);credit(1,2);
+  await assert.rejects(f.send(confirm),{code:'PREVIEW_CHANGED'});
+  assert.ok(f.plans.every(p=>p.revision===1&&p.tasks[0].workingDoe===0));
+  const fresh=await f.send(request);
+  assert.equal(fresh.total,preview.total);
+  assert.deepEqual(amounts(fresh.rows),{one:0,two:.42});
+  const save=f.commit(request,fresh),receipt=await f.send(save);
+  assert.deepEqual(await f.send(save),receipt);
+  assert.ok(f.plans.every(p=>p.revision===2&&p.tasks[0].status==='done'));
+  assert.deepEqual(amounts(f.plans.map(p=>({sourceId:p.tasks[0].source.id,doe:p.tasks[0].workingDoe}))),{one:0,two:.42});
 });

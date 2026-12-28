@@ -8,14 +8,17 @@ const id=FIXTURE.faculty.avery,year=FIXTURE.academicYear,course='VTMD 410';
 const source={id:'dvm-synthetic-410',version:'v1',academicYear:year,course,type:'LAB',date:'2026-12-10',start:'13:00',end:'14:50',timeValid:true,topic:'Synthetic suturing lab',group:'Group 1',suggestions:['Source Suggested Three','Source Suggested Four']};
 const original={...FIXTURE.pawsSessions[1],version:'p1'};
 const policy={version:{policyVersionId:'test-policy',academicYear:year,status:'active',revision:1},rules:[{ruleId:'r1',ruleKey:'lab_primary',category:'teaching',activityType:'LAB',ruleLabel:'Lab Primary',priority:1,calculationMode:'per_hour',resultKind:'credit',enabled:true,reviewStatus:'approved',parameters:[{name:'rate',valueNumber:.21}],inputs:[{inputName:'hours',required:true}],selectors:[{field:'activityType',operator:'equals',valueText:'LAB'},{field:'teachingRole',operator:'equals',valueText:'Lab Primary'}]}],references:[],exceptions:[],courseMappings:[],subjectMappings:[]};
-async function open(browser,device,uid='owner',desk=false){
+async function open(browser,device,uid='owner',desk=false,creditedHours=null){
+ const reference=creditedHours===null?original:{...original,assignmentsJson:JSON.stringify([
+   {facultyId:id.toUpperCase(),teachingRole:'Lab Primary',active:true,creditedHours}
+ ])};
  const page=await browser.newPage(device.options);const traffic=[],errors=[];page.on('request',q=>traffic.push({url:q.url(),method:q.method()}));page.on('pageerror',e=>errors.push(e.message));
  const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[];
  if(desk)rows=[{...source,suggestions:['Lindqvist'],requiredInstructors:1}];
  const service=createDoeCalculationService({repository:{loadActivePolicy:async()=>{if(fail)throw Error('DOE unavailable');return policy;}}});
  const repo={
   list:async()=>plan?[structuredClone(plan)]:[],candidates:async()=>[original],
-  transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>original,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
+  transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>reference,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
  };
  if(desk)repo.planning=async()=>({
    faculty:[{facultyId:id,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true,teachingArea:'Large Animal'},
@@ -302,4 +305,33 @@ for(const device of DEVICES)test(device.name+' signing out before autosave preve
  assert.deepEqual(f.posts.map(r=>r.action),['import']);
  assert.equal(f.plan().revision,1);
  assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES)for(const hours of [0,2])test(device.name+' credited hours survive preview and queue reload, hours='+hours,{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true,hours),p=f.page;
+ const expected=hours*.21;
+ p.setDefaultTimeout(6000);
+ p.on('dialog',dialog=>dialog.accept());
+ f.setRows([{...source,suggestions:[],requiredInstructors:1}]);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();
+ await p.locator('[data-import-course]').check();
+ await p.locator('[data-desk=post]').click();
+ await p.locator('[data-item]').check();
+ await p.locator('[data-batch-mode]').selectOption('manual');
+ await p.locator('[data-person-choice]').selectOption(id);
+ await p.locator('[data-batch-count]').fill('1');
+ await p.locator('[data-batch-role]').fill('Lab Primary');
+ await p.locator('[data-desk=preview]').click();
+ await p.locator('[data-desk=confirm]').waitFor();
+ assert.ok((await p.locator('#dvm-view').innerText()).includes(expected.toFixed(4)+' Working DOE'));
+ assert.equal(f.plan().tasks[0].workingDoe,0);
+ await p.locator('[data-desk=confirm]').click();
+ await p.locator('[data-nav=assignments]').click();
+ await p.locator('[data-dvm-task]').getByText('Done',{exact:true}).waitFor();
+ assert.ok((await p.locator('[data-dvm-task]').innerText()).includes(expected.toFixed(4)+' DOE'));
+ assert.equal(f.plan().tasks[0].workingDoe,expected);
+ assert.doesNotMatch(JSON.stringify(f.posts),/creditedHours/i);
+ assert.deepEqual(f.errors,[]);
+ assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
 });

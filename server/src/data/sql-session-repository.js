@@ -56,7 +56,7 @@ function sessionEditToken(row) {
 
 function createSqlSessionRepository(db) {
   const repository = {
-    async list({ start = null, end = null, facultyId = null, academicYear = null, viewerFacultyId = null, viewerCurrentYear = null, includeAssignmentTargets = false, includeUnresolvedAssignmentLabels = false, sessionId = null, includeBatchEditToken = false } = {}) {
+    async list({ start = null, end = null, facultyId = null, academicYear = null, viewerFacultyId = null, viewerCurrentYear = null, includeAssignmentTargets = false, includeUnresolvedAssignmentLabels = false, sessionId = null, includeBatchEditToken = false, includeDvmHours = false } = {}) {
       const predicates = [];
       const params = {};
 
@@ -97,8 +97,12 @@ function createSqlSessionRepository(db) {
       const where = predicates.length ? ' WHERE ' + predicates.join(' AND ') : '';
       // Preserve selective reads, including the serializable batch snapshot path.
       const broad = !sessionId && !facultyId && !start && !end;
+      // Only the internal DVM link and edition checks request existing workload.
+      // Do not change public calendar payloads or the shared edit token.
+      const dvmHours = includeDvmHours && includeBatchEditToken && !viewer
+        ? 'sa.CreditedHours AS creditedHours, ' : '';
       const assignmentProjection = includeAssignmentTargets
-        ? `COALESCE((SELECT sa.FacultyId AS facultyId, sa.TeachingRole AS teachingRole, ${includeUnresolvedAssignmentLabels?'f.DisplayName AS displayName, sa.SourceFacultyName AS sourceFacultyName':facultyDisplayNameSql()+' AS displayName'}, f.Active AS active
+        ? `COALESCE((SELECT sa.FacultyId AS facultyId, sa.TeachingRole AS teachingRole, ${dvmHours}${includeUnresolvedAssignmentLabels?'f.DisplayName AS displayName, sa.SourceFacultyName AS sourceFacultyName':facultyDisplayNameSql()+' AS displayName'}, f.Active AS active
                        FROM paws.SessionAssignment sa
                        LEFT JOIN paws.Faculty f ON f.FacultyId = sa.FacultyId
                       WHERE sa.SessionId = c.SessionId${includeUnresolvedAssignmentLabels?'':' AND sa.FacultyId IS NOT NULL'}

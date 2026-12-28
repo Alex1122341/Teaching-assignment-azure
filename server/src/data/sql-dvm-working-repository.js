@@ -59,7 +59,7 @@ function createSqlDvmWorkingRepository(db,sessions,{tagsEnabled=false,editionsEn
    async store(plan,uid,id,intent,result,expectedRevision){await query('EXEC paws_api.SaveDvmWorkingPlan @FirebaseUid=@uid,@AcademicYear=@year,@Course=@course,@ExpectedRevision=@expectedRevision,@CommandId=@id,@IntentHash=@intent,@StateJson=@stateJson,@ResultJson=@resultJson',{uid,year:plan.year,course:plan.course,expectedRevision,id,intent,stateJson:JSON.stringify(plan),resultJson:JSON.stringify(result)});},
    async faculty(facultyId,date){return (await query('SELECT TOP (1) FacultyId FROM paws.Faculty WITH (HOLDLOCK) WHERE FacultyId=@facultyId AND Active=1 AND (ActivationDate IS NULL OR ActivationDate<=@date)',{facultyId,date})).length===1;},
    courseLink:courseRecord,
-   async link(sessionId){const row=(await sessions.list({sessionId,includeAssignmentTargets:true,includeBatchEditToken:true}))[0];return row?{...row,version:row.batchEditToken}:null;}
+   async link(sessionId){const row=(await sessions.list({sessionId,includeAssignmentTargets:true,includeBatchEditToken:true,includeDvmHours:true}))[0];return row?{...row,version:row.batchEditToken}:null;}
   }))
  };
 }

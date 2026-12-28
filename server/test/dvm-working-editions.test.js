@@ -66,9 +66,14 @@ function fixture() {
     fresh:async()=>({rows:f.rows}),
     checkSchedule:async(uid,rows)=>rows.map(()=>f.conflict||'clear'),
     calculator:()=>async()=>({status:'calculated',resultDoe:f.rate??.21,policyVersionId:'p1',policyRevision:1,ruleKey:'lab'}),
-    recalculate:async({sessionId:id})=>{
+    recalculate:async({sessionId:id,verifyCalculations})=>{
       if (f.failDoe) throw Error('failed policy');
-      const count=JSON.parse(f.data.rows[id].assignmentsJson).length;
+      const actual=JSON.parse(f.data.rows[id].assignmentsJson);
+      const count=actual.length;
+      if(verifyCalculations&&!f.skipProof)verifyCalculations(actual.map(a=>({
+        facultyId:a.facultyId,roleType:a.teachingRole,calculationStatus:'calculated',resultDoe:.21,
+        policyVersionId:'p1',policyRevision:1,ruleKey:'lab',...f.actualOverride
+      })));
       f.data.doe[id]=count*.21;
       return {status:'calculated',calculatedCount:count,assignmentCount:count};
     }
@@ -139,4 +144,20 @@ test('course-only additions need the session-create gate, preserve group boundar
   assert.equal(f.data.doe[sessionId],0);
   f.rows[1]={...next,version:'v2'};
   await assert.rejects(f.command('publish',0),/confirm each current/);
+});
+
+test('refuse an unverified or different credit even if the count matches',async()=>{
+  const f=fixture();
+  await f.command('publish',0);
+  const original=structuredClone(f.data);
+  for(const override of [{resultDoe:0},{resultDoe:.42},{roleType:'Lab Secondary'},
+    {facultyId:courseId},{policyVersionId:'other'},{policyRevision:2},{ruleKey:'other'}]){
+    f.actualOverride=override;
+    await assert.rejects(f.activate(1),/Calculated DOE differs/);
+    assert.deepEqual(f.data,original);
+  }
+  f.actualOverride=null;
+  f.skipProof=true;
+  await assert.rejects(f.activate(1),/could not be verified/);
+  assert.deepEqual(f.data,original);
 });

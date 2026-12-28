@@ -31,7 +31,7 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  // Exercise real version storage / transaction with synthetic session and credit adapters.
  const {createEditions}=require('../src/teaching-assignment/dvm-working-editions');
  const readFixture=async()=> (await db.query('SELECT People, Credit FROM dbo.EditionFixture WHERE Id=1'))[0];
- let rejectDoe=false;
+ let rejectDoe=false,finalHours=null;
  const editions=createEditions({db,repository,fresh:async()=>({rows}),ownerUid:'fixture-owner',
   calculator:()=>svc.preview,checkSchedule:async(uid,changes)=>changes.map(()=>'clear'),
   gates:{sessionBatchEdit:true,sessionEdit:true,taPublish:true,doeRecalculate:true},
@@ -44,7 +44,7 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
    repository:{
     async loadSessionDoeFacts(){
      const fixture=await readFixture();
-     const assignments=JSON.parse(fixture.People).map(a=>({...a,sessionAssignmentId:'fixture-a'}));
+     const assignments=JSON.parse(fixture.People).map(a=>({...a,creditedHours:finalHours,sessionAssignmentId:'fixture-a'}));
      return {...original,sessionDate:original.date,assignments,
       orphanedAssignments:!assignments.length&&fixture.Credit?[{assignmentFactId:'old'}]:[]};
     },
@@ -80,6 +80,17 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  await assert.rejects(editions.command(uid,activate),/Swap Requests/);
  await db.query('DELETE FROM paws.SwapRequest');
  await db.query("INSERT paws.SwapRequest VALUES(@id,'pending')",{id:'99999999-9999-4999-8999-999999999999'});
+ await t.test('086 rolls back staffing and the edition when the final credit differs',async()=>{
+  for(const hours of [2,0]){
+   finalHours=hours;
+   await assert.rejects(editions.command(uid,activate),{code:'CALENDAR_REVIEW',message:/Calculated DOE differs/});
+   assert.equal((await readFixture()).People,'[]');
+   assert.equal((await readFixture()).Credit,0);
+   const current=await editions.list(uid,year,[assigned]);
+   assert.deepEqual([current.seq,current.active],[1,0]);
+  }
+  finalHours=null;
+ });
  rejectDoe=true;await assert.rejects(editions.command(uid,activate),/synthetic policy/);
  assert.equal((await readFixture()).People,'[]');assert.equal((await readFixture()).Credit,0);
  rejectDoe=false;
@@ -133,6 +144,19 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
   const preview=await api.command(uid,{year:batchYear,action:'checkBatch',items});
   assert.equal(preview.total,.42);
   const commit={year:batchYear,action:'assignBatch',commandId:randomUUID(),items,previewKey:preview.key};
+  await t.test('085 rejects an obsolete preview with unchanged total but different session credits',async()=>{
+   const recorded=[2,0];
+   for(const [i,ref] of refs.entries()){
+    ref.assignmentsJson=JSON.stringify([{facultyId,teachingRole:'Lab Primary',active:true,creditedHours:recorded[i]}]);
+   }
+   const next=await api.command(uid,{year:batchYear,action:'checkBatch',items});
+   assert.equal(next.total,preview.total);
+   assert.deepEqual(next.rows.map(r=>r.doe).sort(),[0,.42]);
+   assert.notEqual(next.key,preview.key);
+   await assert.rejects(api.command(uid,commit),{code:'PREVIEW_CHANGED'});
+   assert.ok((await repo.list(uid,batchYear)).every(p=>p.revision===1&&p.tasks[0].workingDoe===0));
+   for(const ref of refs)ref.assignmentsJson='[]';
+  });
   rejectSecond=true;
   await assert.rejects(api.command(uid,commit),/could not be calculated/);
   assert.ok((await repo.list(uid,batchYear)).every(p=>p.revision===1&&p.tasks[0].workingDoe===0));

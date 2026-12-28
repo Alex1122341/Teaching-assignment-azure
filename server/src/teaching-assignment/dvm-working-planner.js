@@ -2,6 +2,7 @@
 
 const { createHash } = require('node:crypto');
 const names = require('../domain/person-name');
+const { sessionHours } = require('../doe/doe-session-service');
 const digest = value => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 const canon = value => String(value || '').normalize('NFC').trim().replace(/\s+/g, ' ').toUpperCase();
 const courseKey = value => canon(value).replace(/^VTMD\s+(?=\d)/, '');
@@ -21,6 +22,24 @@ const folded = value => canon(value).replace(/\s*,\s*/g, ', ');
 const label = value => typeof value === 'string' ? value.trim().slice(0,256) : '';
 const validCourse = value => value && value !== 'COURSE NOT PROVIDED' && value.length <= 128 && !/[\x00-\x1f]/.test(value);
 const fail = (code, message, status=409) => { throw Object.assign(Error(message), {code, status}); };
+
+// A source suggestion, a group, and another person's assignment never convey
+// a workload override. Only match a retained assignment on this exact PAWS row.
+function workingHours(row, start, end, assignments, complete) {
+  const existing = JSON.parse(row.assignmentsJson || '[]');
+  const credits = new Map();
+  for (const person of existing) {
+    if (person.creditedHours == null) continue;
+    const id = identifier(person.facultyId);
+    const next = assignments.find(a => identifier(a.facultyId) === id);
+    // The calendar replacement procedure protects these assignments (SQL 019).
+    if ((!next && complete) || (next && person.teachingRole !== next.teachingRole)) {
+      fail('CALENDAR_REVIEW','Review the existing PAWS assignment with recorded hours before replacing its Faculty or role.');
+    }
+    credits.set(id, person.creditedHours);
+  }
+  return facultyId => sessionHours(credits.get(identifier(facultyId)), start, end);
+}
 
 function coursePreview(rows, plans) {
   const existing = new Map(plans.map(p=>[p.course,p.revision]));
@@ -284,4 +303,4 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
   return {execute,identify};
 }
 
-module.exports={createPlanner,summarize,canon,courseKey,slotKey,digest,prepareDirectory};
+module.exports={createPlanner,summarize,canon,courseKey,slotKey,digest,prepareDirectory,workingHours};

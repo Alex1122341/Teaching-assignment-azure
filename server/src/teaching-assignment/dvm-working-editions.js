@@ -1,6 +1,6 @@
 'use strict';
 const {validateSessionAssignmentReplacement,validateSessionCreate}=require('../data/data-api');
-const {digest:hash,canon,courseKey}=require('./dvm-working-planner');
+const {digest:hash,canon,courseKey,workingHours}=require('./dvm-working-planner');
 const fail=message=>{throw Object.assign(Error(message),{code:'CALENDAR_REVIEW',status:409});};
 const idOf=v=>String(v||'').toLowerCase();
 const people=rows=>rows.map(({facultyId,teachingRole})=>({
@@ -99,7 +99,7 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
         if(!edition||!head.snapshotJson)fail('Select a published version.');
         return {edition,rows:JSON.parse(head.snapshotJson).map(({source,sourceId,revision,credits})=>({source,sourceId,revision,credits}))};
       }
-      const all=await sessions.list({academicYear:year,includeAssignmentTargets:true,includeBatchEditToken:true});
+      const all=await sessions.list({academicYear:year,includeAssignmentTargets:true,includeBatchEditToken:true,includeDvmHours:true});
       const index=new Map(all.map(row=>[idOf(row.id),row]));
       const load=id=>{
         const row=index.get(id);
@@ -117,17 +117,17 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
       const calculate=calculator();
       async function checkCredits(target,row){
         const {start,end}=staffing(row);
-        const minutes=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5));
+        const hours=workingHours(row,start,end,target.assignments,true);
         for(const credit of target.credits){
           const result=await calculate({academicYear:year,facts:{academicYear:year,category:'teaching',
             activityType:row.sessionType,sessionType:row.sessionType,teachingRole:credit.teachingRole,role:credit.teachingRole,
             courseCode:row.courseCode,course:row.courseCode,curriculumStage:String(row.curriculumYear||''),
-            hours:(minutes(end)-minutes(start))/60,shifts:1,date:row.date,topic:row.topic||'',
+            hours:hours(credit.facultyId),shifts:1,date:row.date,topic:row.topic||'',
             facultyId:credit.facultyId,sessionId:target.id||target.sourceId,
             sourceEntityType:'dvm_working_assignment',sourceEntityId:target.sourceId}});
           if(result?.status!=='calculated'||result.resultDoe!==credit.doe||result.policyVersionId!==credit.policyVersionId||
              result.policyRevision!==credit.policyRevision||(result.ruleKey??null)!==(credit.ruleKey??null))
-            fail('DOE policy or credit changed. Review and publish a new version.');
+            fail('DOE or recorded hours changed. Review the assignment and publish a new version.');
         }
       }
       let Snapshot=null;
@@ -220,7 +220,27 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
           }else if(op.changed){
             await sessions.replaceAssignments({sessionId:id,assignments:op.assignments,actorFirebaseUid:uid});
           }
-          const result=await recalculate({sessionId:id,actor:{uid},trigger:'session_change'});
+          // A retained assignment can carry credited hours different from the
+          // timetable interval. Verify the actual session calculation per person.
+          let verified=!op.target;
+          const verifyCalculations=op.target ? rows=>{
+            const credits=op.target.credits;
+            const expected=new Map(credits.map(c=>[idOf(c.facultyId),c]));
+            if(rows.length!==credits.length||expected.size!==credits.length)
+              fail('Review the Faculty and DOE before switching.');
+            for(const row of rows){
+              const person=idOf(row.facultyId),credit=expected.get(person);
+              if(!credit||row.calculationStatus!=='calculated'||row.roleType!==credit.teachingRole||
+                 !Number.isFinite(row.resultDoe)||row.resultDoe!==credit.doe||
+                 idOf(row.policyVersionId)!==idOf(credit.policyVersionId)||row.policyRevision!==credit.policyRevision||
+                 (row.ruleKey??null)!==(credit.ruleKey??null))
+                fail('Calculated DOE differs from the published version. Review credited hours and policy before switching.');
+              expected.delete(person);
+            }
+            verified=true;
+          } : undefined;
+          const result=await recalculate({sessionId:id,actor:{uid},trigger:'session_change',verifyCalculations});
+          if(!verified)fail('Published DOE could not be verified. The calendar was not switched.');
           const empty=!op.assignments.length&&result.assignmentCount===0&&result.issueCodes?.[0]==='NO_RESOLVED_FACULTY_ASSIGNMENTS';
           if(!empty&&(result.status!=='calculated'||result.calculatedCount!==op.assignments.length))fail('DOE needs review. Calendar was not switched.');
           const [after]=await sessions.list({sessionId:id,includeAssignmentTargets:true,includeBatchEditToken:true});

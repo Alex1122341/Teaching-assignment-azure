@@ -114,7 +114,7 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  const canonical=await repository.candidates('fixture-owner',year,rows[0]);
  assert.ok(canonical.some(r=>r.kind==='course'&&r.courseCode===course));
  const [saved]=await repository.list('fixture-owner',year);assert.equal(saved.revision,4);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').workingDoe,.21);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(saved.tasks.find(t=>t.source.id==='replacement').workingDoe,0);
- await t.test('year import and mixed-course batch use the real 085 locks, atomic receipts and rollback',async()=>{
+ await t.test('year import and mixed-course batch use the real 085 locks, atomic receipts and rollback',async batch=>{
   const {randomUUID}=require('node:crypto');
   const batchYear='2027-28';
   const faculty=[{facultyId,active:true,preferredFirstName:'Avery',preferredLastName:'Lindqvist'}];
@@ -144,7 +144,7 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
   const preview=await api.command(uid,{year:batchYear,action:'checkBatch',items});
   assert.equal(preview.total,.42);
   const commit={year:batchYear,action:'assignBatch',commandId:randomUUID(),items,previewKey:preview.key};
-  await t.test('085 rejects an obsolete preview with unchanged total but different session credits',async()=>{
+  await batch.test('085 rejects an obsolete preview with unchanged total but different session credits',async()=>{
    const recorded=[2,0];
    for(const [i,ref] of refs.entries()){
     ref.assignmentsJson=JSON.stringify([{facultyId,teachingRole:'Lab Primary',active:true,creditedHours:recorded[i]}]);

@@ -1,0 +1,30 @@
+name: Lab-DVM full business schema (isolated PR only)
+on:
+  pull_request:
+    paths:
+      - 'database/azure-sql/**'
+      - 'server/src/**'
+      - 'server/test/dvm-working*'
+      - 'tools/test-calendar-activity-sql.ps1'
+      - 'tools/calendar-activity-sql-test-manifest.json'
+      - '.github/workflows/dvm-working-business-sql.yml'
+permissions:
+  contents: read
+jobs:
+  full_business_sql:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install locked SQL test dependencies
+        working-directory: server
+        run: npm ci --omit=dev
+      - name: Validate isolated full business schema
+        shell: pwsh
+        run: ./server/test/dvm-working-business.ps1

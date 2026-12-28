@@ -1,0 +1,235 @@
+'use strict';
+// This file is intentionally outside *.test.js. Only the labelled PR runner
+// starts it. Both endpoints are fixed to the same disposable loopback port.
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { randomBytes,randomUUID } = require('node:crypto');
+const fs=require('node:fs');
+const path=require('node:path');
+const sql = require('mssql');
+const {createSqlConnection} = require('../src/data/sql-connection');
+const {createSqlSessionRepository} = require('../src/data/sql-session-repository');
+const {createSqlDvmWorkingRepository} = require('../src/data/sql-dvm-working-repository');
+const {createSqlFacultyAvailabilityRepository} = require('../src/data/sql-faculty-availability-repository');
+const {createSqlDoeEngineRepository} = require('../src/data/sql-doe-engine-repository');
+const {createSqlDoeAssignmentRepository} = require('../src/data/sql-doe-assignment-repository');
+const {createDoeCalculationService} = require('../src/doe/doe-calculation-service');
+const {createDoeSessionService} = require('../src/doe/doe-session-service');
+const {createDvmWorking} = require('../src/teaching-assignment/dvm-working');
+const {createEditions} = require('../src/teaching-assignment/dvm-working-editions');
+const {createScheduleCheck} = require('../src/teaching-assignment/dvm-working-checks');
+
+const year='2026-27',owner='dvm-test-owner',planner='dvm-test-planner';
+const oldFaculty=randomUUID(),newFaculty=randomUUID(),oldSession=randomUUID(),retainedSession=randomUUID(),swap=randomUUID(),away=randomUUID();
+const connect=(user,password)=>createSqlConnection({sql,requestTimeoutMs:45000,config:{
+  server:'127.0.0.1',port:14340,database:'VetMed-Ops',user,password,
+  options:{encrypt:true,trustServerCertificate:true},pool:{min:0,max:3}
+}});
+
+async function prepare(t) {
+  const {GITHUB_ACTIONS,GITHUB_EVENT_NAME,RUNNER_ENVIRONMENT,RUNNER_OS,PAWS_DVM_BUSINESS_MARKER:marker,PAWS_SQL_TEST_PASSWORD:secret}=process.env;
+  if(GITHUB_ACTIONS!=='true'||GITHUB_EVENT_NAME!=='pull_request'||RUNNER_ENVIRONMENT!=='github-hosted'||RUNNER_OS!=='Linux'||process.env.DOCKER_HOST||process.env.DOCKER_CONTEXT||
+     !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(marker||'')||
+     !/^Synthetic-[a-f0-9-]{36}!Aa1$/.test(secret||'')) throw Error('Disposable PR runner required.');
+  const setup=connect('sa',secret);
+  t.after(()=>setup.close());
+  const proof=await setup.query("SELECT 1 ok FROM dbo.DvmBusinessTest WHERE Marker=@marker AND DB_NAME()=N'VetMed-Ops'",{marker});
+  assert.equal(proof.length,1,'Unique marker must exist before any fixture writes');
+  const password=randomBytes(24).toString('hex')+'!Aa1';
+  console.log('::add-mask::'+password);
+  await setup.query("CREATE LOGIN dvm_business_fixture WITH PASSWORD='"+password+"'");
+  // Dedicated restricted fixture. No admin DML on Session, raw plan access,
+  // account administration or policy editing through the tested connection.
+  // Column and procedure grants below are isolated fixture prerequisites only.
+  // This verifies business behavior, not the currently installed production principal.
+  await setup.query(`
+    CREATE USER dvm_business_fixture FOR LOGIN dvm_business_fixture;
+    ALTER ROLE paws_runtime_read ADD MEMBER dvm_business_fixture;
+    ALTER ROLE paws_runtime_dvm_working ADD MEMBER dvm_business_fixture;
+    ALTER ROLE paws_runtime_doe_recalculate ADD MEMBER dvm_business_fixture;
+    GRANT SELECT ON OBJECT::paws.Session(SessionId,AcademicYear,CurriculumYear,CourseCode,SessionType,Topic,SessionDate,StartTime,EndTime) TO dvm_business_fixture;
+    GRANT SELECT ON OBJECT::paws.SessionAssignment(SourceFacultyName) TO dvm_business_fixture;
+    GRANT SELECT ON OBJECT::paws.TeachingAssignmentPublicationState(AcademicYear,CurrentReleaseId) TO dvm_business_fixture;
+    GRANT EXECUTE ON OBJECT::paws_api.ReplaceCalendarSessionAssignments TO dvm_business_fixture;
+    GRANT SELECT ON OBJECT::paws.DoePolicyVersion(PolicyVersionId,AcademicYear,VersionLabel,SourceReference,Status,Revision,UpdatedBy,
+        ValidatedRevision,ValidatedChecksum,ImpactRevision,ImpactChecksum,CreatedAtUtc,UpdatedAtUtc) TO dvm_business_fixture;
+    GRANT INSERT ON OBJECT::paws.DoeAssignmentFact TO dvm_business_fixture;
+    GRANT UPDATE (Category,RoleType,ActivityType,ScopeText,CourseCode,SessionId,CurrentCalculationId,Revision,Active,UpdatedBy,UpdatedAtUtc)
+      ON OBJECT::paws.DoeAssignmentFact TO dvm_business_fixture;
+    DECLARE @batch uniqueidentifier=NEWID(),@course uniqueidentifier=NEWID();
+    INSERT staging.ImportBatch(ImportBatchId,StartedAtUtc,Status,SourceManifestSha256,ImporterVersion,ValidationSummaryJson)
+      VALUES(@batch,SYSUTCDATETIME(),N'synthetic',REPLICATE('D',64),N'edition-test',N'{}');
+    INSERT paws.Faculty(FacultyId,RecordType,DisplayName,PreferredFirstName,PreferredLastName,Active,SourceImportBatchId)
+      VALUES(@first,N'faculty',N'Fixture, Alpha',N'Alpha',N'Fixture',1,@batch),
+            (@second,N'faculty',N'Fixture, Beta',N'Beta',N'Fixture',1,@batch);
+    INSERT paws.UserProfile(FirebaseUid,Email,DisplayName,BaseRole,Active,MustChangePassword)
+      VALUES(@owner,N'fixture-owner@example.test',N'Fixture, Owner',N'adfa_general',1,0),
+            (@planner,N'fixture-planner@example.test',N'Fixture, Planner',N'adfa_general',1,0);
+    INSERT paws.Course(CourseId,CourseCode,CourseName,SourceImportBatchId)
+      VALUES(@course,N'410',N'Synthetic course',@batch);
+    INSERT paws.Session(SessionId,AcademicYear,CurriculumYear,CourseId,CourseCode,CourseName,Topic,SessionType,SessionDate,StartTime,EndTime,Room,SourceImportBatchId)
+      VALUES(@session,N'2026-27',N'2',@course,N'410',N'Synthetic course',N'Lab A',N'LAB','2026-12-10','09:00','10:00',N'A',@batch),
+            (@retained,N'2026-27',N'2',@course,N'410',N'Synthetic course',N'Lab C',N'LAB','2026-12-10','13:00','14:00',N'C',@batch);
+    INSERT paws.SessionAssignment(SessionAssignmentId,SessionId,FacultyId,FacultyResolutionStatus,TeachingRole,CreditedHours,SourceImportBatchId,SourceRow)
+      VALUES(NEWID(),@session,@first,N'resolved',N'Lab Primary',NULL,@batch,1),
+            (NEWID(),@retained,@second,N'resolved',N'Lab Primary',2,@batch,2);
+    UPDATE paws.DoePolicyVersion SET Active=1,Status=N'active',Revision=1
+     WHERE PolicyVersionId='A607A73D-ED99-40E4-A9D3-81DDF6D1E327' AND AcademicYear='2026-27' AND Status=N'draft';
+    IF @@ROWCOUNT<>1 THROW 58690,'Expected exactly the synthetic 026 policy seed.',1;
+  `,{first:oldFaculty,second:newFaculty,session:oldSession,retained:retainedSession,owner,planner});
+  const db=connect('dvm_business_fixture',password);
+  t.after(()=>db.close());
+  const [permissions]=await db.query(`SELECT IS_MEMBER('db_owner') dbOwner,
+    HAS_PERMS_BY_NAME('paws.Session','OBJECT','DELETE') directDelete,
+    HAS_PERMS_BY_NAME('paws.DoePolicyVersion','OBJECT','UPDATE') policyWrite`);
+  assert.equal(permissions.dbOwner,0);
+  assert.equal(permissions.directDelete,0);
+  assert.equal(permissions.policyWrite,0);
+  await assert.rejects(db.query('SELECT StateJson FROM paws.DvmWorkingPlan'),/permission/i);
+  await assert.rejects(db.query('SELECT SnapshotJson FROM paws.DvmEdition'),/permission/i);
+  await assert.rejects(db.query('SELECT StateJson FROM paws.DvmEditionEvent'),/permission/i);
+  // SQL's current direct-Owner assertion compares a trusted server-supplied UID.
+  // This negative test does not establish security against forged caller UIDs.
+  await assert.rejects(db.transaction(()=>db.query("EXEC paws_api.DvmEditionCommand @FirebaseUid=@planner,@OwnerUid=@owner,@Year=@year,@Action='swaps',@Snapshot=N'[]'",{planner,owner,year})),/Direct Owner required/i);
+  return {db,setup};
+}
+
+test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DOE rules',async t=>{
+  const {db,setup}=await prepare(t);
+  const originalFetch=globalThis.fetch;
+  let externalAttempts=0;
+  globalThis.fetch=async()=>{externalAttempts++;throw Error('External traffic forbidden in the business fixture');};
+  t.after(()=>{globalThis.fetch=originalFetch;assert.equal(externalAttempts,0);});
+  const sessions=createSqlSessionRepository(db);
+  const repository=createSqlDvmWorkingRepository(db,sessions,{editionsEnabled:true});
+  const policy=createSqlDoeEngineRepository(db);
+  const calculation=createDoeCalculationService({repository:policy});
+  const doe=createDoeSessionService({repository:createSqlDoeAssignmentRepository(db),calculationService:calculation});
+  const checkSchedule=createScheduleCheck(createSqlFacultyAvailabilityRepository(db));
+  const row={academicYear:year,course:'VTMD 410',type:'LAB',date:'2026-12-10',timeValid:true,
+    requiredInstructors:1,version:'v1',suggestions:['Beta Fixture']};
+  const rows=[{...row,id:'linked',topic:'Lab A',group:'A',start:'09:00',end:'10:00',room:'A'},
+    {...row,id:'added',topic:'Lab B',group:'B',start:'10:30',end:'11:30',room:'B'},
+    {...row,id:'retained',topic:'Lab C',group:'C',start:'13:00',end:'14:00',room:'C'}];
+  const read=async()=>({rows,checkedAt:'2026-12-01T10:00:00Z'});
+  const calculator=()=>{
+    let bundle;
+    return async({academicYear,facts})=>{
+      bundle ||= await policy.loadActivePolicy(academicYear);
+      return calculation.previewWithPolicy({policyBundle:bundle,academicYear,facts});
+    };
+  };
+  const gates={sessionBatchEdit:true,sessionEdit:true,sessionCreate:true,doeRecalculate:true,taPublish:true};
+  let injectFailure=false;
+  const editions=createEditions({db,sessions,repository,ownerUid:owner,fresh:read,calculator,checkSchedule,gates,
+    recalculate:async args=>{
+      const result=await doe.recalculate(args);
+      if(injectFailure&&![oldSession,retainedSession].includes(args.sessionId.toLowerCase()))throw Error('synthetic failure after new-session DOE');
+      return result;
+    }});
+  const flow=createDvmWorking({repository,read,calculate:calculation.preview,calculator,checkSchedule,editions});
+  const visible=async who=>(await sessions.list({academicYear:year,viewerCurrentYear:year,viewerFacultyId:who}))
+    .filter(r=>r.isMyTeaching).map(r=>r.startTime.slice(0,5)).sort();
+  const ledger=async()=> (await setup.query(`
+    SELECT LOWER(CONVERT(varchar(36),f.FacultyId)) person,COUNT(*) lessons,SUM(c.ResultDoe) credit
+    FROM paws.DoeAssignmentFact f JOIN paws.DoeCalculationRecord c ON c.CalculationId=f.CurrentCalculationId
+    WHERE f.Active=1 AND f.AcademicYear=@year AND f.SourceEntityType=N'session_assignment'
+    GROUP BY f.FacultyId`,{year})).map(r=>[r.person,r.lessons,Number(r.credit)]).sort((a,b)=>a[0].localeCompare(b[0]));
+  const checkOriginal=async()=>{
+    assert.deepEqual(await visible(oldFaculty),['09:00']);
+    assert.deepEqual(await visible(newFaculty),['13:00']);
+    assert.equal((await sessions.list({academicYear:year})).length,2);
+    assert.deepEqual(await ledger(),[[oldFaculty,1,.21],[newFaculty,1,.42]].sort((a,b)=>a[0].localeCompare(b[0])));
+    assert.deepEqual(await repository.managed(owner,year),[]);
+  };
+  const command=async(action,edition,extra={},uid=owner)=>{
+    const {seq,key}=await editions.list(uid,year,await repository.list(uid,year));
+    return flow.command(uid,{year,action,edition,seq,key,commandId:randomUUID(),...extra});
+  };
+  assert.equal((await doe.recalculate({sessionId:oldSession,actor:{uid:owner}})).status,'calculated');
+  assert.equal((await doe.recalculate({sessionId:retainedSession,actor:{uid:owner}})).status,'calculated');
+  await checkOriginal();
+  await assert.rejects(repository.list('unregistered',year),/authorized/);
+  const summary=await flow.get(planner,year);
+  assert.ok(!summary.planning.unavailable,'Planning directory and references must load through the restricted runtime');
+  assert.equal(summary.planning.courses.length,1);
+  const request={year,action:'import',commandId:randomUUID(),courses:summary.planning.courses};
+  const post=await flow.command(planner,request);
+  assert.deepEqual(await flow.command(planner,request),post);
+  const [plan]=(await flow.get(planner,year)).plans;
+  assert.equal(plan.tasks.length,3);
+  assert.ok(plan.tasks.every(task=>task.status==='todo'&&!task.assignments.length&&task.workingDoe===0));
+  const items=plan.tasks.map(task=>({course:plan.course,sourceId:task.source.id,sourceVersion:task.source.version,
+    expectedRevision:plan.revision,reference:task.proposal.link,requiredInstructors:1,teachingRole:'Lab Primary',mode:'matched'}));
+  assert.deepEqual(items.map(i=>i.reference?.kind).sort(),['course','session','session']);
+  const preview=await flow.command(planner,{year,action:'checkBatch',items});
+  assert.deepEqual(preview.rows.map(r=>r.availability),['clear','clear','clear']);
+  assert.equal(preview.total,.84);
+  assert.deepEqual(preview.rows.map(r=>r.doe).sort(),[.21,.21,.42]);
+  const commit={year,action:'assignBatch',items,previewKey:preview.key,commandId:randomUUID()};
+  const saved=await flow.command(planner,commit);
+  assert.deepEqual(await flow.command(planner,commit),saved);
+  await checkOriginal();
+  const published=await command('publish',0,{name:'Synthetic teaching timetable'},planner);
+  assert.deepEqual(published,{seq:1,active:0});
+  await checkOriginal();
+  t.diagnostic('PASS import, batch replay, local version and unchanged Original PAWS timetable');
+  await assert.rejects(command('impact',1,{},planner),/Owner/);
+  await setup.query(`INSERT paws.SwapRequest(RequestId,SessionId,CreatorUid,CreatorRole,Revision,Status,SnapshotJson,
+    SnapshotToken,ChangesJson,NotifyReplacement,Note,NeedsAdc,NeedsLab,NeedsVisc)
+    VALUES(@swap,@session,@owner,N'adfa_general',1,N'pending',N'{}',REPLICATE('0',64),N'{}',0,N'fixture',0,0,0)`,
+    {swap,session:oldSession,owner});
+  const blocked=await command('impact',1);
+  assert.equal(blocked.pending,1);
+  await assert.rejects(command('switch',1,{impactKey:blocked.impactKey}),/Swap Requests/);
+  await checkOriginal();
+  await setup.query("UPDATE paws.SwapRequest SET Status=N'withdrawn' WHERE RequestId=@swap",{swap});
+  await setup.query(`INSERT paws.AfcRecord(AfcRecordId,FacultyId,StartDate,EndDate,Purpose,Active,SourceImportBatchId,SourceRow)
+    SELECT @away,@faculty,'2026-12-10','2026-12-10',N'Vacation',1,SourceImportBatchId,9 FROM paws.Session WHERE SessionId=@session`,
+    {away,faculty:newFaculty,session:oldSession});
+  const awayImpact=await command('impact',1);
+  assert.equal(awayImpact.reviews.length,3);
+  assert.ok(awayImpact.reviews.every(r=>r.status==='unavailable'));
+  await assert.rejects(command('switch',1,{impactKey:awayImpact.impactKey}),/calendar conflicts/);
+  await checkOriginal();
+  await setup.query('UPDATE paws.AfcRecord SET Active=0 WHERE AfcRecordId=@away',{away});
+  const impact=await command('impact',1);
+  assert.equal(impact.pending,0);
+  assert.deepEqual(impact.reviews,[]);
+  assert.equal(impact.added,1);
+  const {key}=await editions.list(owner,year,await repository.list(owner,year));
+  const activate={year,action:'switch',seq:1,edition:1,commandId:randomUUID(),key,impactKey:impact.impactKey};
+  injectFailure=true;
+  await assert.rejects(flow.command(owner,activate),/synthetic failure after new-session DOE/);
+  await checkOriginal();
+  assert.equal((await editions.list(owner,year,[])).seq,1);
+  t.diagnostic('PASS planner denied, blocking swap and AFC, rollback after real SQL DOE persistence');
+  injectFailure=false;
+  const active=await flow.command(owner,activate);
+  assert.deepEqual(active,{seq:2,active:1});
+  assert.deepEqual(await flow.command(owner,activate),active);
+  assert.deepEqual(await visible(oldFaculty),[]);
+  assert.deepEqual(await visible(newFaculty),['09:00','10:30','13:00']);
+  assert.deepEqual(await ledger(),[[newFaculty,3,.84]]);
+  const [retained]=await setup.query('SELECT CreditedHours hours FROM paws.SessionAssignment WHERE SessionId=@session',{session:retainedSession});
+  assert.equal(Number(retained.hours),2);
+  assert.equal((await repository.managed(owner,year)).length,1);
+  const restore=await command('impact',0);
+  assert.equal(restore.retired,1);
+  assert.deepEqual(restore.reviews,[]);
+  assert.deepEqual(await command('switch',0,{impactKey:restore.impactKey}),{seq:3,active:0});
+  await checkOriginal();
+  const [receipt]=await setup.query(`SELECT
+    (SELECT COUNT(*) FROM paws.DvmEditionProjection WHERE RetiredUtc IS NOT NULL) retired,
+    (SELECT COUNT(*) FROM paws.DvmEdition) versions,
+    (SELECT COUNT(*) FROM paws.DvmEditionEvent) events,
+    (SELECT COUNT(*) FROM paws.SwapRequest WHERE RequestId=@swap AND Status=N'withdrawn') swaps`,{swap});
+  assert.deepEqual(receipt,{retired:1,versions:1,events:3,swaps:1});
+  // This rollback is executed verbatim only on the marked disposable database.
+  // Even after the Original edition is restored, history must not be dropped.
+  const rollback=fs.readFileSync(path.join(__dirname,'../../database/azure-sql/rollback_086_dvm_editions.sql'),'utf8');
+  await assert.rejects(setup.query(rollback),/Retain edition history/i);
+  const [history]=await setup.query('SELECT (SELECT COUNT(*) FROM paws.DvmEdition) versions,(SELECT COUNT(*) FROM paws.DvmEditionEvent) events');
+  assert.deepEqual(history,{versions:1,events:3});
+  t.diagnostic('PASS idempotent switch, Faculty-scoped live reads, recorded two-hour assignment credited 0.42, version-created row retired, Original restored');
+});

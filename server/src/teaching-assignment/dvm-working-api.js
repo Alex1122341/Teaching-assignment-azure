@@ -34,6 +34,8 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowP
     return fail(403,'DVM_WORKING_DENIED','Only the direct ADFA Owner can switch calendars.');
    return reply(200,await workflow.command(uid,body));
   }catch(e){
+   if(e?.number===58608||e?.originalError?.info?.number===58608)
+    return fail(409,'CALENDAR_REVIEW','A session could not be retired. Check swap history and assignments before switching.');
    if(e?.code==='DVM_SOURCE_THROTTLED')return fail(429,'DVM_SOURCE_THROTTLED','Source refresh is cooling down. Try again in 15 seconds.');
    if(typeof e?.status==='number'&&[400,403,409,503].includes(e.status))return fail(e.status,e.code,e.message);
    return fail(503,'DVM_WORKING_UNAVAILABLE','Lab/DVM working assignments could not be read or saved. No partial changes were committed; refresh before retrying.');

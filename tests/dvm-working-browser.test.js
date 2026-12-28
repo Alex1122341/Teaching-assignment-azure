@@ -26,12 +26,12 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
    tags:[{facultyId:id,member:true,label:'Bovine'}],
    sessions:[{...original,batchEditToken:'p1',batchAssignmentReadOnly:false}]
  });
- let seq=0,active=0;
+ let seq=0,active=0,historyBlocked=0;
  const editions={
   list:async()=>({seq,active,key:'a'.repeat(64),versions:seq?[{id:1,at:'2026-12-10'}]:[]}),
   command:async(actor,body)=>{
    assert.ok(actor==='owner'||(desk&&actor==='general'&&body.action==='publish'));assert.equal(body.seq,seq);
-   if(body.action==='impact')return {changed:1,recalculated:1,added:0,retired:0,reviews:[],pending:0,impactKey:'a'.repeat(64)};
+   if(body.action==='impact')return {changed:1,recalculated:1,added:0,retired:historyBlocked,historyBlocked,reviews:[],pending:0,impactKey:'a'.repeat(64)};
    if(body.action==='switch')active=body.edition;
    return {seq:++seq,active};
   }
@@ -73,7 +73,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
  },{uid,id});
  for(const name of ['faculty-name','faculty-route-access','teaching-assignments'])await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  await page.locator('#app').waitFor({state:'visible'});
- return {page,errors,traffic,posts,plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,originalBefore};
+ return {page,errors,traffic,posts,blockRetirement:()=>{historyBlocked=1;},plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,originalBefore};
 }
 for(const device of DEVICES)test(device.name+' Post → To Do → assign → real policy calculation with lost response and no upstream write',{skip:!modulePath},async t=>{
  const browser=await launch(t),f=await open(browser,device),p=f.page;
@@ -225,6 +225,12 @@ for(const device of DEVICES)test(device.name+' missing instructor, search and ma
  await p.locator('#dvm-target option[value="0"]').waitFor({state:'attached'});
  assert.equal(f.posts.at(-1).action,'switch');
  assert.equal(f.posts.at(-1).impactKey,'a'.repeat(64));
+ f.blockRetirement();
+ await p.locator('#dvm-target').selectOption('0');
+ await p.locator('[data-desk=impact]').click();
+ await p.getByText(/swap history/i).first().waitFor();
+ assert.equal(await p.locator('[data-edition=switch]').count(),0);
+ assert.equal(f.posts.at(-1).action,'impact');
  assert.deepEqual(f.errors,[]);
 });
 

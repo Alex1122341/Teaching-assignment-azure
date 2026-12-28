@@ -71,7 +71,7 @@ async function fixture(hours) {
         case 'receipt':return [];
         case 'list':return state.events.slice().reverse();
         case 'lock':return [{seq:state.events.length,previousState:state.previous,snapshotJson:p.Edition?state.snapshot:null}];
-        case 'swaps':return [{pending:0}];
+        case 'swaps':return [{pending:0,historyBlocked:0}];
         case 'publish':case 'switch':
           if(p.action==='publish')state.snapshot=p.Snapshot;
           state.previous=p.State;

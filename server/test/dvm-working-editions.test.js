@@ -30,7 +30,9 @@ function fixture() {
       if (p.action==='lock') return [{seq:d.events.length,previousState:d.state,snapshotJson:d.snapshots[p.Edition]}];
       if (p.action==='swaps') {
         const ids=JSON.parse(p.Snapshot);
-        return [{pending:f.swaps.filter(s=>ids.includes(s)).length}];
+        const retiring=JSON.parse(p.Retiring||'[]');
+        return [{pending:f.swaps.filter(s=>ids.includes(s)).length,
+          historyBlocked:retiring.filter(id=>f.closedSwaps?.includes(id)).length}];
       }
       if (p.action==='create') {
         const record=JSON.parse(p.Snapshot), id=randomUUID();
@@ -160,4 +162,40 @@ test('refuse an unverified or different credit even if the count matches',async(
   f.skipProof=true;
   await assert.rejects(f.activate(1),/could not be verified/);
   assert.deepEqual(f.data,original);
+});
+
+test('closed swaps only block retiring projections, including after a clean preview',async()=>{
+  const f=fixture();
+  const extra={...source,id:'lab2',date:'2026-12-11',group:'B'};
+  f.rows.push(extra);f.plans[0].tasks.push(task(extra,'course'));
+  await f.command('publish',0);
+  f.closedSwaps=[sessionId];
+  await f.activate(1);
+  const added=Object.keys(f.data.rows).find(id=>id!==sessionId);
+  const clean=await f.command('impact',0);
+  const before=structuredClone(f.data);
+  f.closedSwaps.push(added);
+  const blocked=await f.command('impact',0);
+  assert.equal(blocked.historyBlocked,1);
+  assert.notEqual(blocked.impactKey,clean.impactKey);
+  for(const preview of [clean,blocked]){
+    await assert.rejects(f.command('switch',0,{impactKey:preview.impactKey}),/swap history/i);
+    assert.deepEqual(f.data,before);
+  }
+});
+
+test('Original recovery verifies the recalculated people and roles, not just a count',async()=>{
+  const f=fixture();
+  const original=[{facultyId:courseId,teachingRole:'Lab Secondary'}];
+  f.data.rows[sessionId].assignmentsJson=JSON.stringify(original);
+  await f.command('publish',0);await f.activate(1);
+  const before=structuredClone(f.data);
+  for(const wrong of [{facultyId},{roleType:'Lab Primary'},{resultDoe:NaN}]){
+    f.actualOverride=wrong;
+    await assert.rejects(f.activate(0),/DOE/);
+    assert.deepEqual(f.data,before);
+  }
+  f.actualOverride=null;
+  await f.activate(0);
+  assert.deepEqual(JSON.parse(f.data.rows[sessionId].assignmentsJson),original);
 });

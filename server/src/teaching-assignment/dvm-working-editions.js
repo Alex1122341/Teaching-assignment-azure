@@ -194,20 +194,24 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
           if(op.changed&&id)affected.push(id);
           if(assignments.length)changes.push({...staffing(row),sessionId:id,assignments,group:target?.source.group});
         }
-        const swapCount=async()=>{
-          const [result]=await call(uid,year,'swaps',{OwnerUid:ownerUid,Snapshot:JSON.stringify(affected)});
-          const count=Number(result?.pending);
-          if(!Number.isSafeInteger(count)||count<0)fail('Swap Requests could not be checked.');
-          return count;
+        const retiring=ordered.filter(op=>op.retire).map(op=>op.id);
+        const checkSwaps=async()=>{
+          const [result]=await call(uid,year,'swaps',{OwnerUid:ownerUid,Snapshot:JSON.stringify(affected),
+            Retiring:JSON.stringify(retiring)});
+          const counts=[result?.pending,result?.historyBlocked];
+          if(!counts.every(v=>/^[0-9]+$/.test(String(v))&&Number.isSafeInteger(Number(v))))
+            fail('Swap Requests could not be checked.');
+          return {pending:Number(result.pending),historyBlocked:Number(result.historyBlocked)};
         };
-        const pending=await swapCount();
+        const {pending,historyBlocked}=await checkSwaps();
         const statuses=await checkSchedule(uid,changes,[],affected);
         const reviews=changes.map((r,i)=>({course:r.course,date:r.date,start:r.start,group:r.group,status:statuses[i]||'unknown'}))
           .filter(r=>r.status!=='clear');
-        const impactKey=hash([year,seq,edition,ordered.map(o=>[o.id,o.row.batchEditToken,o.assignments,o.signature,o.retire]),pending,reviews]);
-        if(action==='impact')return {impactKey,pending,reviews,changed:ordered.filter(o=>o.changed).length,
+        const impactKey=hash([year,seq,edition,ordered.map(o=>[o.id,o.row.batchEditToken,o.assignments,o.signature,o.retire]),pending,historyBlocked,reviews]);
+        if(action==='impact')return {impactKey,pending,historyBlocked,reviews,changed:ordered.filter(o=>o.changed).length,
           added:ordered.filter(o=>!o.id).length,retired:ordered.filter(o=>o.retire).length,recalculated:ordered.length};
         if(pending)fail('Review Swap Requests for the affected sessions before switching.');
+        if(historyBlocked)fail('Swap history prevents removing a version-created session. Keep this calendar or select a version that retains the session.');
         if(reviews.length)fail('Resolve calendar conflicts or incomplete availability before switching.');
         if(body.impactKey!==impactKey)fail('The switch preview changed. Review it again.');
         for(const op of ordered){
@@ -222,18 +226,22 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
           }
           // A retained assignment can carry credited hours different from the
           // timetable interval. Verify the actual session calculation per person.
-          let verified=!op.target;
-          const verifyCalculations=op.target ? rows=>{
-            const credits=op.target.credits;
+          // Original is restored under today's rule book. Verify each person's
+          // actual role and numeric credit even without a frozen version target.
+          let verified=!op.assignments.length;
+          const verifyCalculations=op.assignments.length ? rows=>{
+            const credits=op.target ? op.target.credits : op.assignments;
             const expected=new Map(credits.map(c=>[idOf(c.facultyId),c]));
             if(rows.length!==credits.length||expected.size!==credits.length)
               fail('Review the Faculty and DOE before switching.');
             for(const row of rows){
               const person=idOf(row.facultyId),credit=expected.get(person);
-              if(!credit||row.calculationStatus!=='calculated'||row.roleType!==credit.teachingRole||
-                 !Number.isFinite(row.resultDoe)||row.resultDoe!==credit.doe||
+              if(!credit||row.calculationStatus!=='calculated'||row.roleType!==(credit.teachingRole??'').trim()||
+                 !Number.isFinite(row.resultDoe)||row.resultDoe<0)
+                fail('Calculated DOE differs for the assigned Faculty or role. Review before switching.');
+              if(op.target&&(row.resultDoe!==credit.doe||
                  idOf(row.policyVersionId)!==idOf(credit.policyVersionId)||row.policyRevision!==credit.policyRevision||
-                 (row.ruleKey??null)!==(credit.ruleKey??null))
+                 (row.ruleKey??null)!==(credit.ruleKey??null)))
                 fail('Calculated DOE differs from the published version. Review credited hours and policy before switching.');
               expected.delete(person);
             }
@@ -251,7 +259,8 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
             delete state.tokens[id];
           }else state.tokens[id]=after.batchEditToken;
         }
-        if(await swapCount())fail('Swap Requests changed during the switch.');
+        const finalSwaps=await checkSwaps();
+        if(finalSwaps.pending||finalSwaps.historyBlocked)fail('Swap Requests changed during the switch.');
         state.created=nextCreated;
         state.original=[...originals.values()].filter(t=>intended.has(t.id));
         state.active=edition;

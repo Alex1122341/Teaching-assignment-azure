@@ -135,12 +135,31 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     FROM paws.DoeAssignmentFact f JOIN paws.DoeCalculationRecord c ON c.CalculationId=f.CurrentCalculationId
     WHERE f.Active=1 AND f.AcademicYear=@year AND f.SourceEntityType=N'session_assignment'
     GROUP BY f.FacultyId`,{year})).map(r=>[r.person,r.lessons,Number(r.credit)]).sort((a,b)=>a[0].localeCompare(b[0]));
+  // Assignment row IDs can change. Check the actual current facts by session,
+  // person and role, plus the rule and credit, before and after a round trip.
+  const byRole=async()=> (await setup.query(`
+    SELECT LOWER(CONVERT(varchar(36),f.SessionId)) sessionId,
+           LOWER(CONVERT(varchar(36),f.FacultyId)) person,f.RoleType roleType,
+           sa.TeachingRole teachingRole,sa.CreditedHours hours,c.RuleKey ruleKey,
+           c.PolicyVersionId policy,c.ResultDoe credit
+    FROM paws.DoeAssignmentFact f
+    JOIN paws.DoeCalculationRecord c ON c.CalculationId=f.CurrentCalculationId
+    LEFT JOIN paws.SessionAssignment sa ON sa.SessionAssignmentId=f.SessionAssignmentId
+      AND sa.SessionId=f.SessionId AND sa.FacultyId=f.FacultyId
+    WHERE f.Active=1 AND f.AcademicYear=@year AND f.SourceEntityType=N'session_assignment'
+    ORDER BY f.SessionId,f.FacultyId,f.RoleType`,{year})).map(row=>{
+      assert.equal(row.teachingRole,row.roleType);
+      assert.ok(row.ruleKey&&row.policy);
+      return {...row,credit:Number(row.credit)};
+    });
+  let originalFacts;
   const checkOriginal=async()=>{
     assert.deepEqual(await visible(oldFaculty),['09:00']);
     assert.deepEqual(await visible(newFaculty),['13:00']);
     assert.equal((await sessions.list({academicYear:year})).length,2);
     assert.deepEqual(await ledger(),[[oldFaculty,1,.21],[newFaculty,1,.42]].sort((a,b)=>a[0].localeCompare(b[0])));
     assert.deepEqual(await repository.managed(owner,year),[]);
+    assert.deepEqual(await byRole(),originalFacts);
   };
   const command=async(action,edition,extra={},uid=owner)=>{
     const {seq,key}=await editions.list(uid,year,await repository.list(uid,year));
@@ -148,6 +167,8 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   };
   assert.equal((await doe.recalculate({sessionId:oldSession,actor:{uid:owner}})).status,'calculated');
   assert.equal((await doe.recalculate({sessionId:retainedSession,actor:{uid:owner}})).status,'calculated');
+  originalFacts=await byRole();
+  assert.equal(originalFacts.length,2);
   await checkOriginal();
   await assert.rejects(repository.list('unregistered',year),/authorized/);
   const summary=await flow.get(planner,year);
@@ -214,6 +235,13 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   const [retained]=await setup.query('SELECT CreditedHours hours FROM paws.SessionAssignment WHERE SessionId=@session',{session:retainedSession});
   assert.equal(Number(retained.hours),2);
   assert.equal((await repository.managed(owner,year)).length,1);
+  const activeFacts=await byRole();
+  assert.equal(activeFacts.length,3);
+  for(const fact of activeFacts){
+    assert.equal(fact.person,newFaculty);
+    assert.equal(fact.roleType,'Lab Primary');
+    assert.equal(fact.credit,fact.sessionId===retainedSession ? .42 : .21);
+  }
   const restore=await command('impact',0);
   assert.equal(restore.retired,1);
   assert.deepEqual(restore.reviews,[]);
@@ -231,5 +259,28 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   await assert.rejects(setup.query(rollback),/Retain edition history/i);
   const [history]=await setup.query('SELECT (SELECT COUNT(*) FROM paws.DvmEdition) versions,(SELECT COUNT(*) FROM paws.DvmEditionEvent) events');
   assert.deepEqual(history,{versions:1,events:3});
+  // New projections with even closed requests must never be discarded.
+  const reapply=await command('impact',1);
+  await command('switch',1,{impactKey:reapply.impactKey});
+  const [managed]=await repository.managed(owner,year);
+  const clean=await command('impact',0);
+  assert.equal(clean.historyBlocked,0);
+  const projectedFacts=await byRole();
+  for(const status of ['withdrawn','rejected','pending']){
+    await setup.query(`INSERT paws.SwapRequest(RequestId,SessionId,CreatorUid,CreatorRole,Revision,Status,SnapshotJson,
+      SnapshotToken,ChangesJson,NotifyReplacement,Note,NeedsAdc,NeedsLab,NeedsVisc)
+      VALUES(NEWID(),@managed,@owner,N'adfa_general',1,@status,N'{}',REPLICATE('0',64),N'{}',0,N'fixture',0,0,0)`,
+      {managed,owner,status});
+    const blocked=await command('impact',0);
+    assert.equal(blocked.historyBlocked,1);
+    assert.equal(blocked.pending,status==='pending'?1:0);
+    for(const preview of [clean,blocked]){
+      await assert.rejects(command('switch',0,{impactKey:preview.impactKey}),/swap history|Swap Requests/i);
+    }
+    assert.deepEqual(await byRole(),projectedFacts);
+    assert.deepEqual(await repository.managed(owner,year),[managed]);
+    assert.equal((await editions.list(owner,year,[])).seq,4);
+  }
+  t.diagnostic('PASS Original per-role credit readback, retirement history and stale preview refusal');
   t.diagnostic('PASS idempotent switch, Faculty-scoped live reads, recorded two-hour assignment credited 0.42, version-created row retired, Original restored');
 });

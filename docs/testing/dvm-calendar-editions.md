@@ -11,7 +11,11 @@ This #223 candidate builds on #222. No production deployment, database migration
 
 ## Transaction, conflicts and DOE
 
-Preview lists affected changes, additions, retirements, conflicting or unknown availability, and outstanding swap requests. Switching requires the current preview key, rechecks assignment tokens and source-linked course geometry, Faculty eligibility, and availability, and runs inside a serializable transaction. Pending, changes-requested or applied swaps on affected existing sessions block switching; unrelated swaps are not a blanket academic-year blocker. Swap decisions are never automatically approved, withdrawn or rewritten.
+When PAWS_SESSION_BATCH_SCOPE is dvm-only, the existing sessionBatchEdit gate is required for activation but is withheld from the ordinary timetable batch route and its capability response. An unknown defined scope disables both paths. Omitting the scope retains the existing behavior.
+
+Preview lists affected changes, additions, retirements, conflicting or unknown availability, and outstanding swap requests. Switching requires the current preview key, rechecks assignment tokens and source-linked course geometry, Faculty eligibility, and availability, and runs inside a serializable transaction. Pending, changes-requested or applied swaps on affected existing sessions block switching; unrelated swaps are not a blanket academic-year blocker. The preview separately checks every request status on projections that would be retired. Even rejected and withdrawn requests prevent removal of those projections. Keep the active version or select a compatible one that preserves the affected sessions. Swap decisions are never automatically approved, withdrawn or rewritten.
+
+Original restoration verifies the recalculated Faculty, roles and finite credits against the restored staffing under the current Rule Book. Compare the business ledger by session, person, role, hours, rule and credit before and after a rehearsal. Assignment row IDs may differ.
 
 Each affected session is recalculated with the real DOE service, including retained assignments whose recorded teaching hours differ from the timetable interval. Publication and activation verify each Faculty member's credit against the current/actual calculation, role, policy version/revision and rule; a matching aggregate alone is insufficient. Activation verifies assignment readback and the affected-swap check before recording the edition event. A failure rolls back the whole projection transaction.
 

@@ -113,7 +113,13 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const afcWrite = createSqlAfcWriteRepository(db);
   const specialLeave = createSqlAfcSpecialLeaveRepository(db, afcWrite.createAfcRecord);
   const facultyAdminWrite = createSqlFacultyAdminRepository(db);
-  const writeGates = createWriteGates(env);
+  const runtimeGates = createWriteGates(env);
+  // A scoped release may enable the guarded Owner transition while keeping
+  // general batch edit disabled. Unknown scopes cannot open either path.
+  const batchScope = env.PAWS_SESSION_BATCH_SCOPE;
+  const writeGates = batchScope === undefined ? runtimeGates
+    : Object.freeze({...runtimeGates,sessionBatchEdit:false});
+  const editionGates = batchScope === 'dvm-only' ? runtimeGates : writeGates;
   const realVerify = createFirebaseSqlAuth({
     verifyIdToken: createFirebaseVerifier({ admin, projectId: env.FIREBASE_PROJECT_ID, serviceAccountJson: env.FIREBASE_SERVICE_ACCOUNT_JSON }),
     expectedProjectId: env.FIREBASE_PROJECT_ID
@@ -228,7 +234,7 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   };
   const editions=env.PAWS_DVM_EDITIONS_ENABLED==='true'
     ? require('../teaching-assignment/dvm-working-editions').createEditions({
-      db,sessions,repository:workingRepo,gates:writeGates,recalculate:doeSessionService.recalculate,
+      db,sessions,repository:workingRepo,gates:editionGates,recalculate:doeSessionService.recalculate,
       fresh:()=>dvmRead('publish'),checkSchedule,calculator,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID
     }):null;
   const dvmWorkingRoute=createDvmWorkingRoute({

@@ -26,7 +26,8 @@ CREATE PROCEDURE paws_api.DvmEditionCommand
  @FirebaseUid nvarchar(128), @Year nvarchar(7), @Action varchar(10),
  @Edition int=0, @Seq int=0, @CommandId uniqueidentifier=NULL, @Intent char(64)=NULL,
  @State nvarchar(max)=NULL, @Snapshot nvarchar(max)=NULL,
- @OwnerUid nvarchar(128)=NULL, @SessionId uniqueidentifier=NULL
+ @OwnerUid nvarchar(128)=NULL, @SessionId uniqueidentifier=NULL,
+ @Retiring nvarchar(max)=N'[]'
 AS
 BEGIN
  SET NOCOUNT ON;
@@ -77,10 +78,16 @@ BEGIN
  IF @Action='swaps'
  BEGIN
   IF @Snapshot IS NULL OR ISJSON(@Snapshot)<>1 OR LEFT(@Snapshot,1)<>N'[' THROW 58606,'Affected IDs required.',1;
-  SELECT COUNT_BIG(*) pending FROM paws.SwapRequest r WITH(UPDLOCK,HOLDLOCK)
+  IF @Retiring IS NULL OR ISJSON(@Retiring)<>1 OR LEFT(@Retiring,1)<>N'[' THROW 58606,'Retiring IDs required.',1;
+  -- An existing session can survive a closed request. A retiring projection
+  -- must keep its history, even if all of those requests have been closed.
+  SELECT COUNT_BIG(CASE WHEN r.Status IN ('pending','changes_requested','applied') THEN 1 END) pending,
+         COUNT_BIG(DISTINCT CASE WHEN t.value IS NOT NULL THEN s.SessionId END) historyBlocked
+    FROM paws.SwapRequest r WITH(UPDLOCK,HOLDLOCK)
    JOIN paws.Session s WITH(HOLDLOCK) ON s.SessionId=r.SessionId
    JOIN OPENJSON(@Snapshot) j ON TRY_CONVERT(uniqueidentifier,j.value)=s.SessionId
-   WHERE s.AcademicYear=@Year AND r.Status IN ('pending','changes_requested','applied');
+   LEFT JOIN OPENJSON(@Retiring) t ON TRY_CONVERT(uniqueidentifier,t.value)=s.SessionId
+   WHERE s.AcademicYear=@Year;
   RETURN;
  END;
  IF @Action='create'

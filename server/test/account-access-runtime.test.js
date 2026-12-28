@@ -52,3 +52,16 @@ test('workflow runtime uses the same current effective identity, while a Faculty
   h.state.assignments=[];h.state.authorityVersion='0000000000000102';assert.equal((await h.runtime(queue())).status,403);
  }finally{await h.runtime.close();}
 });
+
+test('DVM-only batch scope never grants the ordinary calendar batch endpoint',async()=>{
+ for(const [scope,expected] of [['dvm-only',503],['invalid',503],[undefined,400]]){
+  const h=harness({PAWS_SESSION_EDIT_WRITE_ENABLED:'true',PAWS_SESSION_BATCH_EDIT_ENABLED:'true',
+   PAWS_SESSION_BATCH_SCOPE:scope,PAWS_DVM_EDITIONS_ENABLED:'true'});
+  try{
+   const res=await h.runtime(new Request('http://local/api/v1/sessions/batch-edit',{
+     method:'POST',headers:{authorization:'Bearer synthetic','Content-Type':'application/json'},body:'{}'}));
+   assert.equal(res.status,expected);
+   if(expected===503)assert.equal(res.jsonBody.error.code,'WRITE_DISABLED');
+  }finally{await h.runtime.close();}
+ }
+});

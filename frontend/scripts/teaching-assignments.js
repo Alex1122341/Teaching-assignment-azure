@@ -640,6 +640,7 @@
     const label=id=>id?(v.versions.find(ver=>ver.id===id)?.name||'Version '+id):'Original PAWS';
     const options=[{id:0},...v.versions].filter(ver=>ver.id!==v.active);
     const held=rows.filter(r=>r.kind!=='done').length, impact=desk.impact;
+    const blocked=impact&&(impact.historyBlocked||impact.pending||impact.reviews.length);
     return `<div class="dv-box">
       <h3>Save a calendar version</h3>
       <p>${held?held+' sessions still need work. ':''}Publishing saves a snapshot here. It does not change what Faculty see.</p>
@@ -654,9 +655,10 @@
         <button class="button" data-desk="impact" ${v.canActivate===false?'disabled':''}>Check impact</button></div>
         ${v.canActivate===false?'<p>Calendar changes are currently disabled.</p>':''}
         ${impact?`<p>${plural(impact.changed,'change')} · ${impact.added} new · ${impact.retired} retired · ${plural(impact.recalculated,'DOE check')}</p>
-        <p class="${impact.pending||impact.reviews.length?'dv-warning':'dv-ok'}">${impact.pending} affected Swap Requests · ${impact.reviews.length} scheduling issues</p>
+        <p class="${blocked?'dv-warning':'dv-ok'}">${impact.pending} affected Swap Requests · ${impact.reviews.length} scheduling issues</p>
         ${impact.reviews.map(r=>`<p>${esc([r.course,r.date,r.start,r.group,r.status].filter(Boolean).join(' · '))}</p>`).join('')}
-        ${impact.pending||impact.reviews.length?'<p>Resolve the flagged items and check again. The active calendar has not changed.</p>':
+        ${impact.historyBlocked?'<p class="dv-warning">Swap history prevents removing '+plural(impact.historyBlocked,'session')+'. Keep the current calendar or choose a version that retains these sessions.</p>':
+          blocked?'<p>Resolve the flagged items and check again. The active calendar has not changed.</p>':
           '<button class="button button-primary" data-edition="switch">Switch calendar</button>'}`:''}</div>`:
         dvmState.canSwitch?'':'<p>Only the ADFA Owner can activate a version or return to Original PAWS.</p>'}
       ${v.history?.length?`<details><summary>Recent changes</summary>${v.history.map(e=>`<p>${esc(deskTime(e.at))} · ${e.action==='publish'?'Published '+esc(label(e.seq)):'Switched to '+esc(label(e.active))}</p>`).join('')}</details>`:''}`;
@@ -837,7 +839,7 @@
     }else if(b.dataset.edition==='publish'){
       if(!window.confirm('Save this calendar version? The visible calendar will stay unchanged.'))return;
       return sendDvmCommand(command('publish',{...versionParams(v.active),name:desk.name.trim()}));
-    }else if(b.dataset.edition==='switch'&&dvmState.canSwitch&&desk.target&&desk.impact&&!desk.impact.pending&&!desk.impact.reviews.length){
+    }else if(b.dataset.edition==='switch'&&dvmState.canSwitch&&desk.target&&desk.impact&&!desk.impact.pending&&!desk.impact.historyBlocked&&!desk.impact.reviews.length){
       if(!window.confirm('Switch the calendar for everyone in '+appliedYear+' and update DOE?'))return;
       return sendDvmCommand(command('switch',{...versionParams(Number(desk.target)),impactKey:desk.impact.impactKey}));
     }

@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='24e34e2b4959e2c2212b6b2651733192beec3dd3';
+const BASELINE_COMMIT='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1258,4 +1258,26 @@ test('Lab/DVM calendar editions pin the independently tested product and preserv
   // Current enforcement remains active and unconditional.
   assert.equal(freeze.verifyFreeze({root}).ok,true);
   assert.equal(api.verifyFreeze({root}).ok,true);
+});
+
+test('DVM recovery update preserves all inventories and pins only the scoped runtime changes',()=>{
+  const prior='24e34e2b4959e2c2212b6b2651733192beec3dd3', product='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
+  execFileSync('git',['merge-base','--is-ancestor',prior,product],{cwd:root});
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+  const api=require('../tools/beta-api-freeze.js');
+  for(const [read,paths,expected] of [
+    [freeze,historicalStaticPaths,['teaching-assignments.js']],
+    [api,historicalApiPaths,[
+      'server/src/runtime/swa-sql-runtime.js',
+      'server/src/teaching-assignment/dvm-working-api.js',
+      'server/src/teaching-assignment/dvm-working-editions.js'
+    ]]
+  ]){
+    const current=paths(product);
+    assert.deepEqual(current,paths(prior));
+    assert.deepEqual(current.filter(file=>!read.bytesMatch(
+      read.readBaselineFile({root,baselineCommit:prior,file}),
+      read.readBaselineFile({root,baselineCommit:product,file})
+    )).sort(),expected);
+  }
 });

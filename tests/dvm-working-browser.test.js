@@ -56,10 +56,17 @@ async function open(browser,device,uid='owner',desk=false){
    await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  }
  await page.evaluate(({uid,id})=>{
-  const user={uid},profile={active:true,role:'adfa_general',displayName:'Owner, Test'},auth={currentUser:user,setPersistence:async()=>{},onAuthStateChanged(fn){queueMicrotask(()=>fn(user));}};
+  const user={uid},profile={active:true,role:'adfa_general',displayName:'Owner, Test'},auth={currentUser:user,setPersistence:async()=>{},onAuthStateChanged(fn){
+   window.changeTestAuth=async next=>{
+    auth.currentUser=next?{uid:next.uid}:null;
+    if(next)Object.assign(profile,{role:next.role,displayName:'Faculty, Synthetic',facultyId:id});
+    await fn(auth.currentUser);
+   };
+   queueMicrotask(()=>fn(user));
+  }};
   window.firebase={apps:[{}],auth:Object.assign(()=>auth,{Auth:{Persistence:{LOCAL:'local'}}})};
-  const req=async(query='',body)=>{const r=await fetch('/api/v1/dvm-working'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+uid,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const json=await r.json();if(!r.ok)throw Object.assign(Error(json.error.message),{status:r.status,code:json.error.code});return json;};
-  window.UCVM_PAWS_DATA={currentUser:async()=>{dispatchEvent(new CustomEvent('paws-profile',{detail:{profile}}));return profile;},effectiveAccess:async()=>({allowed:true}),teachingAssignmentWriteCapabilities:async()=>({}),dashboardFaculty:async()=>[{facultyId:id,displayName:'Lindqvist, Avery'}],teachingAssignmentWorkQueue:async()=>[],dvmWorkingCapability:()=>req('?capability=1'),dvmWorkingState:(y,opt)=>req('?academicYear='+y+(opt?.refresh?'&refresh=1':'')),dvmWorkingCandidates:(y,s)=>req('?academicYear='+y+'&sourceId='+s),dvmWorkingCommand:b=>req('',b)};
+  const req=async(query='',body)=>{const r=await fetch('/api/v1/dvm-working'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+auth.currentUser?.uid,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const json=await r.json();if(!r.ok)throw Object.assign(Error(json.error.message),{status:r.status,code:json.error.code});return json;};
+  window.UCVM_PAWS_DATA={currentUser:async()=>{dispatchEvent(new CustomEvent('paws-profile',{detail:{profile}}));return profile;},effectiveAccess:async()=>({allowed:true}),teachingAssignmentWriteCapabilities:async()=>({}),dashboardFaculty:async()=>[{facultyId:id,displayName:'Lindqvist, Avery'}],teachingAssignmentWorkQueue:async()=>[],teachingAssignmentPublished:async()=>null,dvmWorkingCapability:()=>req('?capability=1'),dvmWorkingState:(y,opt)=>req('?academicYear='+y+(opt?.refresh?'&refresh=1':'')),dvmWorkingCandidates:(y,s)=>req('?academicYear='+y+'&sourceId='+s),dvmWorkingCommand:b=>req('',b)};
  },{uid,id});
  for(const name of ['faculty-name','faculty-route-access','teaching-assignments'])await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  await page.locator('#app').waitFor({state:'visible'});
@@ -244,5 +251,55 @@ for(const device of DEVICES)test(device.name+' saved drafts can be reopened in t
  await p.locator('[data-dvm-save] button[type=submit]').click();
  await p.getByText(/All sessions are staffed/).waitFor();
  assert.equal(f.plan().tasks[0].workingDoe,.385);
+ assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES)test(device.name+' a late Owner response cannot reopen Lab/DVM after a same-account downgrade',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ await p.evaluate(()=>{
+  const api=window.UCVM_PAWS_DATA,load=api.dvmWorkingState;
+  api.dvmWorkingState=async(...args)=>{
+   const result=await load(...args);
+   await new Promise(resolve=>{window.finishPriorRead=resolve;});
+   return result;
+  };
+ });
+ await p.locator('#dvm-working-tab').click();
+ await p.waitForFunction(()=>typeof window.finishPriorRead==='function');
+ await p.evaluate(async()=>{
+  await window.changeTestAuth({uid:'owner',role:'faculty'});
+  window.finishPriorRead();
+ });
+ await p.getByText('No publication exists for this academic year yet.').waitFor();
+ assert.equal(await p.locator('#dvm-working-tab').count(),0);
+ assert.equal(await p.locator('#dvm-working-content').textContent(),'');
+ assert.equal(f.posts.length,0);
+ assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES)test(device.name+' signing out before autosave prevents an old draft reaching the next account',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();
+ await p.locator('[data-import-course]').check();
+ await p.locator('[data-desk=post]').click();
+ await p.locator('[data-dvm-edit]').click();
+ await p.locator('[name=slots]').waitFor();
+ await p.evaluate(async()=>{
+  const slots=document.querySelector('[name=slots]');
+  slots.value='2';
+  slots.dispatchEvent(new Event('input',{bubbles:true}));
+  if(!document.querySelector('[data-draft-status]').textContent.includes('Unsaved'))throw Error('Draft was not queued');
+  await window.changeTestAuth(null);
+  await window.changeTestAuth({uid:'next-faculty',role:'faculty'});
+ });
+ await p.clock.fastForward(31000);
+ await p.getByText('No publication exists for this academic year yet.').waitFor();
+ assert.equal(await p.locator('#dvm-working-tab').count(),0);
+ assert.equal(await p.locator('#dvm-working-content').textContent(),'');
+ assert.deepEqual(f.posts.map(r=>r.action),['import']);
+ assert.equal(f.plan().revision,1);
  assert.deepEqual(f.errors,[]);
 });

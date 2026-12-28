@@ -20,7 +20,11 @@ function harness(page,options={}){
   setBusy(){},academicYearNow:()=> '2026-27',bind(){},loadCapabilities:async()=>{},loadFacultyReference:async()=>{},selectView:async()=>events.push('VIEW'),apiError:()=>'',
   packages:[],selectedId:'',selectedPackage:null,capabilities:{},facultyOptions:[],facultyEvidence:new Map(),aggregateCache:{},invalidateFacultyDetails(){},resetAuthData(){}};
  function $(id){return node(id);}
- if(page==='assignments')vm.runInNewContext(sourceFunction('teaching-assignments.js','isContributionOffice')+'\n'+sourceFunction('teaching-assignments.js','showGate')+'\n'+sourceFunction('teaching-assignments.js','unlock')+'\n'+sourceFunction('teaching-assignments.js','start'),ctx);
+ if(page==='assignments'){
+  const bootstrap=['isContributionOffice','showGate','unlock','freshDesk','start']
+   .map(name=>sourceFunction('teaching-assignments.js',name)).join('\n');
+  vm.runInNewContext(bootstrap,ctx);
+ }
  else {vm.runInNewContext(sourceFunction('faculty-admin.js','init')+'\ninit();',ctx);ctx.start=handler;}
  return {ctx,events,requests,node,run(user){auth.currentUser=user;return ctx.start(user);}};
 }
@@ -83,4 +87,28 @@ test('Assignments obsolete queue error cannot replace the next identity queue',a
 });
 test('Assignments removes prior identity detail DOM before checking a replacement identity',async()=>{
  const h=harness('assignments');h.node('detail-panel').textContent='private prior package';const pending=h.run({uid:'next'});assert.equal(h.node('detail-panel').textContent,'');h.requests[0].resolve({active:false});await pending;
+});
+
+test('Assignments clears Lab/DVM drafts, selections and pending commands before loading a new profile',async()=>{
+ const h=harness('assignments');
+ const desk=h.ctx.freshDesk('queue');
+ desk.query='prior selection';desk.selected.add('0:1');desk.courses.add('VTMD 410');
+ Object.assign(h.ctx,{desk,dvmAllowed:true,dvmState:{plans:[{}]},dvmEdit:{dirty:true},
+  dvmPending:{action:'assign'},dvmBusy:true,dvmPolling:true});
+ h.node('dvm-working-content').textContent='prior working queue';
+ let removed=false;
+ h.node('dvm-working-tab').remove=()=>{removed=true;};
+ const pending=h.run({uid:'next'});
+ assert.equal(removed,true);
+ assert.equal(h.node('dvm-working-content').textContent,'');
+ assert.notEqual(h.ctx.desk,desk);
+ assert.equal(h.ctx.desk.view,'overview');
+ assert.equal(h.ctx.desk.query,'');
+ assert.equal(h.ctx.desk.selected.size,0);
+ assert.equal(h.ctx.desk.courses.size,0);
+ for(const key of ['dvmState','dvmEdit','dvmPending'])assert.equal(h.ctx[key],null,key);
+ for(const key of ['dvmAllowed','dvmBusy','dvmPolling'])assert.equal(h.ctx[key],false,key);
+ h.requests[0].resolve({active:false});
+ await pending;
+ assert.equal(h.ctx.dvmAllowed,false);
 });

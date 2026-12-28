@@ -22,7 +22,8 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
  };
  if(desk)repo.planning=async()=>({
    faculty:[{facultyId:id,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true,teachingArea:'Large Animal'},
-     {facultyId:FIXTURE.faculty.kwame,preferredFirstName:'Kwame',preferredLastName:'Baptiste',active:true,teachingArea:'Small Animal'}],
+     {facultyId:FIXTURE.faculty.kwame,preferredFirstName:'Kwame',preferredLastName:'Baptiste',active:true,teachingArea:'Small Animal'},
+     {facultyId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',preferredFirstName:'Nola',preferredLastName:'Šimek',active:true}],
    tags:[{facultyId:id,member:true,label:'Bovine'}],
    sessions:[{...original,batchEditToken:'p1',batchAssignmentReadOnly:false}]
  });
@@ -340,4 +341,54 @@ for(const device of DEVICES)for(const hours of [0,2])test(device.name+' credited
  assert.doesNotMatch(JSON.stringify(f.posts),/creditedHours/i);
  assert.deepEqual(f.errors,[]);
  assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+});
+
+
+for(const device of DEVICES)test(device.name+' work queue displays three exact source people and staffing count without Identify or assignment',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ const raw='Avery Lindqvist, Kwame Baptiste, Nola Šimek';
+ f.setRows([{...source,suggestions:[raw],requiredInstructors:3,
+   suggestionGroups:[{role:'primary',labels:[raw],displayOnly:false},{role:'finalized',labels:['Lindqvist, Avery'],displayOnly:false}]}]);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();await p.locator('[data-desk=all-courses]').check();
+ await p.locator('[data-desk=post]').click();
+ const task=p.locator('[data-dvm-task]');await task.waitFor();
+ for(const name of ['Lindqvist, Avery','Baptiste, Kwame','Šimek, Nola'])assert.equal(await task.getByText(name,{exact:true}).count(),1);
+ assert.equal(await task.locator('[data-identify]').count(),0);
+ assert.equal(await task.getByText('Suggested · 3 people',{exact:true}).count(),1);
+ assert.ok((await task.innerText()).includes('0 of 3 staffed'));
+ assert.ok((await task.innerText()).includes('Source: Primary, Finalized'));
+ assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
+ await capture(p,device.name+'-three-source-people');
+ await task.locator('[data-dvm-edit]').click();
+ assert.equal(await p.locator('[name=slots]').inputValue(),'3');
+ assert.equal(await p.locator('[data-dvm-faculty]').count(),0);
+ assert.deepEqual(f.errors,[]);
+ assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);
+ assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+});
+
+for(const device of DEVICES)test(device.name+' only one unknown parsed source name needs Identify; unclear comma group cannot become one faculty',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ f.setRows([{...source,suggestions:['Avery Lindqvist, Unknown Visitor; Unlisted Person, Other Visitor'],requiredInstructors:null}]);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();await p.locator('[data-desk=all-courses]').check();
+ await p.locator('[data-desk=post]').click();
+ const task=p.locator('[data-dvm-task]');await task.waitFor();
+ assert.equal(await task.locator('[data-identify]').count(),1);
+ assert.equal(await task.getByText('Suggested · 2 people',{exact:true}).count(),1);
+ assert.ok((await task.innerText()).includes('Staffing count needed'));
+ assert.ok((await task.innerText()).includes('Review source name separators'));
+ await task.locator('[data-identify]').click();
+ await p.getByRole('heading',{name:'Who is “Unknown Visitor” on '+course+'?'}).waitFor();
+ await p.locator('[data-person-choice]').selectOption(FIXTURE.faculty.kwame);
+ await p.locator('[data-desk=verify]').click();
+ await task.getByText('Baptiste, Kwame',{exact:true}).waitFor();
+ assert.equal(await task.getByText('Lindqvist, Avery',{exact:true}).count(),1);
+ assert.deepEqual(f.plan().tasks[0].assignments,[]);
+ assert.equal(f.plan().tasks[0].workingDoe,0);
+ assert.deepEqual(f.errors,[]);
+ await capture(p,device.name+'-source-name-review');
 });

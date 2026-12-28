@@ -42,3 +42,22 @@ test('optional explicit source staffing count is not inferred from display sugge
  const [known,unknown]=(await read()).rows;
  assert.equal(known.requiredInstructors,3);assert.equal(known.suggestions.length,1);assert.equal(unknown.requiredInstructors,null);
 });
+
+test('instructor source groups prefer full raw names, accept arrays, and preserve explicit staffing independently',async()=>{
+ const read=createFirestoreSnapshot({fetchImpl:async()=>payload([
+  doc('multi',{primaryInstructor:f('Avery Lindqvist, Nola Šimek, Kai Ortiz'),primaryInstructorDisplay:f('Lindqvist, Šimek, Ortiz'),
+   secondaryInstructor:{arrayValue:{values:[f('Other Instructor'),f(''),f('Jo de Solis')]}},
+   secondaryInstructorDisplay:f('Instructor, de Solis'),finalizedInstructors:f('Lindqvist, Avery'),numInstructors:{integerValue:'3'}}),
+  doc('fallback',{primaryInstructor:f(''),primaryInstructorDisplay:{arrayValue:{values:[f('Lindqvist'),f('Šimek')]}}})
+ ])});
+ const [multi,fallback]=(await read()).rows;
+ assert.equal(multi.requiredInstructors,3);
+ assert.deepEqual(multi.suggestions,['Avery Lindqvist, Nola Šimek, Kai Ortiz','Other Instructor','Jo de Solis','Lindqvist, Avery']);
+ assert.deepEqual(multi.suggestionGroups,[
+  {role:'primary',labels:['Avery Lindqvist, Nola Šimek, Kai Ortiz'],displayOnly:false},
+  {role:'secondary',labels:['Other Instructor','Jo de Solis'],displayOnly:false},
+  {role:'finalized',labels:['Lindqvist, Avery'],displayOnly:false}
+ ]);
+ assert.equal(fallback.requiredInstructors,null);
+ assert.deepEqual(fallback.suggestionGroups,[{role:'primary',labels:['Lindqvist','Šimek'],displayOnly:true}]);
+});

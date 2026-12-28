@@ -582,13 +582,15 @@
           <p>${esc(s.date)} · ${esc(s.start||'?')}–${esc(s.end||'?')}</p>
           <small>${esc([s.group,s.room,s.topic].filter(Boolean).join(' · '))}</small></div>
       </div>
-      <div><span class="dv-label">Suggested</span>
+      <div><span class="dv-label">Suggested · ${p.suggestedCount??(p.people||[]).length} ${(p.suggestedCount??(p.people||[]).length)===1?'person':'people'}</span>
         ${(p.people||[]).map((person,i)=>`<div><span>${esc(person.name||person.raw)}</span>
-        ${(!person.facultyId||person.kind==='reviewed')&&p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft?
+        ${person.sourceRoles?.length?`<small>Source: ${person.sourceRoles.map(role=>esc(({primary:'Primary',secondary:'Secondary',proposed:'Proposed',finalized:'Finalized'})[role]||role)).join(', ')}</small>`:''}
+        ${person.kind==='ambiguous-list'?'<small class="dv-warning">Review source name separators; assign people separately.</small>':
+        (!person.facultyId||person.kind==='reviewed')&&p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft?
           `<button class="dv-text" data-identify="${key}:${i}" ${busy?'disabled':''}>${person.facultyId?'Change match':'Check name'}</button>`:''}</div>`).join('')||'None'}
         ${p.previous?.length?`<small>Last year · ${p.previous.map(id=>esc(dvmName(id))).join(', ')}</small>`:''}</div>
       <div><span class="dv-label">Assigned</span>${t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join(', ')||'None'}
-        <small>${p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
+        <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
       <div class="dv-action"><span class="dv-state dv-${kind}">${deskLabels[kind]}</span>
         <button class="button" data-dvm-edit="${key}" ${busy||!p.current?'disabled':''}>${kind==='done'?'Edit assignment':kind==='draft'?'Resume draft':'Review &amp; assign'}</button></div>
       ${t.reviewReason||!p.current?`<div class="dv-wide dv-warning">${esc(t.reviewReason||'Source details changed or unavailable. Refresh from Overview. Existing work is retained.')}</div>`:
@@ -793,9 +795,11 @@
       if(courses.length)return sendDvmCommand(command('import',{courses}));
     }else if(b.dataset.identify){
       const [pi,ti,i]=b.dataset.identify.split(':').map(Number),plan=dvmState.plans[pi];
-      const {source,proposal}=plan.tasks[ti], {raw}=proposal.people[i];
+      const {source,proposal}=plan.tasks[ti], person=proposal.people[i], {raw}=person;
+      if(person.kind==='ambiguous-list')return;
       const items=plan.tasks.filter(t=>t.status==='todo'&&!t.draft&&!t.reviewReason&&!t.assignments.length&&
-        t.proposal.current&&t.proposal.people.some(p=>p.raw===raw&&(!p.facultyId||t.source.id===source.id)))
+        t.proposal.current&&t.proposal.people.some(p=>p.kind!=='ambiguous-list'&&(p.key??p.raw)===(person.key??raw)&&
+          (!p.facultyId||t.source.id===source.id)))
         .map(t=>t.source);
       desk.match={course:plan.course,revision:plan.revision,raw,items,source,date:source.date,group:source.group};
       desk.lookup='';desk.facultyId='';
@@ -1025,7 +1029,7 @@
         const [pi,ti]=b.dataset.dvmEdit.split(':').map(Number),task=dvmState.plans[pi].tasks[ti],request=viewRequest;
         try{const result=await UCVM_PAWS_DATA.dvmWorkingCandidates(appliedYear,task.source.id);if(!dvmCurrent(request))return;
           if(result.source.version!==task.source.version){setStatus('Source version changed. Refresh the course before assigning.',true);return;}
-          dvmEdit={pi,ti,links:result.links,grade:task.link?.curriculumYear||'',slots:task.confirmedSlots??task.source.requiredInstructors??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};
+          dvmEdit={pi,ti,links:result.links,grade:task.link?.curriculumYear||'',slots:task.confirmedSlots??task.proposal?.slots??task.source.requiredInstructors??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};
           const draft=task.draft;
           if(draft&&draft.sourceVersion===task.source.version){
             const i=result.links.findIndex(r=>r.id===draft.reference?.id&&r.version===draft.reference.version);

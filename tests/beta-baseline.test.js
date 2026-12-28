@@ -10,9 +10,9 @@ const root=repositoryPath(__dirname,'..');
 const baseline=require('../tools/beta-baseline.json');
 const freeze=require('../tools/beta-freeze.js');
 
-// Work/Away classification is current. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
+// Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='0f4f4e464564db888a838a9faf9706d39eae8579';
+const BASELINE_COMMIT='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -868,13 +868,13 @@ test('API freeze shares the promoted static baseline and protects the complete c
   const result=apiFreeze.verifyFreeze({root});
   assert.deepEqual(result.drift,[]);
   assert.equal(result.ok,true);
-  assert.equal(result.runtimeFiles.length,146);
+  assert.equal(result.runtimeFiles.length,149);
   for(const file of ['server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working.js','server/src/teaching-assignment/dvm-working-api.js'])assert.ok(result.runtimeFiles.includes(file),file);
   assert.ok(result.runtimeFiles.includes('server/src/swap/swap-view.js'));
   assert.equal(result.buildDefinitionFiles.length,2);
   assert.deepEqual(result.repositoryInputFiles,[]);
   for(const file of apiFreeze.REPOSITORY_INPUT_FILES) assert.ok(result.runtimeFiles.includes(file));
-  assert.equal(result.protected,148);
+  assert.equal(result.protected,151);
   assert.ok(result.runtimeFiles.includes('server/src/auth/role-policy.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-calculator.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-course-catalog-2026-27.js'));
@@ -1210,4 +1210,74 @@ test('HTTP promotion changes only the four response adapters and keeps static in
     'server/src/runtime/swa-afc-request-functions.js','server/src/runtime/swa-dashboard-functions.js',
   ]);
   execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+});
+
+test('Lab/DVM calendar editions pin the independently tested product and preserve exact static and API coverage',()=>{
+  const previous='0f4f4e464564db888a838a9faf9706d39eae8579';
+  const product='24e34e2b4959e2c2212b6b2651733192beec3dd3';
+  const api=require('../tools/beta-api-freeze.js');
+  // These are historical receipts even after a future product is promoted.
+  execFileSync('git',['merge-base','--is-ancestor',previous,product],{cwd:root});
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+  const oldStatic=historicalStaticPaths(previous), newStatic=historicalStaticPaths(product);
+  assert.equal(oldStatic.length,90);
+  assert.deepEqual(newStatic,oldStatic);
+  const changedStatic=newStatic.filter(file=>!freeze.bytesMatch(
+    freeze.readBaselineFile({root,baselineCommit:previous,file}),
+    freeze.readBaselineFile({root,baselineCommit:product,file})
+  ));
+  assert.deepEqual(changedStatic.sort(),[
+    'teaching-assignments.css','teaching-assignments.html','teaching-assignments.js'
+  ]);
+  const oldApi=historicalApiPaths(previous), newApi=historicalApiPaths(product);
+  assert.equal(oldApi.length,146);
+  assert.equal(newApi.length,149);
+  assert.deepEqual(oldApi.filter(file=>!newApi.includes(file)),[]);
+  assert.deepEqual(newApi.filter(file=>!oldApi.includes(file)).sort(),[
+    'server/src/teaching-assignment/dvm-working-checks.js',
+    'server/src/teaching-assignment/dvm-working-editions.js',
+    'server/src/teaching-assignment/dvm-working-planner.js'
+  ]);
+  const changedApi=oldApi.filter(file=>!api.bytesMatch(
+    api.readBaselineFile({root,baselineCommit:previous,file}),
+    api.readBaselineFile({root,baselineCommit:product,file})
+  ));
+  assert.deepEqual(changedApi.sort(),[
+    'server/src/calendar/dvm-calendar-api.js',
+    'server/src/data/sql-dvm-working-repository.js',
+    'server/src/data/sql-session-repository.js',
+    'server/src/doe/doe-session-service.js',
+    'server/src/runtime/swa-sql-runtime.js',
+    'server/src/teaching-assignment/dvm-working-api.js',
+    'server/src/teaching-assignment/dvm-working.js'
+  ]);
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(
+    api.readBaselineFile({root,baselineCommit:previous,file}),
+    api.readBaselineFile({root,baselineCommit:product,file})
+  ),file);
+  // Current enforcement remains active and unconditional.
+  assert.equal(freeze.verifyFreeze({root}).ok,true);
+  assert.equal(api.verifyFreeze({root}).ok,true);
+});
+
+test('DVM recovery update preserves all inventories and pins only the scoped runtime changes',()=>{
+  const prior='24e34e2b4959e2c2212b6b2651733192beec3dd3', product='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
+  execFileSync('git',['merge-base','--is-ancestor',prior,product],{cwd:root});
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+  const api=require('../tools/beta-api-freeze.js');
+  for(const [read,paths,expected] of [
+    [freeze,historicalStaticPaths,['teaching-assignments.js']],
+    [api,historicalApiPaths,[
+      'server/src/runtime/swa-sql-runtime.js',
+      'server/src/teaching-assignment/dvm-working-api.js',
+      'server/src/teaching-assignment/dvm-working-editions.js'
+    ]]
+  ]){
+    const current=paths(product);
+    assert.deepEqual(current,paths(prior));
+    assert.deepEqual(current.filter(file=>!read.bytesMatch(
+      read.readBaselineFile({root,baselineCommit:prior,file}),
+      read.readBaselineFile({root,baselineCommit:product,file})
+    )).sort(),expected);
+  }
 });

@@ -113,7 +113,13 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const afcWrite = createSqlAfcWriteRepository(db);
   const specialLeave = createSqlAfcSpecialLeaveRepository(db, afcWrite.createAfcRecord);
   const facultyAdminWrite = createSqlFacultyAdminRepository(db);
-  const writeGates = createWriteGates(env);
+  const runtimeGates = createWriteGates(env);
+  // A scoped release may enable the guarded Owner transition while keeping
+  // general batch edit disabled. Unknown scopes cannot open either path.
+  const batchScope = env.PAWS_SESSION_BATCH_SCOPE;
+  const writeGates = batchScope === undefined ? runtimeGates
+    : Object.freeze({...runtimeGates,sessionBatchEdit:false});
+  const editionGates = batchScope === 'dvm-only' ? runtimeGates : writeGates;
   const realVerify = createFirebaseSqlAuth({
     verifyIdToken: createFirebaseVerifier({ admin, projectId: env.FIREBASE_PROJECT_ID, serviceAccountJson: env.FIREBASE_SERVICE_ACCOUNT_JSON }),
     expectedProjectId: env.FIREBASE_PROJECT_ID
@@ -216,7 +222,30 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const facultyAvailabilityRoutes=createFacultyAvailabilityFunctions({api:createFacultyAvailabilityApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlFacultyAvailabilityRepository(db)})});
   const dvmRead=createFirestoreSnapshot({clock});
   const dvmCalendarRoute=createDvmCalendar({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,read:dvmRead});
-  const dvmWorkingRoute=createDvmWorkingRoute({verify:realVerify,findUser:users.findByUid,enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true'&&env.PAWS_DVM_WORKING_ENABLED==='true',ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,workflow:createDvmWorking({repository:createSqlDvmWorkingRepository(db,sessions),read:dvmRead,calculate:doeCalculationService.preview})});
+  const workingRepo=createSqlDvmWorkingRepository(db,sessions,{tagsEnabled:env.PAWS_VISC_TAGS_ENABLED==='true',editionsEnabled:env.PAWS_DVM_EDITIONS_ENABLED==='true'});
+  const {createScheduleCheck,projectWorkload}=require('../teaching-assignment/dvm-working-checks');
+  const checkSchedule=createScheduleCheck(createSqlFacultyAvailabilityRepository(db));
+  const calculator=()=>{
+    let policy;
+    return async ({academicYear,facts})=>{
+      policy ||= await doeRepository.loadActivePolicy(academicYear);
+      return doeCalculationService.previewWithPolicy({policyBundle:policy,academicYear,facts});
+    };
+  };
+  const editions=env.PAWS_DVM_EDITIONS_ENABLED==='true'
+    ? require('../teaching-assignment/dvm-working-editions').createEditions({
+      db,sessions,repository:workingRepo,gates:editionGates,recalculate:doeSessionService.recalculate,
+      fresh:()=>dvmRead('publish'),checkSchedule,calculator,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID
+    }):null;
+  const dvmWorkingRoute=createDvmWorkingRoute({
+    verify:realVerify,findUser:users.findByUid,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,
+    enabled:env.PAWS_DVM_CALENDAR_ENABLED==='true'&&env.PAWS_DVM_WORKING_ENABLED==='true',
+    allowPlanning:env.PAWS_DVM_GENERAL_PLANNING_ENABLED==='true'&&writeGates.taDraft,
+    workflow:createDvmWorking({
+      repository:workingRepo,editions,read:dvmRead,calculate:doeCalculationService.preview,calculator,checkSchedule,
+      project:async(uid,year,plans)=>projectWorkload(await doeWorksheetRepository.listFacultyWorksheetSources(year),year,plans,await workingRepo.managed(uid,year))
+    })
+  });
   const schedulingTaskRoutes=createSchedulingTaskFunctions({api:createSchedulingTaskApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlSchedulingTaskRepository(db),writeGates})});
   const historyApi=createChangeHistoryApi({verifyToken:verify,findUser:users.findByUid,repository:createSqlChangeHistoryRepository(db)});
   const historyRoutes=createChangeHistoryFunctions({api:historyApi});

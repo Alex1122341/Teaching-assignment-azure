@@ -7,3 +7,86 @@
 .assignment-picker input{width:100%;box-sizing:border-box}
 .year-control{flex-wrap:wrap}
 .year-control small{align-self:center;color:var(--muted)}
+
+/* Teaching Assignments only. The DVM tab itself is standard-presentation only. */
+html[data-paws-presentation="standard"] #dvm-view .panel-heading p{font-size:13px;line-height:1.5;color:var(--workspace-muted)}
+#dvm-view .dv{font-size:13px;line-height:1.5;color:var(--workspace-ink);overflow-wrap:anywhere}
+.dv :is(h3,p,fieldset){margin:0;padding:0;border:0;min-width:0}
+.dv h3{font-size:16px;font-weight:700}
+.dv fieldset{display:grid;gap:16px}
+.dv nav,.dv-between,.dv-buttons,.dv-session,.dv-check{display:flex;gap:8px;align-items:center}
+.dv-between{justify-content:space-between;flex-wrap:wrap}
+.dv-buttons,.dv nav{flex-wrap:wrap}
+.dv nav{gap:4px;border-bottom:1px solid var(--workspace-line)}
+.dv nav button,.dv-text,.dv-index button,.dv-metrics button{
+  border:0;color:var(--workspace-ink);background:transparent;font:inherit;font-weight:600;text-align:left;
+  padding:8px 12px;cursor:pointer;min-height:36px
+}
+.dv nav button{border-bottom:3px solid transparent}
+.dv nav button[aria-current=page]{color:var(--workspace-red);border-color:currentColor}
+.dark .dv nav button[aria-current=page]{color:var(--workspace-gold)}
+.dv nav button:hover,.dv-index button:hover,.dv-metrics button:not(:disabled):hover{background:var(--workspace-soft)}
+.dv button:disabled{cursor:default;opacity:.57}
+.dv .button{color:var(--workspace-ink);background:var(--workspace-white);border-color:var(--workspace-line)}
+.dv .button-primary{color:white;background:var(--workspace-red);border-color:var(--workspace-red)}
+.dv .button-primary:hover:not(:disabled){background:#9b0b23;border-color:#9b0b23}
+.dv-text{padding:4px 0;text-decoration:underline;text-underline-offset:3px;margin-inline-start:6px}
+.dv-meta,.dv small,.dv-label,.dv-start p,.dv-empty,.dv-box p{font-size:12px;color:var(--workspace-muted)}
+.dv small,.dv-label{display:block}
+.dv-meta{margin-bottom:8px}
+.dv-box,.dv .publish-form{
+  display:grid;gap:12px;padding:16px;border:1px solid var(--workspace-line);border-radius:8px;
+  background:var(--workspace-soft);max-width:none;min-width:0
+}
+.dv progress{width:100%;height:8px;accent-color:var(--workspace-red)}
+.dv-metrics,.dv-index,.dv-courses,.dv-fields,.dv-item,.dv-totals>div{display:grid;gap:12px;min-width:0}
+.dv-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.dv-metrics button{border:1px solid var(--workspace-line);border-radius:7px;text-align:left}
+.dv-metrics b{display:block;font-size:20px;font-variant-numeric:tabular-nums}
+.dv-index{gap:0}
+.dv-index button,.dv-totals>div{display:grid;grid-template-columns:2fr 1fr 1fr;align-items:center;gap:12px;border-bottom:1px solid var(--workspace-line);padding:12px 0}
+.dv-totals>div{grid-template-columns:2fr repeat(4,minmax(0,1fr)) 1.4fr;font-variant-numeric:tabular-nums}
+.dv-courses{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));max-height:300px;overflow:auto;gap:4px}
+.dv-fields{grid-template-columns:repeat(auto-fit,minmax(min(175px,100%),1fr));align-items:end}
+.dv-filter{grid-template-columns:1.5fr repeat(4,minmax(0,1fr))}
+.dv :is(label,.publish-form label){min-width:0;letter-spacing:0;font-weight:600;text-transform:none;font-size:12px;color:var(--workspace-ink)}
+.dv label:not(.dv-check){display:grid;gap:4px}
+.dv :is(input:not([type=checkbox]),select){border:1px solid var(--workspace-line);width:100%;padding:7px 8px;border-radius:5px;min-width:0;max-width:100%;font-size:13px;font-weight:400}
+.dv input[type=checkbox]{accent-color:var(--workspace-red);min-width:18px;width:18px;height:18px;flex-shrink:0;margin:0}
+.dv-check{cursor:pointer;min-height:40px;padding:4px}
+.dv-item{grid-template-columns:minmax(0,1.35fr) repeat(2,minmax(0,1fr)) minmax(145px,.75fr);border-top:1px solid var(--workspace-line);padding-top:16px}
+.dv-item>*,.dv-session>*,.dv-fields>*{min-width:0}
+.dv-session{align-items:start}
+.dv-session>input{margin-top:3px}
+.dv-action{display:grid;gap:8px;justify-items:end;align-content:start}
+.dv-state,.dv-warning,.dv-ok{font-size:12px;font-weight:650}
+.dv-ready,.dv-done,.dv-ok{color:#14653c}
+.dv-review,.dv-warning,.dv-names{color:#8c460e}
+.dark .dv :is(.dv-ready,.dv-done,.dv-ok){color:#8ddfaf}
+.dark .dv :is(.dv-warning,.dv-review,.dv-names){color:#ffd59a}
+.dv-wide{grid-column:1/-1}
+.dv-review-list{display:grid;gap:8px;list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.dv-review-list li,.dv-history{border-bottom:1px solid var(--workspace-line);padding-bottom:8px}
+.dv .publish-form .button{margin-top:0}
+.dv summary{cursor:pointer;font-weight:600}
+@media(max-width:1050px){
+  .dv-filter{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .dv-item{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dv-action{justify-items:start}
+  .dv-totals>div{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:690px){
+  .dv fieldset{gap:12px}
+  .dv nav button{font-size:12px;padding:8px}
+  .dv-box,.dv .publish-form{padding:12px}
+  .dv-metrics,.dv-totals>div,.dv-filter,.dv-index button{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .dv-index strong,.dv-filter label:first-child,.dv-totals strong,.dv-totals>div>span{grid-column:1/-1}
+  .dv-item{grid-template-columns:minmax(0,1fr);gap:10px}
+  .dv-action{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center}
+  .dv input:not([type=checkbox]),.dv select{font-size:16px}
+  #dvm-view .dv button{min-height:40px}
+}
+.dv [hidden],#dvm-view [data-course-year][hidden]{display:none!important}
+.dv .dv-warning{color:#8c460e}
+.dv p[role=status],.dv p[role=alert]{margin:8px 0}
+.dv :is(input,button,select){scroll-margin-block:150px 48px}

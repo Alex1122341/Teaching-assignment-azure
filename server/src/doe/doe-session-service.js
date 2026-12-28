@@ -11,6 +11,12 @@ const intervalHours = (start, end) => {
   const first = minutes(start), last = minutes(end);
   return first === null || last === null || last <= first ? null : (last - first) / 60;
 };
+// A stored zero is an explicit credit. Only missing hours use the scheduled interval.
+function sessionHours(creditedHours, start, end) {
+  return creditedHours !== null && creditedHours !== undefined && creditedHours !== '' && Number.isFinite(Number(creditedHours))
+    ? Number(creditedHours) : intervalHours(start, end);
+}
+
 const dateParts = value => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text(value));
   if (!match) return {};
@@ -27,7 +33,7 @@ function createDoeSessionService({ repository, calculationService, idFactory = r
   }
 
   return Object.freeze({
-    async recalculate({ sessionId, actor, trigger } = {}) {
+    async recalculate({ sessionId, actor, trigger, verifyCalculations } = {}) {
       const loaded = await repository.loadSessionDoeFacts(sessionId);
       if (!loaded) return { status: 'needs_review', issueCodes: ['SESSION_NOT_FOUND'], assignmentCount: 0 };
       const orphanedIds = (loaded.orphanedAssignments || []).map(row => text(row.assignmentFactId)).filter(Boolean);
@@ -47,8 +53,7 @@ function createDoeSessionService({ repository, calculationService, idFactory = r
           teachingRole: text(assignment.teachingRole), role: text(assignment.teachingRole),
           courseCode: text(loaded.courseCode), course: text(loaded.courseCode),
           sessionType: text(loaded.sessionType), curriculumStage: text(loaded.curriculumYear),
-          hours: assignment.creditedHours !== null && assignment.creditedHours !== undefined && assignment.creditedHours !== '' && Number.isFinite(Number(assignment.creditedHours))
-            ? Number(assignment.creditedHours) : intervalHours(loaded.startTime, loaded.endTime),
+          hours: sessionHours(assignment.creditedHours, loaded.startTime, loaded.endTime),
           shifts: 1, date: text(loaded.sessionDate), topic: text(loaded.topic),
           facultyId: text(assignment.facultyId), sessionId: text(sessionId),
           assignmentId: text(assignment.sessionAssignmentId), sourceEntityType: 'session_assignment',
@@ -89,6 +94,7 @@ function createDoeSessionService({ repository, calculationService, idFactory = r
           calculationTrigger: text(trigger) || 'session_change', calculatedBy: text(actor?.uid), calculatedAt
         });
       }
+      if (verifyCalculations) await verifyCalculations(rows);
       if (rows.length) await repository.saveSessionDoeCalculations({ rows, actorUid: text(actor?.uid), trigger: text(trigger) || 'session_change' });
       const calculatedCount = rows.filter(row => row.calculationStatus === 'calculated').length;
       const reviewCount = facts.length - calculatedCount;
@@ -100,4 +106,4 @@ function createDoeSessionService({ repository, calculationService, idFactory = r
   });
 }
 
-module.exports = { createDoeSessionService };
+module.exports = { createDoeSessionService, sessionHours };

@@ -15,3 +15,12 @@ test('working endpoint independently confirms exact direct Owner and fails close
  assert.equal((await route(request('owner','POST','',false,{commandId:'command'}))).status,200);
  assert.equal(calls,2);
 });
+
+test('retirement rejection is actionable without retrying an unknown commit',async()=>{
+ const route=createDvmWorkingRoute({verify:async()=>({uid:'owner'}),ownerUid:'owner',enabled:true,
+  findUser:async()=>({baseRole:'owner',active:true}),
+  workflow:{command:async()=>{throw Object.assign(Error('private SQL detail'),{number:58608});}}});
+ const result=await route(request('owner','POST','',false,{action:'switch'}));
+ assert.equal(result.status,409);assert.match(result.jsonBody.error.message,/swap history/i);
+ assert.doesNotMatch(JSON.stringify(result),/private SQL/);
+});

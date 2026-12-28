@@ -12,16 +12,16 @@ const crypto=require('node:crypto');
 const {execFileSync}=require('node:child_process');
 const {createGitBlobReader}=require('./build/git-blobs');
 
-// Reviewed dated multiple teaching responsibilities preserve Faculty and next-request revocation
-// are the immutable shared static/API trust anchor. SQL060 and restrictive rules require
-// coordinated release acceptance; this anchor is not evidence of live activation.
+// The Lab/DVM calendar edition candidate is the shared immutable static/API product anchor.
+// SQL086, permissions, feature enablement and operational acceptance remain separate.
+// This product anchor is not evidence of live activation.
 // The independently reviewed historical governance receipts remain pinned to their own commits.
 // Prior AFC, DOE Rule Book / Lookup UI, Selected Schedule Export, DOE Calculator,
 // AUTH-1, P3, P2, P1, W1M and earlier anchors remain immutable historical
 // evidence in governance tests.
 // The three trainee breakdown rows are display-only; the API calculation is unchanged.
 // Owner-authorized Published Other Office candidate adds a distinct read-only role.
-const BASELINE_COMMIT='0f4f4e464564db888a838a9faf9706d39eae8579';
+const BASELINE_COMMIT='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
 const MANIFEST_PATH='tools/static-assets.json';
 const { assetSourcePath, sourcePathAtCommit } = require('./build/frontend-paths');
 

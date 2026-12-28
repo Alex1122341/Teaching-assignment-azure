@@ -41,6 +41,7 @@ for(const device of DEVICES){
   assert.equal(await dvm.getAttribute('aria-pressed'),'true');assert.equal(await paws.getAttribute('aria-pressed'),'false');
   assert.deepEqual(await blockIds(page),['lab-dvm:dvm-synthetic-306-a','lab-dvm:dvm-synthetic-306-b','lab-dvm:dvm-synthetic-410','lab-dvm:dvm-synthetic-exam'],'Lab/DVM shows only Lab/DVM sessions');
   assert.equal(await page.locator('#cal-label').textContent(),label,'the selected week is kept');
+  assert.equal(await settled(page),'current');
   assert.match(await dvmPanel(page).innerText(),/Last successful sync: .*Calgary time[^]*Showing 4 sessions/);
   assert.equal(await page.getByRole('button',{name:'Refresh source'}).isVisible(),true);
   for(const selector of ['#compact-export-bar','#select-sessions-btn','#workspace-tasks-toggle','#workspace-tasks','#working-activities-lane','#bulk-add-session-btn'])

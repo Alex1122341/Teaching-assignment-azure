@@ -249,6 +249,15 @@
   "calendarScopeReadFunctions": [
     "paws_api.TeachingResponsibilityYear"
   ],
+  "viscTagReadProcedures": [
+    "paws_api.ListViscFacultyTags"
+  ],
+  "viscTagWriteProcedures": [
+    "paws_api.SetViscFacultyTag"
+  ],
+  "dvmEditionProcedures": [
+    "paws_api.DvmEditionCommand"
+  ],
   "dvmWorkingProcedures": [
     "paws_api.ListDvmWorkingCourses",
     "paws_api.GetDvmWorkingCourse",

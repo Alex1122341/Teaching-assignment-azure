@@ -1,0 +1,32 @@
+# Calendar versions in Teaching Assignments
+
+This #223 candidate builds on #222. No production deployment, database migration, credential change or upstream write has been performed for this candidate.
+
+## Workflow and ownership
+
+- Lab/DVM supplies schedule data through a read-only source. Existing source instructor names are suggestions; confirmed staffing is entered in PAWS. Editing a task saves a partial draft after 650 ms of inactivity, but only explicit assignment confirmation awards Working DOE. Failed or stale drafts must be resolved before publishing.
+- Direct Owner access and an explicitly enabled ADFA General planning path (the General-planning flag plus the draft write gate) can prepare assignments. Local Publish also requires the publish gate. It creates an immutable, named academic-year version only; it does not switch the timetable, change shared assignments, or send anything to Lab/DVM. Publication obtains a fresh complete source snapshot, refuses the source cooldown, and requires every task and current PAWS session or course reference to be reviewed and fully assigned.
+- Only the directly authenticated, server-configured Owner can preview and activate another calendar version. Activation updates the shared PAWS projection, so existing timetable consumers retain their role filters. Linked Original PAWS sessions retain dates, rooms and course metadata; original staffing is captured before the first activation that changes it. A return to Original restores staffing through normal guarded procedures, not necessarily the historical assignment row IDs.
+- A confirmed course-only reference can create an edition-owned PAWS session during activation; creation and recovery/retirement also require the session-create gate. Only edition-owned sessions may be retired, after clearing assignments and verifying DOE cleanup; any swap history on that session blocks retirement. Original PAWS sessions are never retired by the edition workflow. No data is written to the scheduling system.
+
+## Transaction, conflicts and DOE
+
+When PAWS_SESSION_BATCH_SCOPE is dvm-only, the existing sessionBatchEdit gate is required for activation but is withheld from the ordinary timetable batch route and its capability response. An unknown defined scope disables both paths. Omitting the scope retains the existing behavior.
+
+Preview lists affected changes, additions, retirements, conflicting or unknown availability, and outstanding swap requests. Switching requires the current preview key, rechecks assignment tokens and source-linked course geometry, Faculty eligibility, and availability, and runs inside a serializable transaction. Pending, changes-requested or applied swaps on affected existing sessions block switching; unrelated swaps are not a blanket academic-year blocker. The preview separately checks every request status on projections that would be retired. Even rejected and withdrawn requests prevent removal of those projections. Keep the active version or select a compatible one that preserves the affected sessions. Swap decisions are never automatically approved, withdrawn or rewritten.
+
+Original restoration verifies the recalculated Faculty, roles and finite credits against the restored staffing under the current Rule Book. Compare the business ledger by session, person, role, hours, rule and credit before and after a rehearsal. Assignment row IDs may differ.
+
+Each affected session is recalculated with the real DOE service, including retained assignments whose recorded teaching hours differ from the timetable interval. Publication and activation verify each Faculty member's credit against the current/actual calculation, role, policy version/revision and rule; a matching aggregate alone is insufficient. Activation verifies assignment readback and the affected-swap check before recording the edition event. A failure rolls back the whole projection transaction.
+
+## Review before enablement and rollback
+
+SQL086 follows SQL085. Its edition procedure adds only an object-level EXECUTE grant to the existing DVM working role; neither migration automatically binds the production runtime principal. The existing calendar and working gates are still required. The new PAWS_DVM_EDITIONS_ENABLED flag defaults off; leave the existing production configuration unchanged unless activation is separately approved. Publish requires taPublish; activation also requires sessionEdit, sessionBatchEdit and doeRecalculate, plus sessionCreate whenever edition-owned sessions are created or recovered. The API verifies the direct Owner UID against server configuration; the shared SQL runtime is not independent end-user authentication.
+
+Rehearse backup and rollback using the full disposable schema. SQL086 rollback deliberately refuses to erase any edition, event or projection record, even after switching back to Original. If an edition was activated, verify safe restoration to Original (staffing, DOE, swaps, projected sessions) before retiring the application feature; do not assume disabling a flag or reverting an API package restores those data. Preserve history and use a reviewed forward fix or recovery plan rather than force-dropping populated tables.
+
+## Isolated acceptance evidence
+
+- The Lab-DVM disposable SQL workflow uses actual 085/086 transactions and DOE services with synthetic session/persistence adapters; the browser suite uses synthetic identities.
+- At product commit `24e34e2b4959e2c2212b6b2651733192beec3dd3`, the [isolated full business-schema workflow](https://github.com/Alex1122341/Teaching-assignment-azure/actions/runs/52208221691) succeeded (one end-to-end test). It exercises actual PAWS schema, guarded session creation/replacement and annual DOE rules with synthetic accounts and a restricted fixture principal: Post/To Do, manual Assign and Working DOE, local Publish without activation, direct Owner activation, affected swap and AFC/availability rejection, injected rollback, replay, role-visible staffing, retained recorded hours, restoration and history-preserving rollback refusal. External traffic is denied.
+- Isolated fixture grants and gate settings are test prerequisites, not proof of existing production role membership, minimum production permissions or enabled features. Real-account browser acceptance, final source/artifact freeze checks, staged operational checks and explicit release approval remain separate. This candidate does not implement an outbound Lab/DVM Publish receiver.

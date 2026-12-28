@@ -36,7 +36,8 @@ test('W1E permission contract covers every SQL repository object and stored proc
     ...Object.values(contract.afcCancelWriteSets).flat(), ...contract.outsideW1eWriteProcedures, ...contract.swapReadProcedures, ...Object.values(contract.swapWriteSets).flat(),
     ...contract.calendarReadProcedures, ...contract.cccScheduleReadProcedures, ...Object.values(contract.calendarWriteSets).flat(),
     ...contract.schedulingReadProcedures,...Object.values(contract.schedulingWriteSets).flat(),
-    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures,...contract.dvmWorkingProcedures
+    ...contract.afcFormProcedures,...contract.afcRecordDocumentProcedures,...contract.cccReplacementProcedures,...contract.historyReadProcedures,...contract.historyPolicyAuditFunctions,...contract.masterRefreshTrustedProcedures,...contract.traineeReadProcedures,...contract.availabilityReadProcedures,...contract.publishedOfficeReadProcedures,...contract.dvmWorkingProcedures,
+    ...contract.dvmEditionProcedures, ...contract.viscTagReadProcedures
   ];
   assert.deepEqual([...new Set(objects)].sort(), [...new Set([...contract.teachingAccessReadFunctions, ...contract.calendarScopeReadFunctions,...contract.accessReadObjects,...contract.readObjects, ...contract.p2ReadObjects, ...contract.p4ReadObjects, ...contract.manualReadObjects, ...contract.rolePeriodReadObjects,...contract.afcRecordDocumentReadObjects,...contract.masterRefreshReadObjects,...contract.afcSpecialLeaveReadObjects])].sort());
   assert.deepEqual([...new Set(procedures)].sort(), [...new Set(expectedObjects.filter(name => name.startsWith('paws_api.')))].sort());
@@ -232,4 +233,27 @@ test('DVM working plan grants only the dedicated execute procedures; no automati
  const sql=fs.readFileSync(path.join(root,'database/azure-sql/085_dvm_working_plan.sql'),'utf8');
  assert.deepEqual([...sql.matchAll(/GRANT EXECUTE ON OBJECT::([\w.]+) TO paws_runtime_dvm_working/g)].map(m=>m[1]),contract.dvmWorkingProcedures);
  assert.doesNotMatch(sql,/ALTER\s+ROLE[^;]+ADD\s+MEMBER|GRANT\s+(?:UPDATE|INSERT|DELETE|SELECT)\s+ON|GRANT\s+EXECUTE\s+ON\s+SCHEMA/i);
+});
+
+function reviewedObjectExecOnly(file, role, procedures) {
+  const sql = fs.readFileSync(path.join(root, 'database/azure-sql', file), 'utf8')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/--[^\r\n]*/g, ' ');
+  // Inspect every GRANT, not just GRANTs already matching the expected role or verb.
+  const grants = [...sql.matchAll(/\bGRANT\s+([^;]+)(?:;|$)/gi)]
+    .map(match => match[1].trim().replace(/\s+/g, ' '));
+  assert.deepEqual(grants, procedures.map(proc => 'EXECUTE ON OBJECT::' + proc + ' TO ' + role));
+  assert.doesNotMatch(sql, /\b(?:ALTER\s+(?:ROLE|USER|AUTHORIZATION)|CREATE\s+(?:ROLE|USER)|sp_addrolemember|WITH\s+EXECUTE\s+AS)\b/i);
+}
+
+test('084 VISC tag read and edit stay account-access-only; DVM planning can reference only the read', () => {
+  reviewedObjectExecOnly('084_visc_faculty_tags.sql', 'paws_runtime_account_access', [
+    ...contract.viscTagReadProcedures, ...contract.viscTagWriteProcedures
+  ]);
+  const source = fs.readFileSync(path.join(root, 'server/src/data/sql-dvm-working-repository.js'), 'utf8');
+  const tagCalls = [...source.matchAll(/\bpaws_api\.(?:List|Set)ViscFacultyTags?\b/g)].map(match => match[0]);
+  assert.deepEqual([...new Set(tagCalls)].sort(), contract.viscTagReadProcedures);
+});
+
+test('086 adds only the edition command to the DVM working role, without broad privileges or role membership', () => {
+  reviewedObjectExecOnly('086_dvm_editions.sql', 'paws_runtime_dvm_working', contract.dvmEditionProcedures);
 });

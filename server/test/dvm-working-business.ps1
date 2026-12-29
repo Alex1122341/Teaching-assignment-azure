@@ -40,7 +40,7 @@ try {
    '054_trainee_source_evidence','055_trainee_empty_results','056_faculty_availability_read',
    '065_faculty_future_activation','064_afc_date_edit','066_sessional_and_doe_summary_source','067_faculty_teaching_doe_inputs',
    '068_afc_special_leave','072_faculty_availability_bulk_read','077_faculty_availability_sessional_coverage',
-   '078_faculty_availability_professional_search','085_dvm_working_plan','086_dvm_editions'
+   '078_faculty_availability_professional_search','085_dvm_working_plan','086_dvm_editions','087_dvm_publication_preparation'
  )){
    Write-Output "DVM_BUSINESS_SCHEMA $migration"
    Invoke-TestSql (Get-Content -LiteralPath (Join-Path $root "database/azure-sql/$migration.sql") -Raw) 'VetMed-Ops'

@@ -88,6 +88,8 @@ async function prepare(t) {
   await assert.rejects(db.query('SELECT StateJson FROM paws.DvmWorkingPlan'),/permission/i);
   await assert.rejects(db.query('SELECT SnapshotJson FROM paws.DvmEdition'),/permission/i);
   await assert.rejects(db.query('SELECT StateJson FROM paws.DvmEditionEvent'),/permission/i);
+  await assert.rejects(db.query('SELECT ProjectionHash FROM paws.DvmPublicationPreparation'),/permission/i);
+  await assert.rejects(db.query('DELETE FROM paws.DvmPublicationPreparation'),/permission/i);
   // SQL's current direct-Owner assertion compares a trusted server-supplied UID.
   // This negative test does not establish security against forged caller UIDs.
   await assert.rejects(db.transaction(()=>db.query("EXEC paws_api.DvmEditionCommand @FirebaseUid=@planner,@OwnerUid=@owner,@Year=@year,@Action='swaps',@Snapshot=N'[]'",{planner,owner,year})),/Direct Owner required/i);
@@ -121,7 +123,7 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   };
   const gates={sessionBatchEdit:true,sessionEdit:true,sessionCreate:true,doeRecalculate:true,taPublish:true};
   let injectFailure=false;
-  const editions=createEditions({db,sessions,repository,ownerUid:owner,fresh:read,calculator,checkSchedule,gates,
+  const editions=createEditions({db,sessions,repository,ownerUid:owner,fresh:read,calculator,checkSchedule,gates,preparationEnabled:true,
     recalculate:async args=>{
       const result=await doe.recalculate(args);
       if(injectFailure&&![oldSession,retainedSession].includes(args.sessionId.toLowerCase()))throw Error('synthetic failure after new-session DOE');
@@ -248,6 +250,21 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   assert.deepEqual(published,{seq:1,active:0});
   await checkOriginal();
   t.diagnostic('PASS import, batch replay, local version and unchanged Original PAWS timetable');
+  assert.deepEqual((await editions.list(planner,year,[])).preparations,[]);
+  const state=await editions.list(planner,year,await repository.list(planner,year));
+  const prepareCommand={year,action:'prepare',edition:1,seq:state.seq,key:state.key,commandId:randomUUID()};
+  const prepared=await flow.command(planner,prepareCommand);
+  assert.equal(prepared.status,'blocked_mapping');assert.equal(prepared.sessions,3);assert.equal(prepared.instructors,3);
+  assert.match(prepared.projectionHash,/^[a-f0-9]{64}$/);
+  assert.deepEqual(await flow.command(planner,prepareCommand),prepared);
+  await assert.rejects(flow.command(planner,{...prepareCommand,edition:2}),/another change/);
+  await assert.rejects(flow.command('unregistered',prepareCommand),/authorized/);
+  await checkOriginal();
+  const [preparations]=await setup.query('SELECT COUNT(*) count FROM paws.DvmPublicationPreparation');
+  assert.equal(preparations.count,1);
+  const rollbackPrep=fs.readFileSync(path.join(__dirname,'../../database/azure-sql/rollback_087_dvm_publication_preparation.sql'),'utf8');
+  await assert.rejects(setup.query(rollbackPrep),/Retain publication preparation history/i);
+  t.diagnostic('PASS local preparation pointer, restricted SQL access, replay, rollback refusal and unchanged Original');
   await assert.rejects(command('impact',1,{},planner),/Owner/);
   await setup.query(`INSERT paws.SwapRequest(RequestId,SessionId,CreatorUid,CreatorRole,Revision,Status,SnapshotJson,
     SnapshotToken,ChangesJson,NotifyReplacement,Note,NeedsAdc,NeedsLab,NeedsVisc)
@@ -336,6 +353,30 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.deepEqual(await repository.managed(owner,year),[managed]);
     assert.equal((await editions.list(owner,year,[])).seq,4);
   }
+  // Cancellation handling is not connected to Firestore. Prove the future
+  // trusted server adapter seam with a fictional versioned event on the same
+  // disposable working-plan transaction, leaving the active annual ledger alone.
+  const beforeCancel=(await repository.list(planner,year))[0];
+  const event={academicYear:year,course:beforeCancel.course,sourceId:'added',previousVersion:'v1',cancellationVersion:'v2'};
+  const cancelRead=async()=>({rows:rows.filter(r=>r.id!=='added'),checkedAt:'2026-12-02T10:00:00Z'});
+  const cancelOptions={read:cancelRead,calculate:calculation.preview,calculator,checkSchedule,
+    trustedCancellations:()=>[event]};
+  const cancellationCommand={year,course:beforeCancel.course,action:'refresh',expectedRevision:beforeCancel.revision,commandId:randomUUID()};
+  const failingRepo={...repository,transaction:fn=>repository.transaction(tx=>fn({...tx,
+    store:async(...args)=>{await tx.store(...args);throw Error('Injected after real cancellation receipt write');}}))};
+  await assert.rejects(createDvmWorking({...cancelOptions,repository:failingRepo}).command(planner,cancellationCommand),/Injected after real cancellation/);
+  assert.deepEqual((await repository.list(planner,year))[0],beforeCancel);
+  const trustedFlow=createDvmWorking({...cancelOptions,repository});
+  const cancelled=await trustedFlow.command(planner,cancellationCommand);
+  const cancelledTask=cancelled.tasks.find(task=>task.source.id==='added');
+  assert.equal(cancelledTask.status,'cancelled');assert.equal(cancelledTask.workingDoe,0);
+  assert.deepEqual(cancelledTask.assignments,[]);assert.equal(cancelledTask.cancellation.priorWorkingDoe,.21);
+  assert.deepEqual(await trustedFlow.command(planner,cancellationCommand),cancelled);
+  assert.equal(Number(cancelled.tasks.filter(t=>t.source.id!=='added').reduce((n,t)=>n+t.workingDoe,0).toFixed(6)),.63);
+  assert.deepEqual(await byRole(),projectedFacts);
+  assert.equal((await editions.list(owner,year,[])).seq,4);
+  t.diagnostic('PASS trusted cancellation and idempotent Working reversal, real SQL rollback and unchanged active ledger');
+
 
   // Augment only this disposable fixture's synthetic 026 policy. The
   // institutional current policy is never queried or altered by these tests.

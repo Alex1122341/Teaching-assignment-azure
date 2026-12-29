@@ -50,19 +50,74 @@ function externalSession(year,target,course) {
   if(validateSessionCreate(session))fail('Review the course year, date, teaching type and time before publishing a new session.');
   return session;
 }
-function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid,checkSchedule,calculator}){
+function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid,checkSchedule,calculator,preparationEnabled=false}){
   const call=(uid,year,action,params={})=>db.query(
     'EXEC paws_api.DvmEditionCommand @FirebaseUid=@uid,@Year=@year,@Action=@action'+
     Object.keys(params).map(k=>',@'+k+'=@'+k).join(''),{uid,year,action,...params});
+  const preparationCall=(uid,year,action,params={})=>db.query(
+    'EXEC paws_api.DvmPreparationCommand @FirebaseUid=@uid,@Year=@year,@Action=@action'+
+    Object.keys(params).map(k=>',@'+k+'=@'+k).join(''),{uid,year,action,...params});
+  const receiptView=row=>({edition:Number(row.edition),status:'blocked_mapping',projectionHash:row.projectionHash,
+    sessions:Number(row.sessions),instructors:Number(row.instructors),checkedAt:row.checkedAt,preparedAt:row.preparedAt});
+  // Never a receiver payload: the edition owns the confirmed PAWS IDs and roles.
+  // Persist only a pointer and digest of this internal, immutable projection.
+  // A future agreed crosswalk/receiver must revalidate and explicitly publish.
+  async function prepare(uid,body){
+    const {year,edition,seq,key,commandId}=body;
+    if(!preparationEnabled)fail('Lab/DVM publication preparation is not enabled.');
+    if(!gates.taPublish)fail('Check release permissions before preparing a publication.');
+    if(Object.keys(body).some(k=>!['action','year','edition','seq','key','commandId'].includes(k))||
+       !/^\d{4}-\d{2}$/.test(year)||!Number.isSafeInteger(edition)||edition<1||
+       !Number.isSafeInteger(seq)||seq<1||!validKey(key)||
+       typeof commandId!=='string'||!/^([a-f0-9]{8}-)([a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(commandId))
+      fail('Check publication preparation fields and select a published version.');
+    const Intent=hash(['prepare',year,edition,seq,key]);
+    const replay=async()=>{
+      const [prior]=await preparationCall(uid,year,'receipt',{CommandId:commandId});
+      if(prior&&prior.intent!==Intent)fail('Command already used for another change.');
+      return prior?receiptView(prior):null;
+    };
+    const prior=await db.transaction(replay);if(prior)return prior;
+    const source=await fresh();
+    if(!Array.isArray(source?.rows)||!Number.isFinite(Date.parse(source.checkedAt)))fail('A complete source refresh is required.');
+    return db.transaction(async()=>{
+      const [head]=await call(uid,year,'lock',{Edition:edition});
+      const saved=await replay();if(saved)return saved;
+      if(head.seq!==seq||!head.snapshotJson||versionKey(await repository.list(uid,year))!==key)
+        fail('Calendar or plan changed. Review the published version again.');
+      const targets=JSON.parse(head.snapshotJson);
+      if(!Array.isArray(targets)||!targets.length)fail('Select a populated published version.');
+      const scope=new Set(targets.map(t=>canon(t.source.course)));
+      const rows=source.rows.filter(r=>r.academicYear===year&&scope.has(canon(r.course)));
+      const byId=new Map(rows.map(r=>[r.id,r]));
+      if(rows.length!==targets.length||byId.size!==rows.length||new Set(targets.map(t=>t.sourceId)).size!==targets.length||
+         targets.some(t=>byId.get(t.sourceId)?.version!==t.revision||canon(byId.get(t.sourceId)?.course)!==canon(t.source.course)))
+        fail('Source changed or missing. Review and publish an updated version before preparing.');
+      const projection=targets.map(t=>({sourceId:t.sourceId,sourceRevision:t.revision,
+        assignments:people(t.assignments)})).sort((a,b)=>a.sourceId<b.sourceId?-1:a.sourceId>b.sourceId?1:0);
+      if(projection.some(t=>!t.assignments.length))fail('Only confirmed assignments can be prepared.');
+      const existing=(await preparationCall(uid,year,'list')).find(p=>Number(p.edition)===edition);
+      if(existing)fail('This edition was already prepared. Reload the publication status.');
+      await preparationCall(uid,year,'prepare',{Edition:edition,CommandId:commandId,Intent,
+        ProjectionHash:hash([year,edition,projection]),Sessions:projection.length,
+        Instructors:projection.reduce((n,t)=>n+t.assignments.length,0),CheckedAt:new Date(source.checkedAt).toISOString()});
+      const receipt=await replay();
+      if(!receipt)fail('Preparation could not be verified.');
+      return receipt;
+    });
+  }
   const list=async(uid,year,plans)=>{
     const events=await call(uid,year,'list');
-    return {seq:events[0]?.seq||0,active:events[0]?.edition||0,key:versionKey(plans),
+    const preparation=preparationEnabled?{canPrepare:!!gates.taPublish,
+      preparations:(await preparationCall(uid,year,'list')).map(receiptView)}:{};
+    return {seq:events[0]?.seq||0,active:events[0]?.edition||0,key:versionKey(plans),...preparation,
       canPublish:!!gates.taPublish,canActivate:!!(uid===ownerUid&&gates.taPublish&&gates.sessionBatchEdit&&gates.sessionEdit&&gates.doeRecalculate),
       versions:events.filter(e=>e.action==='publish').map(e=>({id:e.seq,at:e.recorded,name:e.name,size:Number(e.size)})),
       history:events.slice(0,30).map(e=>({seq:e.seq,action:e.action,active:e.edition,at:e.recorded}))};
   };
 
   async function command(uid,body){
+    if(body.action==='prepare')return prepare(uid,body);
     const {year,action,seq,edition,key,commandId}=body;
     const switching=action==='switch'||action==='impact', reading=action==='version'||action==='impact';
     if(switching&&(!ownerUid||uid!==ownerUid))fail('Only the direct ADFA Owner can switch calendars.');

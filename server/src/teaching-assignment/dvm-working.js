@@ -9,11 +9,31 @@ const time=v=>typeof v==='string'?v.slice(0,5):'';
 const minutes=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
 const fingerprint=s=>JSON.stringify([s.academicYear,s.date,s.start,s.end,courseKey(s.course),canon(s.type),s.group,s.room,s.topic,s.requiredInstructors??null]);
 const pending=source=>({source,status:source.timeValid&&source.type!=='Type not provided'?'todo':'source_review',assignments:[],workingDoe:0,confirmedSlots:null,link:null,reviewReason:source.timeValid&&source.type!=='Type not provided'?null:'Source metadata needs review.'});
-function sync(plan,rows){
+// Only a future, explicitly trusted server adapter may supply these events.
+// The current Firestore reader never maps fields or missing rows to cancellation.
+function sync(plan,rows,evidence=[]){
     const current=new Map(rows.map(r=>[r.id,r]));
     for(const task of plan.tasks){
      const next=current.get(task.source.id);current.delete(task.source.id);
-     if(!next){task.status='source_review';task.reviewReason='Source row missing; cancellation not confirmed.';continue;}
+     if(!next){
+       if(task.status==='cancelled')continue;
+       const matches=Array.isArray(evidence)?evidence.filter(e=>e?.academicYear===plan.year&&canon(e.course)===plan.course&&e.sourceId===task.source.id):[];
+       const event=matches.length===1?matches[0]:null;
+       const consumed=new Set([...(task.consumedCancellationVersions||[]),task.cancellation?.cancellationVersion]);
+       if(event&&event.previousVersion===task.source.version&&clean(event.cancellationVersion,128)&&event.cancellationVersion!==event.previousVersion&&!consumed.has(event.cancellationVersion)){
+        consumed.add(event.cancellationVersion);
+        task.consumedCancellationVersions=[...consumed].filter(Boolean);
+        task.cancellation={sourceVersion:event.previousVersion,cancellationVersion:event.cancellationVersion,
+          priorAssignments:structuredClone(task.assignments),priorWorkingDoe:task.workingDoe};
+        delete task.draft;delete task.verifiedNames;
+        Object.assign(task,{status:'cancelled',assignments:[],workingDoe:0,reviewReason:'Authoritative cancellation; working credits removed. Published calendar unchanged.'});
+        continue;
+       }
+       task.status='source_review';task.reviewReason='Source row missing; cancellation not confirmed.';continue;
+      }
+      if(task.status==='cancelled'){
+       task.status='source_review';task.reviewReason='Previously cancelled source row returned; review before reassigning.';
+      }
      if(fingerprint(task.source)!==fingerprint(next)){task.status='source_review';task.reviewReason='Source details changed; review and reassign.';}
      else if(task.status==='source_review'&&task.reviewReason?.startsWith('Source row missing')){task.status='source_review';task.reviewReason='Source row returned; review before reassigning.';}
      if(task.source.version!==next.version) {
@@ -55,9 +75,17 @@ async function apply({tx,uid,plan,task,source,reference,requiredInstructors,assi
     delete task.draft;
     Object.assign(task,{source,link:{referenceKind,pawsId:link.id,pawsVersion:link.version,sourceVersion:source.version,...(referenceKind==='course'?{curriculumYear:String(grade)}:{})},confirmedSlots:requiredInstructors,assignments:results,workingDoe:sumTeachingCredits(results.map(a=>a.doe)),status:results.length===requiredInstructors?'done':'todo',reviewReason:null});
 }
-function createDvmWorking({repository,read,calculate,editions,checkSchedule,calculator=()=>calculate,project}){
+function createDvmWorking({repository,read,calculate,editions,checkSchedule,calculator=()=>calculate,project,trustedCancellations=()=>[]}){
  if(!repository?.transaction||typeof read!=='function'||typeof calculate!=='function')throw TypeError('DVM working dependencies required');
- const planner=createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean});
+ const confirmedCancellations=snapshot=>{
+   // A live row anywhere in the full feed (including another course/year)
+   // contradicts a cancellation; the source adapter must reconcile it first.
+   const evidence=trustedCancellations(snapshot);
+   if(!Array.isArray(evidence)||!evidence.length)return [];
+   const live=new Set(snapshot.rows.map(r=>r.id));
+   return evidence.filter(e=>e&&!live.has(e.sourceId));
+ };
+ const planner=createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean,trustedCancellations:confirmedCancellations});
  async function get(uid,year,force=false){if(!validYear(year))throw error('INVALID_YEAR','Invalid academic year.',400);
   // Saved plans can predate the six-place ledger. Project their live display
   // from the per-person amounts; do not update a plan, receipt or edition.
@@ -127,7 +155,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    return planner.execute(uid,body);
   if(validYear(body?.year)&&body?.action==='workload'&&project)
    return project(uid,body.year,await repository.list(uid,body.year));
-  if(editions&&validYear(body?.year)&&['publish','switch','impact','version'].includes(body.action))return editions.command(uid,body);
+  if(editions&&validYear(body?.year)&&['publish','switch','impact','version','prepare'].includes(body.action))return editions.command(uid,body);
   if(body?.action==='draft'){
    const {year,course,commandId,expectedRevision,sourceId,sourceVersion,slots,assignments,reference}=body;
    if(!validYear(year)||!clean(course,128)||!uuid(commandId)||!clean(sourceId,500)||!clean(sourceVersion,128)||
@@ -144,7 +172,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
     if(old){if(old.intent!==intent)throw error('REPLAY_CONFLICT','Draft command changed.');return old.result;}
     const plan=await tx.load(year,course,uid);
     const task=plan?.tasks.find(t=>t.source.id===sourceId);
-    if(!task||plan.revision!==expectedRevision||task.source.version!==sourceVersion)throw error('STALE_PLAN','Reload before editing this draft.');
+    if(!task||task.status==='cancelled'||plan.revision!==expectedRevision||task.source.version!==sourceVersion)throw error('STALE_PLAN','Reload before editing this draft.');
     task.draft=draft;
     plan.revision++;
     await tx.store(plan,uid,commandId,intent,plan,expectedRevision);
@@ -182,10 +210,10 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    const plan=saved?structuredClone(saved):{year,course,revision:0,tasks:[]};
    const current=new Map(rows.map(r=>[r.id,r]));
    if(action==='post'||action==='refresh'){
-    sync(plan,rows);
+    sync(plan,rows,confirmedCancellations(snapshot));
    }else{
     const task=plan.tasks.find(t=>t.source.id===body.sourceId),source=current.get(body.sourceId);
-    if(!task||!source||source.version!==body.sourceVersion||task.source.version!==body.sourceVersion)throw error('SOURCE_CHANGED','Source changed or missing. Refresh and review first.');
+    if(!task||task.status==='cancelled'||!source||source.version!==body.sourceVersion||task.source.version!==body.sourceVersion)throw error('SOURCE_CHANGED','Source changed or missing. Refresh and review first.');
     await apply({tx,uid,plan,task,source,reference:{kind:referenceKind,id:body.pawsId,version:body.pawsVersion,curriculumYear:body.curriculumYear},requiredInstructors,assignments,calculate});
    }
    plan.revision++;plan.checkedAt=snapshot.checkedAt;

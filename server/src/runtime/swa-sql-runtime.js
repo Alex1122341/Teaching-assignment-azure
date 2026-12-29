@@ -235,7 +235,8 @@ function createSwaSqlRuntime({ env = process.env, admin = require('firebase-admi
   const editions=env.PAWS_DVM_EDITIONS_ENABLED==='true'
     ? require('../teaching-assignment/dvm-working-editions').createEditions({
       db,sessions,repository:workingRepo,gates:editionGates,recalculate:doeSessionService.recalculate,
-      fresh:()=>dvmRead('publish'),checkSchedule,calculator,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID
+      fresh:()=>dvmRead('publish'),checkSchedule,calculator,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,
+      preparationEnabled:env.PAWS_DVM_PUBLICATION_PREPARATION_ENABLED==='true'
     }):null;
   const dvmWorkingRoute=createDvmWorkingRoute({
     verify:realVerify,findUser:users.findByUid,ownerUid:env.PAWS_DVM_CALENDAR_OWNER_UID,

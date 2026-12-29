@@ -21,7 +21,8 @@ or change historical version exports. No data migration is needed.
   are still loaded separately in the worksheet.
 * Round each annual teaching result to SQL decimal(12,6) before combining
   assignments. Working, a newly published edition, switch checks and persisted
-  annual DOE use the same per-person value. Existing edition snapshots are
+  annual DOE use the same per-person value. Existing saved Working plans are normalized on read without rewriting the plan,
+  immutable command receipts or editions. Existing edition snapshots are
   not modified. For older snapshots compare their per-person ledger amounts
   alongside the exact policy revision, rule, and role. No source data leaves PAWS.
 * Compare like with like: the Scheduled Teaching worksheet subtotal vs. the

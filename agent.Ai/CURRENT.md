@@ -20,7 +20,7 @@ See [release policy](../AGENTS.md) and [technical checks](TEST_RELEASE.md). [His
 
 ## P0 teaching DOE candidate (not a release)
 
-Branch product `0c58dda4600a72203b92b3d32163a903f75cc4f3` is based on deployed #225. Eight University API files
+Branch product `b989f4c7289cb956f7424b6e064436fa7efba0ca` is based on deployed #225. Eight University API files
 changed; no SQL migration, grant, frontend, Rule Book, deployment, or partner
 write. The current assignment selects one annual calculation or legacy source;
 all Working and annual session credits use per-row ledger precision. See

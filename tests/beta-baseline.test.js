@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='0c58dda4600a72203b92b3d32163a903f75cc4f3';
+const BASELINE_COMMIT='b989f4c7289cb956f7424b6e064436fa7efba0ca';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1394,4 +1394,16 @@ test('P0 scheduled teaching DOE pins only eight API files; static runtime, build
     for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
   }
   for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
+});
+
+test('historical Working plan readback promotes exactly one reviewed API file, not static, build, or receipt history',()=>{
+  const from='0c58dda4600a72203b92b3d32163a903f75cc4f3',to='b989f4c7289cb956f7424b6e064436fa7efba0ca',api=require('../tools/beta-api-freeze.js');
+  for(const [a,b] of [[from,to],[to,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
+  for(const [surface,paths,expected] of [[freeze,historicalStaticPaths,[]],[api,historicalApiPaths,['server/src/teaching-assignment/dvm-working.js']]]){
+    const inventory=paths(to),bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    assert.deepEqual(inventory,paths(from));
+    assert.deepEqual(inventory.filter(file=>!surface.bytesMatch(bytes(from,file),bytes(to,file))).sort(),expected);
+    for(const file of expected)assert.equal(crypto.createHash('sha256').update(bytes(to,file)).digest('hex'),'5faff292be2150866c3fe409280d95add067c31b16cd14a9cc3995636c45bc4a');
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:from,file}),api.readBaselineFile({root,baselineCommit:to,file})),file);
 });

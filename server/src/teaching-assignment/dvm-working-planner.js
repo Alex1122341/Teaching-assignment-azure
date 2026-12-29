@@ -1,4 +1,5 @@
 'use strict';
+const {sumTeachingCredits}=require('../doe/doe-calculation-service');
 
 const { createHash } = require('node:crypto');
 const names = require('../domain/person-name');
@@ -363,7 +364,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
         const states=checkSchedule?await checkSchedule(uid,changes,others):[];
         const results=changes.map((r,i)=>({...r,availability:states[i]||'unknown'}));
         const key=digest([year,entries,results]);
-        if (preview) return {key,rows:results,total:Number(results.reduce((v,r)=>v+r.doe,0).toFixed(8))};
+        if (preview) return {key,rows:results,total:sumTeachingCredits(results.map(r=>r.doe))};
         if (results.some(r=>r.availability!=='clear')) fail('REVIEW_REQUIRED','Review conflicts or unavailable dates individually.');
         if (key!==body.previewKey) fail('PREVIEW_CHANGED','Faculty, DOE or the schedule changed. Preview again.');
       }

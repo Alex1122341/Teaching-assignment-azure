@@ -152,6 +152,29 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
       assert.ok(row.ruleKey&&row.policy);
       return {...row,credit:Number(row.credit)};
     });
+  // Use real SQL queries over this disposable schema, not precomputed Dashboard
+  // response stubs. No data or actions target an institutional database.
+  const dashboard=require('../src/data/sql-dashboard-repository').createSqlDashboardRepository(setup);
+  const worksheets=require('../src/data/sql-doe-worksheet-repository').createSqlDoeWorksheetRepository(setup);
+  async function verifyReadSurfaces(expectedByFaculty){
+    const expected=expectedByFaculty.reduce((sum,[,amount])=>sum+amount,0);
+    const args={academicYear:year},overview=await dashboard.doeOverview(args),summary=await dashboard.teachingSummary(args);
+    assert.equal(overview.teachingDoe,expected);
+    assert.equal(overview.teachingMissingCount,0);
+    for(const [facultyId,amount] of expectedByFaculty){
+      const row=summary.find(r=>r.facultyId.toLowerCase()===facultyId);
+      assert.equal(row.assignedTeachingDoe,amount);
+      assert.equal(row.teachingMissingCount,0);
+      const source=await worksheets.getFacultyWorksheetSource(facultyId,year);
+      const lines=source.lines.filter(l=>l.category==='teaching');
+      assert.equal(new Set(lines.map(l=>l.sourceEntityId)).size,lines.length);
+      assert.equal(lines.reduce((n,l)=>n+l.resultDoe,0),amount);
+      const detail=await dashboard.facultyById({...args,facultyId});
+      assert.equal(detail.teachingAssignments.reduce((n,a)=>n+a.effectiveDoeCredit,0),amount);
+      assert.ok(detail.teachingAssignments.every(a=>a.doeSource==='annual_ledger'));
+    }
+    assert.equal((await dashboard.doeOverview({academicYear:'2027-28'})).teachingLineCount,0);
+  }
   let originalFacts;
   const checkOriginal=async()=>{
     assert.deepEqual(await visible(oldFaculty),['09:00']);
@@ -165,7 +188,37 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     const {seq,key}=await editions.list(uid,year,await repository.list(uid,year));
     return flow.command(uid,{year,action,edition,seq,key,commandId:randomUUID(),...extra});
   };
-  assert.equal((await doe.recalculate({sessionId:oldSession,actor:{uid:owner}})).status,'calculated');
+  // Start from a real legacy value, then promote that specific assignment in
+  // one connection while a second connection reads its worksheet. With one
+  // assignment-led join there is one row before, during and after promotion.
+  await setup.query('UPDATE paws.SessionAssignment SET DoeCredit=.60 WHERE SessionId=@s',{s:oldSession});
+  const oneCredit=async(repo)=>{
+    const src=await repo.getFacultyWorksheetSource(oldFaculty,year);
+    const values=src.lines.filter(l=>l.category==='teaching').map(l=>l.resultDoe);
+    assert.equal(values.length,1,'exactly one row per assignment during promotion');return values[0];
+  };
+  assert.equal(await oneCredit(worksheets),.60);
+  let written,release,reading;
+  const staged=new Promise(resolve=>{written=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+  const started=new Promise(resolve=>{reading=resolve;});
+  const writer=db.transaction(async()=>{
+    const result=await doe.recalculate({sessionId:oldSession,actor:{uid:owner}});
+    assert.equal(result.status,'calculated');written();await gate;
+  });
+  const racing=require('../src/data/sql-doe-worksheet-repository').createSqlDoeWorksheetRepository({
+    query:(sql,p)=>{const result=setup.query(sql,p);if(sql.includes('FROM paws.SessionAssignment AS sa'))reading();return result;}
+  });
+  try{
+    await Promise.race([staged,writer]);
+    const reader=oneCredit(racing);
+    try{await Promise.race([started,reader]);}finally{release();}
+    await writer;const during=await reader;assert.ok(during===.60||during===.21);
+    assert.equal(await oneCredit(worksheets),.21);
+  }finally{release();await writer;}
+  // Restore the original fixture precondition: SQL 019 deliberately prevents
+  // removing assignments with legacy financial evidence during the next switch.
+  await setup.query('UPDATE paws.SessionAssignment SET DoeCredit=NULL WHERE SessionId=@s',{s:oldSession});
+  t.diagnostic('PASS one session credit across concurrent promotion, no lost or double-counted line');
   assert.equal((await doe.recalculate({sessionId:retainedSession,actor:{uid:owner}})).status,'calculated');
   originalFacts=await byRole();
   assert.equal(originalFacts.length,2);
@@ -242,11 +295,13 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.equal(fact.roleType,'Lab Primary');
     assert.equal(fact.credit,fact.sessionId===retainedSession ? .42 : .21);
   }
+  await verifyReadSurfaces([[oldFaculty,0],[newFaculty,.84]]);
   const restore=await command('impact',0);
   assert.equal(restore.retired,1);
   assert.deepEqual(restore.reviews,[]);
   assert.deepEqual(await command('switch',0,{impactKey:restore.impactKey}),{seq:3,active:0});
   await checkOriginal();
+  await verifyReadSurfaces([[oldFaculty,.21],[newFaculty,.42]]);
   const [receipt]=await setup.query(`SELECT
     (SELECT COUNT(*) FROM paws.DvmEditionProjection WHERE RetiredUtc IS NOT NULL) retired,
     (SELECT COUNT(*) FROM paws.DvmEdition) versions,

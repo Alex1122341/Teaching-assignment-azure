@@ -1,6 +1,8 @@
 'use strict';
 const { leaveDto } = require('./sql-afc-special-leave-repository');
 
+const {sumTeachingCredits}=require('../doe/doe-calculation-service');
+const { annualTeachingJoin,authoritativeCredit,teachingEvidence }=require('./sql-doe-assignment-repository');
 const { facultyDisplayNameSql } = require('./faculty-display-name');
 
 // BETA-R4D-10A2 — read-only Azure SQL repository for the Dashboard API.
@@ -25,7 +27,6 @@ const {
 } = require('./academic-year');
 const {
   DOE_NON_CREDIT_SESSION_TYPES,
-  resolveTeachingDoe,
   resolveRoleDoe
 } = require('../domain/doe-calculator');
 
@@ -170,7 +171,7 @@ function addDoeGap(map, facultyId, resolution) {
     bucket.unresolvedCount += 1;
   } else {
     bucket.calculatedCount += 1;
-    bucket.calculatedDoe += Number(resolution.effectiveDoe) || 0;
+    bucket.calculatedDoe = sumTeachingCredits([bucket.calculatedDoe,Number(resolution.effectiveDoe)]);
   }
   map.set(key, bucket);
 }
@@ -181,7 +182,7 @@ function sumDoeGapMap(map) {
     total.gapCount += bucket.gapCount;
     total.calculatedCount += bucket.calculatedCount;
     total.unresolvedCount += bucket.unresolvedCount;
-    total.calculatedDoe += bucket.calculatedDoe;
+    total.calculatedDoe = sumTeachingCredits([total.calculatedDoe,bucket.calculatedDoe]);
   }
   return total;
 }
@@ -205,8 +206,9 @@ async function calculateDoeGapSummary(db, academicYear) {
               sa.DoeCredit AS doeCredit
          FROM paws.SessionAssignment sa
          INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId
+         ${annualTeachingJoin}
         WHERE c.AcademicYear = @academicYear
-          AND sa.DoeCredit IS NULL
+          AND af.AssignmentFactId IS NULL AND sa.DoeCredit IS NULL
           AND (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1))`,
       params
     ),
@@ -233,13 +235,13 @@ async function calculateDoeGapSummary(db, academicYear) {
 
   const teachingByFaculty = new Map();
   for (const row of teachingRows) {
-    const resolution = resolveTeachingDoe({
+    const resolution = teachingEvidence({
       sessionType: toText(row.sessionType),
       teachingRole: toText(row.teachingRole),
       creditedHours: toNumber(row.creditedHours),
       doeQuantity: toNumber(row.doeQuantity),
       doeCredit: null
-    });
+    },academicYear);
     addDoeGap(teachingByFaculty, row.facultyId, resolution);
   }
 
@@ -272,7 +274,7 @@ async function calculateDoeGapSummary(db, academicYear) {
 function effectiveDoeSum(storedDoe, calculatedDoe, resolvedCount, lineCount) {
   if (lineCount === 0) return 0;
   if (resolvedCount === 0) return null;
-  return (storedDoe || 0) + (calculatedDoe || 0);
+  return sumTeachingCredits([storedDoe || 0,calculatedDoe || 0]);
 }
 
 function dashboardRole(row, identity) {
@@ -316,7 +318,7 @@ function dashboardRole(row, identity) {
   };
 }
 
-function createSqlDashboardRepository(db) {
+function createSqlDashboardRepository(db, inReadSnapshot = false) {
   return {
     async reportFaculty() {
       const rows=await db.query(`SELECT TOP (@limit) f.FacultyId AS facultyId,
@@ -750,9 +752,12 @@ function createSqlDashboardRepository(db) {
                sa.DoeUnit AS doeUnit,
                sa.DoeCredit AS doeCredit,
                sa.DoeStatus AS doeStatus,
+               af.AssignmentFactId AS annualFactId, ac.ResultDoe AS annualResult,
+               ac.CalculationStatus AS annualStatus, ac.RuleKey AS annualRuleKey,
                sessional.ContributorLabel AS sessionalLabel
            FROM paws.SessionAssignment sa
            INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId
+           ${annualTeachingJoin}
            OUTER APPLY (SELECT STRING_AGG(CONVERT(nvarchar(max),ContributorLabel),N' / ') AS ContributorLabel
              FROM paws.SessionalAssignment WHERE SessionAssignmentId=sa.SessionAssignmentId) sessional
            WHERE sa.FacultyId = @facultyId
@@ -860,9 +865,11 @@ function createSqlDashboardRepository(db) {
           contributorCategory: row.sessionalLabel ? 'Sessional' : null,
           contributorLabel: toText(row.sessionalLabel)
         };
-        const doe = resolveTeachingDoe(assignment);
+        const doe = teachingEvidence({...assignment,annualFactId:row.annualFactId,annualStatus:row.annualStatus,
+          annualRuleKey:row.annualRuleKey,annualResult:row.annualResult},resolvedYear);
         return {
           ...assignment,
+          ...(row.annualFactId?{doeCredit:doe.storedDoe,doeStatus:doe.status}:{}),
           doeApplicable: doe.applicable,
           calculatedDoeCredit: doe.calculatedDoe,
           effectiveDoeCredit: doe.effectiveDoe,
@@ -1000,6 +1007,7 @@ function createSqlDashboardRepository(db) {
     // deliberately uses separate CTEs for assignments and roles so a faculty
     // member's DOE lines are never multiplied by a cross-join.
     async teachingSummary({ academicYear: year } = {}) {
+      if (!inReadSnapshot && db.transaction && !db.isTransactionActive?.()) return db.transaction(()=>createSqlDashboardRepository(db,true).teachingSummary({academicYear:year}));
       const resolvedYear = resolveAcademicYear(year);
       const doeParams = {
         academicYear: resolvedYear,
@@ -1009,11 +1017,11 @@ function createSqlDashboardRepository(db) {
       const rows = await db.query(
         `WITH teaching AS (
            SELECT sa.FacultyId,
-                  SUM(sa.DoeCredit) AS assignedTeachingDoe,
-                  SUM(CASE WHEN c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) THEN 1 ELSE 0 END) AS teachingLineCount,
-                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1)) AND sa.DoeCredit IS NOT NULL THEN 1 ELSE 0 END) AS teachingRecordedCount,
-                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1)) AND sa.DoeCredit IS NULL THEN 1 ELSE 0 END) AS teachingMissingCount,
-                  SUM(CASE WHEN c.SessionType IN (@doeNa0, @doeNa1) THEN 1 ELSE 0 END) AS teachingNotApplicableCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) THEN ${authoritativeCredit} END) AS assignedTeachingDoe,
+                  SUM(CASE WHEN c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL THEN 1 ELSE 0 END) AS teachingLineCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) AND (${authoritativeCredit}) IS NOT NULL THEN 1 ELSE 0 END) AS teachingRecordedCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) AND (${authoritativeCredit}) IS NULL THEN 1 ELSE 0 END) AS teachingMissingCount,
+                  SUM(CASE WHEN c.SessionType IN (@doeNa0, @doeNa1) AND af.AssignmentFactId IS NULL THEN 1 ELSE 0 END) AS teachingNotApplicableCount,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 1 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 1' THEN 1 ELSE 0 END) AS year1Assignments,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 2 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 2' THEN 1 ELSE 0 END) AS year2Assignments,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 3 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 3' THEN 1 ELSE 0 END) AS year3Assignments,
@@ -1023,6 +1031,7 @@ function createSqlDashboardRepository(db) {
                   COUNT(DISTINCT c.SessionId) AS sessionCount
              FROM paws.SessionAssignment sa
              INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId
+             ${annualTeachingJoin}
             WHERE c.AcademicYear = @academicYear
             GROUP BY sa.FacultyId
          ), roles AS (
@@ -1096,7 +1105,7 @@ function createSqlDashboardRepository(db) {
           ? 0
           : effectiveResolvedCount === 0
             ? null
-            : (assignedTeachingDoe || 0) + (roleDoe || 0);
+            : sumTeachingCredits([assignedTeachingDoe || 0,roleDoe || 0]);
         return {
           facultyId: row.facultyId,
           displayName: toText(row.displayName),
@@ -1174,6 +1183,7 @@ function createSqlDashboardRepository(db) {
 
     // ---------------------------------------------------------- DOE overview
     async doeOverview({ academicYear: year } = {}) {
+      if (!inReadSnapshot && db.transaction && !db.isTransactionActive?.()) return db.transaction(()=>createSqlDashboardRepository(db,true).doeOverview({academicYear:year}));
       const resolvedYear = resolveAcademicYear(year);
       const doeOverviewParams = {
         academicYear: resolvedYear,
@@ -1182,9 +1192,11 @@ function createSqlDashboardRepository(db) {
       };
       const [rows, contractRows, allocationRows, gaps] = await Promise.all([db.query(
         `WITH teaching AS (
-           SELECT sa.DoeCredit
+           SELECT sa.SessionAssignmentId, ${authoritativeCredit} AS DoeCredit,
+                  CASE WHEN af.AssignmentFactId IS NULL AND c.SessionType IN (@doeNa0,@doeNa1) THEN 0 ELSE 1 END AS applicable
              FROM paws.SessionAssignment sa
              INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId
+             ${annualTeachingJoin}
             WHERE c.AcademicYear = @academicYear
          ), roles AS (
            SELECT r.RoleAssignmentId,r.DoeMappedValue, r.DoeOverrideValue,r.AcademicYear
@@ -1193,11 +1205,11 @@ function createSqlDashboardRepository(db) {
            UNION ALL SELECT m.AssignmentId,m.DoeValue,NULL,m.AcademicYear FROM paws.ManualDoeAssignment m WHERE m.AcademicYear=@academicYear AND m.Active=1
          )
          SELECT
-           (SELECT COUNT(sa.SessionAssignmentId) FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId WHERE c.AcademicYear = @academicYear AND (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1))) AS teachingLineCount,
-           (SELECT COUNT(sa.SessionAssignmentId) FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId WHERE c.AcademicYear = @academicYear AND (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1)) AND sa.DoeCredit IS NULL) AS teachingMissingCount,
-           (SELECT COUNT(sa.SessionAssignmentId) FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId WHERE c.AcademicYear = @academicYear AND c.SessionType IN (@doeNa0, @doeNa1)) AS teachingNotApplicableCount,
-           (SELECT SUM(sa.DoeCredit) FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId WHERE c.AcademicYear = @academicYear AND (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1))) AS teachingDoe,
-           (SELECT COUNT(sa.SessionAssignmentId) FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId WHERE c.AcademicYear = @academicYear AND (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1)) AND sa.DoeCredit IS NOT NULL) AS teachingRecordedCount,
+           (SELECT COUNT(t.SessionAssignmentId) FROM teaching t WHERE t.applicable=1) AS teachingLineCount,
+           (SELECT COUNT(t.SessionAssignmentId) FROM teaching t WHERE t.applicable=1 AND t.DoeCredit IS NULL) AS teachingMissingCount,
+           (SELECT COUNT(t.SessionAssignmentId) FROM teaching t WHERE t.applicable=0) AS teachingNotApplicableCount,
+           (SELECT SUM(t.DoeCredit) FROM teaching t WHERE t.applicable=1) AS teachingDoe,
+           (SELECT COUNT(t.SessionAssignmentId) FROM teaching t WHERE t.applicable=1 AND t.DoeCredit IS NOT NULL) AS teachingRecordedCount,
            (SELECT COUNT(r.RoleAssignmentId) FROM roles r WHERE r.AcademicYear = @academicYear) AS roleLineCount,
            (SELECT COUNT(r.RoleAssignmentId) FROM roles r WHERE r.AcademicYear = @academicYear AND r.DoeMappedValue IS NULL AND r.DoeOverrideValue IS NULL) AS roleMissingCount,
            (SELECT SUM(COALESCE(r.DoeOverrideValue, r.DoeMappedValue)) FROM roles r WHERE r.AcademicYear = @academicYear) AS roleDoe,
@@ -1251,12 +1263,12 @@ function createSqlDashboardRepository(db) {
         ? 0
         : teachingRecordedCount + roleRecordedCount === 0
           ? null
-          : (recordedTeachingDoe || 0) + (recordedRoleDoe || 0);
+          : sumTeachingCredits([recordedTeachingDoe || 0,recordedRoleDoe || 0]);
       const effectiveDoeTotal = teachingLineCount + roleLineCount === 0
         ? 0
         : teachingResolvedCount + roleResolvedCount === 0
           ? null
-          : (teachingDoe || 0) + (roleDoe || 0);
+          : sumTeachingCredits([teachingDoe || 0,roleDoe || 0]);
       return {
         academicYear: resolvedYear,
         contractTargetCoverage: {

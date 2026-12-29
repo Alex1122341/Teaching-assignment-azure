@@ -1,4 +1,5 @@
 'use strict';
+const {ledgerTeachingCredit}=require('../doe/doe-calculation-service');
 const {validateSessionAssignmentReplacement,validateSessionCreate}=require('../data/data-api');
 const {digest:hash,canon,courseKey,workingHours}=require('./dvm-working-planner');
 const fail=message=>{throw Object.assign(Error(message),{code:'CALENDAR_REVIEW',status:409});};
@@ -32,7 +33,7 @@ function snapshot(plans,rows,year){
       sources.add(source.id);
       const {course,date,start,end,type,group,topic,room}=source;
       const credits=assignments.map(({facultyId,teachingRole,doe,policyVersionId,policyRevision,ruleKey})=>
-        ({facultyId:idOf(facultyId),teachingRole,doe,policyVersionId,policyRevision,ruleKey}));
+        ({facultyId:idOf(facultyId),teachingRole,doe:ledgerTeachingCredit(doe),policyVersionId,policyRevision,ruleKey}));
       targets.push({id:added?null:id,courseId:added?id:null,curriculumYear:link.curriculumYear,token:link.pawsVersion,assignments:people(assignments),
         sourceId:source.id,revision:source.version,source:{course,date,start,end,type,group,topic,room},credits});
     }
@@ -125,7 +126,7 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
             hours:hours(credit.facultyId),shifts:1,date:row.date,topic:row.topic||'',
             facultyId:credit.facultyId,sessionId:target.id||target.sourceId,
             sourceEntityType:'dvm_working_assignment',sourceEntityId:target.sourceId}});
-          if(result?.status!=='calculated'||result.resultDoe!==credit.doe||result.policyVersionId!==credit.policyVersionId||
+          if(result?.status!=='calculated'||ledgerTeachingCredit(result.resultDoe)!==ledgerTeachingCredit(credit.doe)||result.policyVersionId!==credit.policyVersionId||
              result.policyRevision!==credit.policyRevision||(result.ruleKey??null)!==(credit.ruleKey??null))
             fail('DOE or recorded hours changed. Review the assignment and publish a new version.');
         }
@@ -239,7 +240,7 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
               if(!credit||row.calculationStatus!=='calculated'||row.roleType!==(credit.teachingRole??'').trim()||
                  !Number.isFinite(row.resultDoe)||row.resultDoe<0)
                 fail('Calculated DOE differs for the assigned Faculty or role. Review before switching.');
-              if(op.target&&(row.resultDoe!==credit.doe||
+              if(op.target&&(ledgerTeachingCredit(row.resultDoe)!==ledgerTeachingCredit(credit.doe)||
                  idOf(row.policyVersionId)!==idOf(credit.policyVersionId)||row.policyRevision!==credit.policyRevision||
                  (row.ruleKey??null)!==(credit.ruleKey??null)))
                 fail('Calculated DOE differs from the published version. Review credited hours and policy before switching.');

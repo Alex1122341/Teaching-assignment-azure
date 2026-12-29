@@ -1,5 +1,32 @@
 'use strict';
 
+// Match OPENJSON decimal(12,6) using the same decimal text JSON will send to
+// SQL Server. Binary toFixed/Math.round can send an exact decimal tie down.
+function ledgerMicros(value) {
+  if(typeof value!=='number'||!Number.isFinite(value))return null;
+  const [coefficient,exponent='0']=String(Math.abs(value)).split('e');
+  const [integer,fraction='']=coefficient.split('.');
+  const digits=BigInt(integer+fraction), shift=Number(exponent)-fraction.length+6;
+  const divisor=shift<0?10n**BigInt(-shift):1n;
+  const micro=shift<0?(digits+divisor/2n)/divisor:digits*10n**BigInt(shift);
+  return value<0?-micro:micro;
+}
+function ledgerTeachingCredit(value) {
+  const n=ledgerMicros(value);
+  if(n===null||n>999999999999n||n< -999999999999n)return NaN;
+  return Number(n)/1e6;
+}
+function sumTeachingCredits(values) {
+  let total=0n;
+  for (const v of values){
+    const n=ledgerMicros(v);
+    if(n===null)throw TypeError('Invalid teaching credit');
+    total+=n;
+  }
+  if(total>BigInt(Number.MAX_SAFE_INTEGER)||total<BigInt(Number.MIN_SAFE_INTEGER))throw RangeError('Teaching total exceeds supported precision');
+  return Number(total)/1e6;
+}
+
 const engine = require('../domain/doe-policy-engine');
 const { readMappingFacts } = require('./doe-mapping-facts');
 
@@ -147,8 +174,11 @@ function createDoeCalculationService({ repository } = {}) {
         reason: text(selected.exception.reason), exceptionId: text(selected.exception.exceptionId)
       } : null;
 
+      const resultDoe=text(facts.category||rule?.category)==='teaching'
+        ? ledgerTeachingCredit(calculated.resultDoe) : calculated.resultDoe;
+      if (!Number.isFinite(resultDoe)) throw doeError('OUTPUT_OUT_OF_RANGE','DOE exceeds ledger precision.');
       return {
-        ...calculated,
+        ...calculated,resultDoe,
         ok: true,
         academicYear: year,
         policyVersionId: text(bundle.version.policyVersionId),
@@ -160,7 +190,7 @@ function createDoeCalculationService({ repository } = {}) {
         mappingSnapshot: mappingSnapshot(mapping),
         ruleSnapshot: { ...calculated.ruleSnapshot, ruleKey: calculated.ruleKey, category: text(rule?.category), label: text(rule?.ruleLabel), selectors: rule?.selectors || [] },
         referenceSnapshot,
-        calculationText: `${calculated.resultDoe}% DOE${calculated.ruleKey ? ` · ${calculated.ruleKey}` : ''}`,
+        calculationText: `${resultDoe}% DOE${calculated.ruleKey ? ` · ${calculated.ruleKey}` : ''}`,
         status: 'calculated'
       };
   }
@@ -181,4 +211,4 @@ function createDoeCalculationService({ repository } = {}) {
   };
 }
 
-module.exports = { createDoeCalculationService, doeError };
+module.exports = { ledgerTeachingCredit, sumTeachingCredits, createDoeCalculationService, doeError };

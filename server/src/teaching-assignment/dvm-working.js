@@ -1,4 +1,5 @@
 'use strict';
+const {ledgerTeachingCredit,sumTeachingCredits}=require('../doe/doe-calculation-service');
 const {createPlanner,summarize,canon,courseKey,slotKey,digest,workingHours}=require('./dvm-working-planner');
 const error=(code,message,status=409)=>Object.assign(Error(message),{code,status});
 const validYear=y=>typeof y==='string'&&/^\d{4}-\d{2}$/.test(y)&&Number(y.slice(-2))===(Number(y.slice(0,4))+1)%100;
@@ -48,11 +49,11 @@ async function apply({tx,uid,plan,task,source,reference,requiredInstructors,assi
      if(!await tx.faculty(a.facultyId,source.date))throw error('FACULTY_NOT_ACTIVE','Faculty is not active on the session date.',400);
      let calc;try{calc=await calculate({academicYear:year,facts:{academicYear:year,category:'teaching',activityType:source.type,teachingRole:a.teachingRole,role:a.teachingRole,courseCode:link.courseCode,course:link.courseCode,sessionType:source.type,curriculumStage:String(grade??''),hours:hours(a.facultyId),shifts:1,date:source.date,topic:source.topic||'',facultyId:a.facultyId,sessionId:referenceKind==='session'?link.id:source.id,sourceEntityType:'dvm_working_assignment',sourceEntityId:source.id}});}
      catch(_){throw error('DOE_CALCULATION_FAILED','Working DOE could not be calculated. Nothing was saved.');}
-     if(calc?.status!=='calculated'||typeof calc.resultDoe!=='number'||!Number.isFinite(calc.resultDoe)||calc.resultDoe<0)throw error('DOE_CALCULATION_FAILED','Working DOE requires review. Nothing was saved.');
-     results.push({...a,doe:calc.resultDoe,policyVersionId:calc.policyVersionId,policyRevision:calc.policyRevision,ruleKey:calc.ruleKey??null});
+     if(calc?.status!=='calculated'||typeof calc.resultDoe!=='number'||!Number.isFinite(calc.resultDoe)||calc.resultDoe<0||!Number.isFinite(ledgerTeachingCredit(calc.resultDoe)))throw error('DOE_CALCULATION_FAILED','Working DOE requires review. Nothing was saved.');
+     results.push({...a,doe:ledgerTeachingCredit(calc.resultDoe),policyVersionId:calc.policyVersionId,policyRevision:calc.policyRevision,ruleKey:calc.ruleKey??null});
     }
     delete task.draft;
-    Object.assign(task,{source,link:{referenceKind,pawsId:link.id,pawsVersion:link.version,sourceVersion:source.version,...(referenceKind==='course'?{curriculumYear:String(grade)}:{})},confirmedSlots:requiredInstructors,assignments:results,workingDoe:Number(results.reduce((sum,a)=>sum+a.doe,0).toFixed(8)),status:results.length===requiredInstructors?'done':'todo',reviewReason:null});
+    Object.assign(task,{source,link:{referenceKind,pawsId:link.id,pawsVersion:link.version,sourceVersion:source.version,...(referenceKind==='course'?{curriculumYear:String(grade)}:{})},confirmedSlots:requiredInstructors,assignments:results,workingDoe:sumTeachingCredits(results.map(a=>a.doe)),status:results.length===requiredInstructors?'done':'todo',reviewReason:null});
 }
 function createDvmWorking({repository,read,calculate,editions,checkSchedule,calculator=()=>calculate,project}){
  if(!repository?.transaction||typeof read!=='function'||typeof calculate!=='function')throw TypeError('DVM working dependencies required');

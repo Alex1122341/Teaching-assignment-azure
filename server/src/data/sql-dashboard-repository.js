@@ -1017,11 +1017,11 @@ function createSqlDashboardRepository(db, inReadSnapshot = false) {
       const rows = await db.query(
         `WITH teaching AS (
            SELECT sa.FacultyId,
-                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) THEN ${authoritativeCredit} END) AS assignedTeachingDoe,
-                  SUM(CASE WHEN c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL THEN 1 ELSE 0 END) AS teachingLineCount,
-                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) AND (${authoritativeCredit}) IS NOT NULL THEN 1 ELSE 0 END) AS teachingRecordedCount,
-                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL) AND (${authoritativeCredit}) IS NULL THEN 1 ELSE 0 END) AS teachingMissingCount,
-                  SUM(CASE WHEN c.SessionType IN (@doeNa0, @doeNa1) AND af.AssignmentFactId IS NULL THEN 1 ELSE 0 END) AS teachingNotApplicableCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL OR sa.DoeCredit IS NOT NULL) THEN ${authoritativeCredit} END) AS assignedTeachingDoe,
+                  SUM(CASE WHEN c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL OR sa.DoeCredit IS NOT NULL THEN 1 ELSE 0 END) AS teachingLineCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL OR sa.DoeCredit IS NOT NULL) AND (${authoritativeCredit}) IS NOT NULL THEN 1 ELSE 0 END) AS teachingRecordedCount,
+                  SUM(CASE WHEN (c.SessionType IS NULL OR c.SessionType NOT IN (@doeNa0, @doeNa1) OR af.AssignmentFactId IS NOT NULL OR sa.DoeCredit IS NOT NULL) AND (${authoritativeCredit}) IS NULL THEN 1 ELSE 0 END) AS teachingMissingCount,
+                  SUM(CASE WHEN c.SessionType IN (@doeNa0, @doeNa1) AND af.AssignmentFactId IS NULL AND sa.DoeCredit IS NULL THEN 1 ELSE 0 END) AS teachingNotApplicableCount,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 1 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 1' THEN 1 ELSE 0 END) AS year1Assignments,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 2 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 2' THEN 1 ELSE 0 END) AS year2Assignments,
                   SUM(CASE WHEN TRY_CONVERT(int, c.CurriculumYear) = 3 OR CONVERT(varchar(20), c.CurriculumYear) = 'Year 3' THEN 1 ELSE 0 END) AS year3Assignments,
@@ -1193,7 +1193,7 @@ function createSqlDashboardRepository(db, inReadSnapshot = false) {
       const [rows, contractRows, allocationRows, gaps] = await Promise.all([db.query(
         `WITH teaching AS (
            SELECT sa.SessionAssignmentId, ${authoritativeCredit} AS DoeCredit,
-                  CASE WHEN af.AssignmentFactId IS NULL AND c.SessionType IN (@doeNa0,@doeNa1) THEN 0 ELSE 1 END AS applicable
+                  CASE WHEN af.AssignmentFactId IS NULL AND sa.DoeCredit IS NULL AND c.SessionType IN (@doeNa0,@doeNa1) THEN 0 ELSE 1 END AS applicable
              FROM paws.SessionAssignment sa
              INNER JOIN paws.vCalendarSession c ON c.SessionId = sa.SessionId
              ${annualTeachingJoin}

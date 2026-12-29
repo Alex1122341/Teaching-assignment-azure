@@ -336,6 +336,48 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.deepEqual(await repository.managed(owner,year),[managed]);
     assert.equal((await editions.list(owner,year,[])).seq,4);
   }
+
+  // Augment only this disposable fixture's synthetic 026 policy. The
+  // institutional current policy is never queried or altered by these tests.
+  const lecture=randomUUID(),osce=randomUUID(),exam=randomUUID(),srl=randomUUID(),otherYear=randomUUID();
+  await setup.query(`
+    DECLARE @policy uniqueidentifier='A607A73D-ED99-40E4-A9D3-81DDF6D1E327',@rule uniqueidentifier=NEWID();
+    INSERT paws.DoePolicyRule(RuleId,PolicyVersionId,AcademicYear,RuleKey,Category,ActivityType,RuleLabel,Priority,CalculationMode,ReferenceId,Enabled,ReviewStatus)
+    SELECT @rule,@policy,@year,N'fixture_osce_zero',N'teaching',N'OSCE',N'Fixture explicit OSCE zero',150,N'fixed',ReferenceId,1,N'approved'
+    FROM paws.DoePolicyRule WHERE PolicyVersionId=@policy AND RuleKey=N'teaching_lecture_2026_27';
+    INSERT paws.DoeRuleSelector(SelectorId,RuleId,FieldName,Operator,ValueType,ValueText)
+      VALUES(NEWID(),@rule,N'sessionType',N'equals',N'text',N'OSCE');
+    INSERT paws.DoeRuleParameter(ParameterId,RuleId,Name,ValueNumber) VALUES(NEWID(),@rule,N'fixed',0);
+    INSERT paws.Session(SessionId,AcademicYear,CurriculumYear,CourseId,CourseCode,CourseName,Topic,SessionType,SessionDate,StartTime,EndTime,Room,SourceImportBatchId)
+    SELECT i.id,i.yr,'2',s.CourseId,s.CourseCode,s.CourseName,N'Authority exercise',i.typ,'2026-12-11','09:00','11:00','X',s.SourceImportBatchId
+    FROM paws.Session s CROSS JOIN (VALUES(@lecture,@year,'LEC'),(@osce,@year,'OSCE'),(@exam,@year,'Quiz/Midterm'),(@srl,@year,'SRL'),(@otherYear,'2027-28','LEC')) i(id,yr,typ)
+    WHERE s.SessionId=@existing;
+    INSERT paws.SessionAssignment(SessionAssignmentId,SessionId,FacultyId,FacultyResolutionStatus,TeachingRole,CreditedHours,DoeCredit,SourceImportBatchId,SourceRow)
+    SELECT NEWID(),s.SessionId,@faculty,'resolved',i.role,2,i.credit,s.SourceImportBatchId,7 FROM paws.Session s
+    JOIN (VALUES(@lecture,N'  Lecture  ',NULL),(@osce,NULL,NULL),(@exam,NULL,.13),(@srl,N'SRL',NULL),(@otherYear,N'Lecture',NULL)) i(id,role,credit) ON i.id=s.SessionId;
+  `,{year,lecture,osce,exam,srl,otherYear,existing:oldSession,faculty:oldFaculty});
+  for(const id of [lecture,osce,srl])assert.equal((await doe.recalculate({sessionId:id,actor:{uid:owner}})).status,'calculated');
+  const checkFaculty=async(total)=>{
+    const args={academicYear:year,facultyId:oldFaculty},view=await dashboard.facultyById(args);
+    const values=new Map(view.teachingAssignments.map(a=>[a.sessionId.toLowerCase(),a.effectiveDoeCredit]));
+    assert.deepEqual([...values.entries()].sort(),[[lecture,.60],[osce,0],[exam,.13],[srl,total===1.33?.60:null]].sort());
+    const own=(await dashboard.teachingSummary(args)).find(r=>r.facultyId.toLowerCase()===oldFaculty);
+    assert.equal(own.assignedTeachingDoe,total);assert.equal(own.teachingMissingCount,total===1.33?0:1);
+    const ov=await dashboard.doeOverview(args);assert.equal(ov.teachingDoe,Number((total+.84).toFixed(6)));
+    const src=await worksheets.getFacultyWorksheetSource(oldFaculty,year);
+    assert.deepEqual(src.lines.filter(l=>l.category==='teaching').map(l=>[l.sessionId.toLowerCase(),l.resultDoe]).sort(),[...values.entries()].sort());
+  };
+  await checkFaculty(1.33);
+  const future=await dashboard.facultyById({academicYear:'2027-28',facultyId:oldFaculty});
+  assert.equal(future.teachingAssignments.length,1);assert.equal(future.teachingAssignments[0].effectiveDoeCredit,null);
+  for(const [col,val] of [['RoleType','Lecture'],['CourseCode','wrong course'],['ActivityType','OSCE']]){
+    // All identifiers are literals drawn exclusively from this fixed test list.
+    const [before]=await setup.query('SELECT '+col+' original FROM paws.DoeAssignmentFact WHERE SessionId=@s AND Active=1',{s:srl});
+    await setup.query('UPDATE paws.DoeAssignmentFact SET '+col+'=@v WHERE SessionId=@s AND Active=1',{s:srl,v:val});
+    await checkFaculty(.73);
+    await setup.query('UPDATE paws.DoeAssignmentFact SET '+col+'=@v WHERE SessionId=@s AND Active=1',{s:srl,v:before.original});
+  }
+  t.diagnostic('PASS real SQL across readers: two-hour Lecture/SRL .60, null-role OSCE zero, retained exam .13, year/course/role/type isolation');
   t.diagnostic('PASS Original per-role credit readback, retirement history and stale preview refusal');
   t.diagnostic('PASS idempotent switch, Faculty-scoped live reads, recorded two-hour assignment credited 0.42, version-created row retired, Original restored');
 });

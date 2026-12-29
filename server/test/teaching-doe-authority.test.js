@@ -50,3 +50,14 @@ test('fractional teaching credits round at each SQL ledger row, including exact 
  assert.ok(Number.isNaN(ledgerTeachingCredit(null)));
  assert.ok(Number.isNaN(ledgerTeachingCredit(1000000)));
 });
+
+test('legacy non-credit session does not discard explicit historical evidence',()=>{
+ const {teachingEvidence}=require('../src/data/sql-doe-assignment-repository');
+ for(const amount of [0,.13]){
+   const evidence=teachingEvidence({sessionType:'Quiz/Midterm',doeCredit:amount},year);
+   assert.equal(evidence.applicable,true);assert.equal(evidence.effectiveDoe,amount);
+   assert.equal(evidence.source,'stored');
+ }
+ const missing=teachingEvidence({sessionType:'Quiz/Midterm',doeCredit:null},year);
+ assert.equal(missing.applicable,false);assert.equal(missing.effectiveDoe,null);
+});

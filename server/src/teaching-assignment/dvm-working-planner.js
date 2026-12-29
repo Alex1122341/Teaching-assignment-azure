@@ -260,7 +260,7 @@ const childId=(commandId,index)=>index ? digest(['course',commandId,index]) : co
 
 // One transaction covers every course. Each component uses the original 085
 // immutable plan/receipt pair. The first receipt is the aggregate commit marker.
-function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean}) {
+function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean,trustedCancellations=()=>[]}) {
   async function execute(uid,body) {
     const {year,action,commandId}=body, importing=action==='import', preview=action==='checkBatch';
     const entries=importing ? body.courses : body.items;
@@ -318,7 +318,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
     return repository.transaction(async tx=>{
       const saved=await replay(tx);
       if (saved) return saved;
-      const plans=[], changes=[];
+      const plans=[], changes=[], cancellationEvidence=importing?trustedCancellations(snapshot):[];
       for (const course of courses) {
         const existing=await tx.load(year,course,uid);
         if (grouped.get(course).some(i=>i.expectedRevision!==(existing?.revision??0)))
@@ -328,7 +328,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
           const [request]=grouped.get(course), live=previews.get(course);
           if (live?.key!==request.key || live.count!==request.count)
             fail('SOURCE_CHANGED','Source changed. Preview the courses again.');
-          sync(plan,byCourse.get(course));
+          sync(plan,byCourse.get(course),cancellationEvidence);
         } else if (!existing) fail('STALE_PLAN','Post this course first.');
         plans.push(plan);
       }

@@ -257,3 +257,12 @@ test('084 VISC tag read and edit stay account-access-only; DVM planning can refe
 test('086 adds only the edition command to the DVM working role, without broad privileges or role membership', () => {
   reviewedObjectExecOnly('086_dvm_editions.sql', 'paws_runtime_dvm_working', contract.dvmEditionProcedures);
 });
+
+test('087 local preparation grants one object-level execute and no additional role or table access',()=>{
+  reviewedObjectExecOnly('087_dvm_publication_preparation.sql','paws_runtime_dvm_working',['paws_api.DvmPreparationCommand']);
+  const migration=fs.readFileSync(path.join(root,'database/azure-sql/087_dvm_publication_preparation.sql'),'utf8');
+  assert.match(migration,/FOREIGN KEY\(AcademicYear,Edition\) REFERENCES paws\.DvmEdition/);
+  const rollback=fs.readFileSync(path.join(root,'database/azure-sql/rollback_087_dvm_publication_preparation.sql'),'utf8');
+  assert.match(rollback,/Retain publication preparation history/);
+  assert.doesNotMatch(migration,/\b(?:UPDATE|DELETE)\s+paws\.DvmPublicationPreparation\b/i);
+});

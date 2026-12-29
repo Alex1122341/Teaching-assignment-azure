@@ -8,7 +8,7 @@ const id=FIXTURE.faculty.avery,year=FIXTURE.academicYear,course='VTMD 410';
 const source={id:'dvm-synthetic-410',version:'v1',academicYear:year,course,type:'LAB',date:'2026-12-10',start:'13:00',end:'14:50',timeValid:true,topic:'Synthetic suturing lab',group:'Group 1',suggestions:['Source Suggested Three','Source Suggested Four']};
 const original={...FIXTURE.pawsSessions[1],version:'p1'};
 const policy={version:{policyVersionId:'test-policy',academicYear:year,status:'active',revision:1},rules:[{ruleId:'r1',ruleKey:'lab_primary',category:'teaching',activityType:'LAB',ruleLabel:'Lab Primary',priority:1,calculationMode:'per_hour',resultKind:'credit',enabled:true,reviewStatus:'approved',parameters:[{name:'rate',valueNumber:.21}],inputs:[{inputName:'hours',required:true}],selectors:[{field:'activityType',operator:'equals',valueText:'LAB'},{field:'teachingRole',operator:'equals',valueText:'Lab Primary'}]}],references:[],exceptions:[],courseMappings:[],subjectMappings:[]};
-async function open(browser,device,uid='owner',desk=false,creditedHours=null){
+async function open(browser,device,uid='owner',desk=false,creditedHours=null,preparationEnabled=false){
  const reference=creditedHours===null?original:{...original,assignmentsJson:JSON.stringify([
    {facultyId:id.toUpperCase(),teachingRole:'Lab Primary',active:true,creditedHours}
  ])};
@@ -27,11 +27,13 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
    tags:[{facultyId:id,member:true,label:'Bovine'}],
    sessions:[{...original,batchEditToken:'p1',batchAssignmentReadOnly:false}]
  });
- let seq=0,active=0,historyBlocked=0;
+ let seq=0,active=0,historyBlocked=0,prepared=null;
  const editions={
-  list:async()=>({seq,active,key:'a'.repeat(64),versions:seq?[{id:1,at:'2026-12-10'}]:[]}),
+  list:async()=>({seq,active,key:'a'.repeat(64),versions:seq?[{id:1,at:'2026-12-10'}]:[],...(preparationEnabled?{canPrepare:true,preparations:prepared?[prepared]:[]}:{})}),
   command:async(actor,body)=>{
-   assert.ok(actor==='owner'||(desk&&actor==='general'&&body.action==='publish'));assert.equal(body.seq,seq);
+   assert.ok(actor==='owner'||(desk&&actor==='general'&&['publish','version','prepare'].includes(body.action)));assert.equal(body.seq,seq);
+   if(body.action==='version')return {edition:body.edition,rows:[{source:plan.tasks[0].source,sourceId:plan.tasks[0].source.id,revision:plan.tasks[0].source.version,credits:plan.tasks[0].assignments}]};
+   if(body.action==='prepare'){assert.equal(preparationEnabled,true);assert.equal(prepared,null);prepared={edition:body.edition,status:'blocked_mapping',sessions:1,instructors:1,projectionHash:'b'.repeat(64)};return prepared;}
    if(body.action==='impact')return {changed:1,recalculated:1,added:0,retired:historyBlocked,historyBlocked,reviews:[],pending:0,impactKey:'a'.repeat(64)};
    if(body.action==='switch')active=body.edition;
    return {seq:++seq,active};
@@ -619,3 +621,25 @@ for(const device of DEVICES){
   assert.deepEqual(f.errors,[]);
  });
 }
+
+for(const device of DEVICES)test(device.name+' local version and explicit blocked Lab/DVM preparation are separate',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'general',true,null,true),p=f.page;
+ p.setDefaultTimeout(8000);p.on('dialog',d=>d.accept());
+ f.setRows([{...source,suggestions:['Lindqvist, Avery'],requiredInstructors:1}]);
+ await p.locator('#dvm-working-tab').click();await p.locator('[data-desk=import]').click();
+ await p.locator('[data-desk=all-courses]').check();await p.locator('[data-desk=post]').click();
+ await p.locator('[data-item]').check();await p.locator('[data-batch-role]').fill('Lab Primary');
+ await p.locator('[data-desk=preview]').click();await p.locator('[data-desk=confirm]').click();
+ await p.locator('[data-nav=versions]').click();await p.locator('[data-edition=publish]').click();
+ await p.locator('[data-version]').waitFor();
+ assert.equal(f.posts.filter(x=>x.action==='prepare').length,0);
+ await p.locator('[data-version]').click();
+ await p.locator('[data-desk=prepare-publication]').click();
+ await p.getByText(/Prepared locally · Not sent/).waitFor();
+ assert.equal(f.posts.filter(x=>x.action==='prepare').length,1);
+ assert.equal(f.posts.at(-1).edition,1);
+ assert.equal(await p.locator('[data-edition=switch]').count(),0);
+ assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+ assert.deepEqual(f.errors,[]);
+ await capture(p,device.name+'-publication-preparation');
+});

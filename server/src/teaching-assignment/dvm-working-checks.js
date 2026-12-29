@@ -65,6 +65,10 @@ async function projectWorkload(sources, academicYear, plans, activeProjections=[
   let held=0;
   for (const task of plans.flatMap(p=>p.tasks)) {
     if (task.status!=='done'||task.draft) held++;
+    // A trusted cancellation removes Working projection credit only. Official
+    // current ledger remains unchanged until an explicit correction release.
+    if(task.status==='cancelled' && task.cancellation && task.link &&
+      (task.link.referenceKind??'session')==='session')replaced.add(id(task.link.pawsId));
     if (!task.assignments.length) continue;
     if (task.link && (task.link.referenceKind??'session')==='session') replaced.add(id(task.link.pawsId));
     for (const a of task.assignments) {

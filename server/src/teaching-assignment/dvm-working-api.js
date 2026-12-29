@@ -30,7 +30,7 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowP
    }
    if(q.size)return fail(400,'INVALID_QUERY','Unexpected query.');
    const body=await readJson(request);
-   if(!isOwner&&!['draft','post','refresh','assign','import','checkSlot','identify','checkBatch','assignBatch','workload','publish','version'].includes(body?.action))
+   if(!isOwner&&!['draft','post','refresh','assign','import','checkSlot','identify','checkBatch','assignBatch','workload','publish','version','prepare'].includes(body?.action))
     return fail(403,'DVM_WORKING_DENIED','Only the direct ADFA Owner can switch calendars.');
    return reply(200,await workflow.command(uid,body));
   }catch(e){

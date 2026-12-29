@@ -37,3 +37,15 @@ test('the Working route reports the bounded remaining cooldown for an explicit r
  assert.equal(result.headers['Cache-Control'],'private, no-store');
  assert.doesNotMatch(JSON.stringify(result),/internal failure detail/);
 });
+
+test('preparation uses the existing planner permission, never enables impersonation or unrelated roles',async()=>{
+ const seen=[];
+ const options={verify:async uid=>({uid}),ownerUid:'owner',enabled:true,allowPlanning:true,
+   findUser:async uid=>({baseRole:uid==='faculty'?'faculty':'adfa_general',active:true}),
+   workflow:{command:async(uid,body)=>{seen.push([uid,body.action]);return {status:'blocked_mapping'};}}};
+ const route=createDvmWorkingRoute(options),body={action:'prepare'};
+ for(const [uid,support,status] of [['owner',false,200],['planner',false,200],['faculty',false,403],['owner',true,403],['planner',true,403]])
+   assert.equal((await route(request(uid,'POST','',support,body))).status,status);
+ assert.equal((await createDvmWorkingRoute({...options,allowPlanning:false})(request('planner','POST','',false,body))).status,403);
+ assert.deepEqual(seen,[['owner','prepare'],['planner','prepare']]);
+});

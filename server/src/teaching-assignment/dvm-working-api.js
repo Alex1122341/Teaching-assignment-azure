@@ -36,7 +36,12 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowP
   }catch(e){
    if(e?.number===58608||e?.originalError?.info?.number===58608)
     return fail(409,'CALENDAR_REVIEW','A session could not be retired. Check swap history and assignments before switching.');
-   if(e?.code==='DVM_SOURCE_THROTTLED')return fail(429,'DVM_SOURCE_THROTTLED','Source refresh is cooling down. Try again in 15 seconds.');
+   if(e?.code==='DVM_SOURCE_THROTTLED'){
+    const retryAfterSeconds=Math.max(1,Math.min(15,Math.ceil(Number(e.retryAfterMs)/1000)||15));
+    const message='Wait '+retryAfterSeconds+' second'+(retryAfterSeconds===1?'':'s')+' for a fresh schedule check, then try again.';
+    return {status:429,headers:{...READ_HEADERS,'Retry-After':String(retryAfterSeconds)},
+     jsonBody:{error:{code:e.code,message,details:{retryAfterSeconds}}}};
+   }
    if(typeof e?.status==='number'&&[400,403,409,503].includes(e.status))return fail(e.status,e.code,e.message);
    return fail(503,'DVM_WORKING_UNAVAILABLE','Lab/DVM working assignments could not be read or saved. No partial changes were committed; refresh before retrying.');
   }

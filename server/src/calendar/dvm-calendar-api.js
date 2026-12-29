@@ -85,10 +85,12 @@ function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={})
   throw failed();
  }
  return async function read(force=false){
-  if(force==='publish'&&pending)throw throttled(15_000);
+  // A new assignment or publication must start its own complete source read.
+  const fresh=force==='assign'||force==='publish';
+  if(fresh&&pending)throw throttled(15_000);
   if(pending)return pending;
   const now=clock();
-  if(force!=='publish'&&last&&(!force&&now-last.checkedAtMs<120_000||force&&now-last.checkedAtMs<15_000))return last;
+  if(!fresh&&last&&(!force&&now-last.checkedAtMs<120_000||force&&now-last.checkedAtMs<15_000))return last;
   if(attemptedAt!==null&&now-attemptedAt<15_000)throw throttled(15_000-(now-attemptedAt));
   attemptedAt=now;
   pending=collect().then(snapshot=>(last=snapshot)).finally(()=>{pending=null;});

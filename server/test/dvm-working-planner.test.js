@@ -43,7 +43,11 @@ function fixture() {
   };
   const api=createDvmWorking({
     repository:repo,
-    read:async()=>{f.reads++; if (f.failure) throw Error('short page with continuation failed');return {checkedAt:'2026-12-10T08:00:00Z',rows:f.rows};},
+    read:async force=>{
+      f.reads++;
+      if(force==='assign'&&f.beforeAssignRead)await f.beforeAssignRead();
+      if(f.cooling&&force==='assign')throw Object.assign(Error('cooldown'),{code:'DVM_SOURCE_THROTTLED'});
+      if (f.failure) throw Error('short page with continuation failed');return {checkedAt:'2026-12-10T08:00:00Z',rows:f.rows};},
     calculate:async({facts})=>{
       if (f.failCourse===facts.courseCode) throw Error('DOE unavailable');
       return {status:'calculated',resultDoe:f.rate??(f.hourly?facts.hours*.21:0.21),policyVersionId:'p1',policyRevision:1,ruleKey:'lab'};
@@ -404,5 +408,239 @@ test('alias collapse never replaces explicit staffing with a suggested count',as
   assert.equal(task.proposal.slots,requiredInstructors);assert.equal(task.proposal.ready,false);
   await assert.rejects(f.send(await f.propose()),{code:'REVIEW_REQUIRED'});
   assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+ }
+});
+
+for(const displayFirst of [false,true])test('mixed raw and display comma evidence requires an individual review, display first='+displayFirst,async()=>{
+ const f=fixture(), label='Lindqvist, Avery';
+ f.faculty=[person,{...person,facultyId:b,preferredFirstName:'Kai',preferredLastName:'Avery'}];
+ f.rows=[{...row,suggestionGroups:[
+  {role:'primary',labels:[label],displayOnly:displayFirst},
+  {role:'secondary',labels:['LINDQVIST,Avery'],displayOnly:!displayFirst},
+  {role:'finalized',labels:[label],displayOnly:false}
+ ]}];
+ await f.send(await f.importBody());
+ const {proposal:p}=(await f.get()).plans[0].tasks[0];
+ assert.equal(p.ready,false);
+ assert.equal(p.suggestedCount,0);
+ assert.equal(p.people.length,1);
+ assert.equal(p.people[0].kind,'ambiguous-list');
+ assert.deepEqual(p.people[0].sourceNames[0].sourceRoles,['primary','secondary','finalized']);
+ await assert.rejects(identifyLabel(f,label),{code:'REVIEW_REQUIRED'});
+ await assert.rejects(f.send(await f.propose()),{code:'REVIEW_REQUIRED'});
+ const manual=await f.propose();
+ Object.assign(manual.items[0],{mode:'manual',facultyId:a});
+ await assert.rejects(f.send(manual),{code:'REVIEW_REQUIRED'});
+ assert.equal(f.plans[0].tasks[0].workingDoe,0);
+});
+
+async function legacyReview(confirmed){
+ const f=fixture();
+ f.faculty=[person,{...person,facultyId:b,preferredFirstName:'Kwame'}];
+ f.rows=[{...row,suggestions:['Lindqvist']}];
+ await f.send(await f.importBody());
+ await identifyLabel(f,'Lindqvist',confirmed);
+ f.rows=[{...row,suggestionGroups:[{role:'primary',labels:row.suggestions,displayOnly:false}]}];
+ return f;
+}
+test('same source revision keeps a displaced human match visible and out of both batch modes',async()=>{
+ const f=await legacyReview(b);
+ for(const refresh of [false,true]){
+  if(refresh)await f.send({action:'refresh',course,year,commandId:randomUUID(),expectedRevision:f.plans[0].revision});
+  const before=structuredClone(f.plans);
+  const {proposal:p}=(await f.get()).plans[0].tasks[0];
+  assert.equal(p.ready,false);
+  assert.equal(p.people[0].facultyId,a);
+  assert.equal(p.suggestedCount,1);
+  assert.deepEqual(p.reviewConflicts,[{raw:'Lindqvist',name:'Lindqvist, Kwame'}]);
+  for(const mode of ['matched','manual']){
+   const request=await f.propose();
+   if(mode==='manual')Object.assign(request.items[0],{mode,facultyId:a});
+   await assert.rejects(f.send(request),{code:'REVIEW_REQUIRED'});
+   await assert.rejects(f.send(f.commit(request,{key:'0'.repeat(64)})),{code:'REVIEW_REQUIRED'});
+  }
+  assert.deepEqual(f.plans,before);
+ }
+ const t=f.plans[0].tasks[0];
+ await f.send({action:'assign',course,year,commandId:randomUUID(),expectedRevision:f.plans[0].revision,
+  sourceId:t.source.id,sourceVersion:t.source.version,pawsId:originals[0].id,pawsVersion:'s1',
+  requiredInstructors:1,assignments:[{facultyId:b,teachingRole:'Lab Primary'}]});
+ const saved=(await f.get()).plans[0].tasks[0];
+ assert.equal(saved.status,'done');assert.equal(saved.workingDoe,.21);
+ assert.equal(saved.assignments[0].facultyId,b);
+ assert.equal(saved.verifiedNames[0].facultyId,b);
+ assert.equal(saved.proposal.ready,false);
+ assert.deepEqual(f.originals,originals);
+});
+test('same-person legacy verification still permits a batch, a departed reviewer selection cannot fall through',async()=>{
+ const f=await legacyReview(a);
+ assert.equal((await f.get()).plans[0].tasks[0].proposal.ready,true);
+ assert.equal((await f.send(await f.propose())).rows[0].assignments[0].facultyId,a);
+ const g=await legacyReview(b);
+ g.faculty=[person];
+ const review=(await g.get()).plans[0].tasks[0].proposal;
+ assert.equal(review.ready,false);
+ assert.deepEqual(review.reviewConflicts,[{raw:'Lindqvist',name:null}]);
+ await assert.rejects(g.send(await g.propose()),{code:'REVIEW_REQUIRED'});
+});
+
+for(const mode of ['assign','assignBatch'])test(mode+' requires a fresh snapshot after checking the saved receipt',async()=>{
+ const f=fixture();f.rows=[row];
+ await f.send(await f.importBody());
+ const batch=await f.propose(),preview=await f.send(batch);
+ const body=mode==='assignBatch'?f.commit(batch,preview):{action:mode,course,year,commandId:randomUUID(),expectedRevision:1,
+  sourceId:row.id,sourceVersion:row.version,pawsId:originals[0].id,pawsVersion:'s1',
+  requiredInstructors:1,assignments:[{facultyId:a,teachingRole:'Lab Primary'}]};
+ const before=structuredClone(f.plans);
+ f.cooling=true;
+ await assert.rejects(f.send(body),{code:'DVM_SOURCE_THROTTLED'});
+ assert.deepEqual(f.plans,before);
+ f.cooling=false;f.rows=[{...row,version:'v2'}];
+ await assert.rejects(f.send(body),{code:'SOURCE_CHANGED'});
+ assert.deepEqual(f.plans,before);
+ f.rows=[row];const result=await f.send(body);const reads=f.reads;
+ f.cooling=true;assert.deepEqual(await f.send(body),result);assert.equal(f.reads,reads);
+ assert.equal(f.plans[0].tasks[0].workingDoe,.21);
+ assert.equal(f.plans[0].revision,2);
+});
+
+async function twoRoles({grouped=false,slots=2}={}){
+ const f=fixture();
+ f.faculty=[{...person,preferredFirstName:'Cal',preferredLastName:'Vale'},
+   {...person,facultyId:b,preferredFirstName:'Bea',preferredLastName:'Vale'}];
+ const labels=['Vale','Bea Vale'];
+ const roles=(primary,secondary)=>[
+  {role:'primary',labels:[primary],displayOnly:primary==='Vale'},
+  {role:'secondary',labels:[secondary]}
+ ];
+ f.rows=[{...row,requiredInstructors:slots,suggestions:labels,
+  ...(grouped?{suggestionGroups:roles(...labels)}:{})}];
+ await f.send(await f.importBody());
+ await identifyLabel(f,'Vale',b);
+ const current=(primary,secondary)=>{
+  f.rows=[{...row,requiredInstructors:slots,suggestions:[primary,secondary],suggestionGroups:roles(primary,secondary)}];
+ };
+ const manual=async()=>{
+  const body=await f.propose();
+  Object.assign(body.items[0],{mode:'manual',requiredInstructors:2,facultyId:a});
+  return body;
+ };
+ return {f,current,manual};
+}
+
+for(const path of ['preview','commit'])test('legacy Vale in secondary cannot stand in for a reviewed primary on manual '+path,async()=>{
+ const {f,current,manual}=await twoRoles();
+ current('Cal Vale','Bea Vale');
+ for(const refresh of [false,true]){
+  if(refresh)await f.send({action:'refresh',course,year,commandId:randomUUID(),expectedRevision:f.plans[0].revision});
+  const before=structuredClone([f.plans,f.receipts]);
+  const body=await manual();
+  // Reproduce a previously admissible preview with the very same plan, revision
+  // and selections, but without the conflicting review that an old client missed.
+  const old=fixture();old.faculty=f.faculty;old.plans=structuredClone(f.plans);old.rows=f.rows;
+  delete old.plans[0].tasks[0].verifiedNames;
+  const valid=await old.send(body);
+  assert.equal(valid.rows[0].assignments[0].facultyId,a);
+  await assert.rejects(f.send(path==='preview'?body:f.commit(body,valid)),{code:'REVIEW_REQUIRED'});
+  const p=(await f.get()).plans[0].tasks[0].proposal;
+  assert.equal(p.ready,false);
+  assert.deepEqual(p.reviewConflicts,[{raw:'Vale',name:'Vale, Bea'}]);
+  assert.deepEqual(p.people.map(s=>[s.facultyId,s.sourceRoles]),[[a,['primary']],[b,['secondary']]]);
+  assert.deepEqual([f.plans,f.receipts],before);
+  assert.equal(f.plans[0].tasks[0].workingDoe,0);
+ }
+});
+
+test('the label must retain its own reviewed roles even when aliases still give the person both roles',async()=>{
+ const {f,current,manual}=await twoRoles({grouped:true});
+ assert.deepEqual(f.plans[0].tasks[0].verifiedNames[0].sourceRoles,['primary']);
+ assert.equal((await f.get()).plans[0].tasks[0].proposal.individualReview,false);
+ const request=await manual(),preview=await f.send(request);
+ assert.equal(preview.rows.length,1);
+ current('Bea Vale','Vale');
+ const p=(await f.get()).plans[0].tasks[0].proposal;
+ assert.equal(p.people.length,1);
+ assert.deepEqual(p.people[0].sourceRoles,['primary','secondary']);
+ assert.equal(p.individualReview,true);
+ assert.deepEqual(p.reviewConflicts,[{raw:'Vale',name:'Vale, Bea',sourceRoles:['primary']}]);
+ await assert.rejects(f.send(f.commit(request,preview)),{code:'REVIEW_REQUIRED'});
+ assert.equal(f.plans[0].tasks[0].workingDoe,0);
+ await identifyLabel(f,'Vale',b);
+ const confirmed=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(confirmed.verifiedNames[0].sourceRoles,['secondary']);
+ assert.equal(confirmed.proposal.individualReview,false);
+ assert.equal(confirmed.proposal.suggestedCount,1);
+ assert.equal(confirmed.proposal.ready,false);
+ assert.equal(confirmed.proposal.slots,2);
+ assert.equal(confirmed.status,'todo');
+ assert.deepEqual(confirmed.assignments,[]);
+});
+
+test('legacy unknown, zero and multi-slot requirements do not prove a displaced alias belongs to this role',async()=>{
+ for(const slots of [null,0,2]){
+  const {f,current,manual}=await twoRoles({slots});
+  current('Bea Vale','Bea Vale');
+  const p=(await f.get()).plans[0].tasks[0].proposal;
+  assert.equal(p.slots,slots);assert.equal(p.suggestedCount,1);
+  assert.equal(p.ready,false);assert.equal(p.individualReview,true);
+  await assert.rejects(f.send(await manual()),{code:'REVIEW_REQUIRED'});
+ }
+});
+
+for(const action of ['assign','assignBatch'])test(action+' concurrent duplicates replay only the original actor and intent',async()=>{
+ const f=fixture();f.rows=[row];
+ await f.send(await f.importBody());
+ const batch=await f.propose(), preview=await f.send(batch);
+ const request=action==='assignBatch'?f.commit(batch,preview):{
+  action,course,year,commandId:randomUUID(),expectedRevision:1,sourceId:row.id,sourceVersion:row.version,
+  pawsId:originals[0].id,pawsVersion:'s1',requiredInstructors:1,assignments:[{facultyId:a,teachingRole:'Lab Primary'}]
+ };
+ const changed=structuredClone(request);
+ if(action==='assign')changed.sourceVersion='v2';else changed.items[0].sourceVersion='v2';
+ const started=Promise.withResolvers(),release=Promise.withResolvers();
+ let freshReads=0;
+ f.beforeAssignRead=async()=>{
+  if(++freshReads>1)throw Object.assign(Error('pending'),{code:'DVM_SOURCE_THROTTLED'});
+  started.resolve();await release.promise;
+ };
+ const first=f.send(request);await started.promise;
+ const results=Promise.allSettled([first,f.send(request),f.send(changed),f.send(request,'general'),
+  f.send({...request,commandId:randomUUID()})]);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.plans[0].revision,1);assert.equal(f.plans[0].tasks[0].workingDoe,0);
+ release.resolve();
+ const [saved,retry,different,actor,other]=await results;
+ assert.equal(saved.status,'fulfilled');assert.deepEqual(retry,saved);
+ assert.equal(different.reason.code,'REPLAY_CONFLICT');
+ assert.equal(actor.reason.code,'DVM_SOURCE_THROTTLED');
+ assert.equal(other.reason.code,'DVM_SOURCE_THROTTLED');
+ assert.equal(freshReads,3);
+ assert.equal(f.receipts.size,2);assert.equal(f.plans[0].revision,2);
+ assert.equal(f.plans[0].tasks[0].workingDoe,.21);
+ assert.deepEqual(await f.send(request),saved.value);
+ assert.equal(freshReads,3);
+});
+
+test('a same-role exact identity can replace a label, a namesake elsewhere cannot',async()=>{
+ const f=fixture();
+ f.faculty=[person,{...person,facultyId:b,preferredFirstName:'Kwame'}];
+ const source=(primary,secondary=[])=>({...row,suggestionGroups:[
+  {role:'primary',labels:primary},{role:'secondary',labels:secondary}
+ ]});
+ f.rows=[source(['Lindqvist'])];
+ await f.send(await f.importBody());await identifyLabel(f,'Lindqvist',a);
+ f.rows=[source(['Avery Lindqvist'])];
+ const stable=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(stable.verifiedNames[0].sourceRoles,['primary']);
+ assert.equal(stable.proposal.ready,true);
+ const request=await f.propose(),preview=await f.send(request);
+ assert.equal(preview.rows[0].assignments[0].facultyId,a);
+ for(const next of [source(['Kwame Lindqvist'],['Avery Lindqvist']),
+    source(['Avery Lindqvist','Kwame Lindqvist']),source([],['Avery Lindqvist'])]){
+  f.rows=[next];
+  const p=(await f.get()).plans[0].tasks[0].proposal;
+  assert.equal(p.individualReview,true);assert.equal(p.ready,false);
+  await assert.rejects(f.send(f.commit(request,preview)),{code:'REVIEW_REQUIRED'});
+  assert.equal(f.plans[0].tasks[0].workingDoe,0);
  }
 });

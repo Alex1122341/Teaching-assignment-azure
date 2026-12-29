@@ -61,3 +61,31 @@ test('instructor source groups prefer full raw names, accept arrays, and preserv
  assert.equal(fallback.requiredInstructors,null);
  assert.deepEqual(fallback.suggestionGroups,[{role:'primary',labels:['Lindqvist','Šimek'],displayOnly:true}]);
 });
+
+test('new assignments never reuse a hot, pending or incomplete read; ordinary views still share the cache',async()=>{
+ let now=0,calls=0,release;
+ const read=createFirestoreSnapshot({clock:()=>now,fetchImpl:async(url,options)=>{
+  assert.equal(options.method,'GET');calls++;
+  if(calls===1)return payload([doc('first')]);
+  if(calls===2)return new Promise(resolve=>{release=()=>resolve(payload([doc('background')]))});
+  if(calls===3)return payload([doc('short')],'more');
+  if(calls===4)return new Response('',{status:503});
+  return payload([doc('fresh')]);
+ }});
+ const first=await read(false);
+ now=14999;
+ assert.equal(await read(true),first);
+ await assert.rejects(read('assign'),{code:'DVM_SOURCE_THROTTLED',retryAfterMs:1});
+ assert.equal(calls,1);
+ now=15000;
+ const refresh=read(true);
+ await assert.rejects(read('assign'),{code:'DVM_SOURCE_THROTTLED'});
+ await assert.rejects(read('publish'),{code:'DVM_SOURCE_THROTTLED'});
+ release();const background=await refresh;
+ assert.equal(background.rows[0].id,'background');assert.equal(calls,2);
+ now=30000;
+ await assert.rejects(read('assign'),/source unavailable/i);
+ assert.equal(await read(false),background);
+ await assert.rejects(read('assign'),{code:'DVM_SOURCE_THROTTLED'});
+ now=45000;assert.equal((await read('assign')).rows[0].id,'fresh');assert.equal(calls,5);
+});

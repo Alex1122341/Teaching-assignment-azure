@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='2e55b5396a021499ce9e5bd4069638ef8f0f6f92';
+const BASELINE_COMMIT='0c58dda4600a72203b92b3d32163a903f75cc4f3';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1370,4 +1370,28 @@ test('Lab/DVM review and source freshness promotion pins the exact five runtime 
     assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),
       api.readBaselineFile({root,baselineCommit:product,file})),file);
   }
+});
+
+test('P0 scheduled teaching DOE pins only eight API files; static runtime, builds and historical receipts stay unchanged',()=>{
+  const prior='2e55b5396a021499ce9e5bd4069638ef8f0f6f92',product='0c58dda4600a72203b92b3d32163a903f75cc4f3',api=require('../tools/beta-api-freeze.js');
+  const reviewed={
+    "server/src/data/sql-dashboard-repository.js": "12fe59a21cb7a8cae7261edbc14a8b05a17e6a4d2d07f05a319734b6fb8edaa2",
+    "server/src/data/sql-doe-assignment-repository.js": "6c7118cb6e4ce21be9791a402c5281debcba38598dec7c0be77ebd5c13fc3c98",
+    "server/src/data/sql-doe-worksheet-repository.js": "377ec679cd9f424ea6c88014e9437c3fdf0999ac4837c8f1196876d578b2e46e",
+    "server/src/doe/doe-calculation-service.js": "d784dea6d6c001a1fc2216d452b2eb13285f3577e70b713acab2c8a02cfa65b7",
+    "server/src/teaching-assignment/dvm-working-checks.js": "563f11a6a61dfa6330311ad9eb0e1016b69b8c9c5149f1eb2dc47f4206d559d4",
+    "server/src/teaching-assignment/dvm-working-editions.js": "4d635b2a06b76b69faeb57608ade7f5b578332505bcc74280b078e26bcc6dd8f",
+    "server/src/teaching-assignment/dvm-working-planner.js": "db6b6a7c4818fd2441033b4be81235f9289738ebe8da328f2140cbdc15c46f40",
+    "server/src/teaching-assignment/dvm-working.js": "800a91916c6cc101945022e6d92d17007a41fdc383bda854e1363766c5aac30e"
+};
+  for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
+  for(const [surface,paths,hashes] of [[freeze,historicalStaticPaths,{}],[api,historicalApiPaths,reviewed]]){
+    const inventory=paths(product);
+    assert.deepEqual(inventory,paths(prior));
+    const bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    assert.deepEqual(inventory.filter(file=>!surface.bytesMatch(bytes(prior,file),bytes(product,file))).sort(),
+      Object.keys(hashes).sort());
+    for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
 });

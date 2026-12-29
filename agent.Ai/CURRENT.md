@@ -17,3 +17,12 @@ The promotion covers one frontend file and four API files. Existing assignments,
 - The Owner initiates restarts and enters the API password manually. Do not automate credential entry or restart on their behalf.
 
 See [release policy](../AGENTS.md) and [technical checks](TEST_RELEASE.md). [Historical CURRENT snapshot](https://github.com/Alex1122341/Teaching-assignment-azure/blob/4cff1327224dadc4fa8787fbc9dea0644f45d9a8/agent.Ai/CURRENT.md) retains previous release-specific instructions and evidence.
+
+## P0 teaching DOE candidate (not a release)
+
+Branch product `0c58dda4600a72203b92b3d32163a903f75cc4f3` is based on deployed #225. Eight University API files
+changed; no SQL migration, grant, frontend, Rule Book, deployment, or partner
+write. The current assignment selects one annual calculation or legacy source;
+all Working and annual session credits use per-row ledger precision. See
+[acceptance scope](../docs/testing/p0-teaching-doe-authority.md). Require a
+verified release bundle and notify Alex before any school API replacement.

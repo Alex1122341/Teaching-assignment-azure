@@ -7,10 +7,11 @@ CREATE TABLE paws.DvmPublicationPreparation(
  Actor nvarchar(128) NOT NULL, CommandId uniqueidentifier NOT NULL,
  IntentHash char(64) NOT NULL, ProjectionHash char(64) NOT NULL,
  SessionCount int NOT NULL CHECK(SessionCount>0),
- InstructorCount int NOT NULL CHECK(InstructorCount>=SessionCount),
+ InstructorCount int NOT NULL,
  SourceCheckedAt datetimeoffset(3) NOT NULL,
  PreparedAtUtc datetime2(3) NOT NULL DEFAULT SYSUTCDATETIME(),
  PRIMARY KEY(AcademicYear,Edition), UNIQUE(Actor,CommandId),
+ CONSTRAINT CK_DvmPublicationPreparation_Count CHECK(InstructorCount>=SessionCount),
  FOREIGN KEY(AcademicYear,Edition) REFERENCES paws.DvmEdition(AcademicYear,Edition)
 );
 GO

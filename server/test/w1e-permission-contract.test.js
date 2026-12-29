@@ -262,6 +262,8 @@ test('087 local preparation grants one object-level execute and no additional ro
   reviewedObjectExecOnly('087_dvm_publication_preparation.sql','paws_runtime_dvm_working',['paws_api.DvmPreparationCommand']);
   const migration=fs.readFileSync(path.join(root,'database/azure-sql/087_dvm_publication_preparation.sql'),'utf8');
   assert.match(migration,/FOREIGN KEY\(AcademicYear,Edition\) REFERENCES paws\.DvmEdition/);
+  // SQL Server requires a cross-column condition to be a table constraint.
+  assert.match(migration,/InstructorCount int NOT NULL,\s*SourceCheckedAt[\s\S]+CONSTRAINT CK_DvmPublicationPreparation_Count CHECK\(InstructorCount>=SessionCount\)/);
   const rollback=fs.readFileSync(path.join(root,'database/azure-sql/rollback_087_dvm_publication_preparation.sql'),'utf8');
   assert.match(rollback,/Retain publication preparation history/);
   assert.doesNotMatch(migration,/\b(?:UPDATE|DELETE)\s+paws\.DvmPublicationPreparation\b/i);

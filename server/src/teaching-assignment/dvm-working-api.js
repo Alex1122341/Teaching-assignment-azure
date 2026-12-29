@@ -21,6 +21,7 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowP
    const q=new URL(request.url).searchParams;
    if(request.method==='GET'){
     if(q.size===1&&q.get('capability')==='1')return reply(200,{enabled:true});
+    if(q.size===2&&q.get('sourceStatus')==='1'&&q.has('academicYear'))return reply(200,await workflow.sourceStatus(uid,q.get('academicYear')));
     if(q.has('academicYear')&&(q.size===1||(q.size===2&&q.get('refresh')==='1'))){
      const data=await workflow.get(uid,q.get('academicYear'),q.has('refresh'));
      return reply(200,{...data,canSwitch:isOwner});
@@ -37,7 +38,7 @@ function createDvmWorkingRoute({verify,findUser,enabled=false,ownerUid='',allowP
    if(e?.number===58608||e?.originalError?.info?.number===58608)
     return fail(409,'CALENDAR_REVIEW','A session could not be retired. Check swap history and assignments before switching.');
    if(e?.code==='DVM_SOURCE_THROTTLED'){
-    const retryAfterSeconds=Math.max(1,Math.min(15,Math.ceil(Number(e.retryAfterMs)/1000)||15));
+    const retryAfterSeconds=Math.max(1,Math.ceil(Number(e.retryAfterMs)/1000)||15);
     const message='Wait '+retryAfterSeconds+' second'+(retryAfterSeconds===1?'':'s')+' for a fresh schedule check, then try again.';
     return {status:429,headers:{...READ_HEADERS,'Retry-After':String(retryAfterSeconds)},
      jsonBody:{error:{code:e.code,message,details:{retryAfterSeconds}}}};

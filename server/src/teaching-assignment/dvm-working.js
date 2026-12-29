@@ -1,6 +1,6 @@
 'use strict';
 const {ledgerTeachingCredit,sumTeachingCredits}=require('../doe/doe-calculation-service');
-const {createPlanner,summarize,canon,courseKey,slotKey,digest,workingHours}=require('./dvm-working-planner');
+const {createPlanner,summarize,canon,courseKey,slotKey,digest,workingHours,prepareDirectory,currentIdentityReview}=require('./dvm-working-planner');
 const error=(code,message,status=409)=>Object.assign(Error(message),{code,status});
 const validYear=y=>typeof y==='string'&&/^\d{4}-\d{2}$/.test(y)&&Number(y.slice(-2))===(Number(y.slice(0,4))+1)%100;
 const clean=(v,max)=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=max&&!/[\x00-\x1f]/.test(v);
@@ -25,7 +25,7 @@ function sync(plan,rows,evidence=[]){
         task.consumedCancellationVersions=[...consumed].filter(Boolean);
         task.cancellation={sourceVersion:event.previousVersion,cancellationVersion:event.cancellationVersion,
           priorAssignments:structuredClone(task.assignments),priorWorkingDoe:task.workingDoe};
-        delete task.draft;delete task.verifiedNames;
+        delete task.draft;delete task.verifiedNames;delete task.identityReviewAck;
         Object.assign(task,{status:'cancelled',assignments:[],workingDoe:0,reviewReason:'Authoritative cancellation; working credits removed. Published calendar unchanged.'});
         continue;
        }
@@ -37,7 +37,8 @@ function sync(plan,rows,evidence=[]){
      if(fingerprint(task.source)!==fingerprint(next)){task.status='source_review';task.reviewReason='Source details changed; review and reassign.';}
      else if(task.status==='source_review'&&task.reviewReason?.startsWith('Source row missing')){task.status='source_review';task.reviewReason='Source row returned; review before reassigning.';}
      if(task.source.version!==next.version) {
-      delete task.verifiedNames;
+      // Keep task-scoped Identify evidence. The planner rechecks its label,
+      // active identity and role on the current source; a change needs review.
       // A suggested-name edit alone never discards a confirmed assignment.
       if(task.status!=='source_review' && task.link)task.link.sourceVersion=next.version;
      }
@@ -86,6 +87,20 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    return evidence.filter(e=>e&&!live.has(e.sourceId));
  };
  const planner=createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean,trustedCancellations:confirmedCancellations});
+ // Only a year-scoped revision digest and timestamps leave this light route;
+ // checking freshness does not load SQL plans, faculty, annual DOE or editions.
+ const manifests=new WeakMap();
+ function sourceKey(snapshot,year){
+  let years=manifests.get(snapshot);if(!years){years=new Map();manifests.set(snapshot,years);}
+  if(!years.has(year))years.set(year,digest(snapshot.rows.filter(r=>r.academicYear===year).map(r=>[r.id,r.version]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0)));
+  return years.get(year);
+ }
+ async function sourceStatus(uid,year){
+  if(!validYear(year))throw error('INVALID_YEAR','Invalid academic year.',400);
+  try{const s=await read('poll');return {sourceAvailable:true,sourceKey:sourceKey(s,year),checkedAt:s.checkedAt};}
+  catch(e){return {sourceAvailable:false,sourceKey:null,checkedAt:read.status?.().lastCompleteAt??null,
+    ...(e?.code==='DVM_SOURCE_THROTTLED'?{retryAfterSeconds:Math.max(1,Math.ceil(e.retryAfterMs/1000))}:{})};}
+ }
  async function get(uid,year,force=false){if(!validYear(year))throw error('INVALID_YEAR','Invalid academic year.',400);
   // Saved plans can predate the six-place ledger. Project their live display
   // from the per-person amounts; do not update a plan, receipt or edition.
@@ -100,7 +115,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   try{snapshot=await read(force===true);}catch(_){/* Keep the saved queue readable during an upstream outage. */}
   const sourceAvailable=Array.isArray(snapshot?.rows);
   const sourceRows=sourceAvailable?snapshot.rows.filter(row=>row.academicYear===year):[];
-  const state={plans,versions,sourceRows,checkedAt:snapshot?.checkedAt??null,sourceAvailable};
+  const state={plans,versions,sourceRows,checkedAt:snapshot?.checkedAt??read.status?.().lastCompleteAt??null,sourceKey:sourceAvailable?sourceKey(snapshot,year):null,sourceAvailable};
   if(repository.planning){
    try{
     const resources=await repository.planning(uid,year);
@@ -184,14 +199,15 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   if(action!=='assign'&&Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision'].includes(k)))throw error('INVALID_COMMAND','Unexpected command fields.',400);
   let assignments=[],requiredInstructors=null;const referenceKind=body.referenceKind??'session';
   if(action==='assign'){
-   if(Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision','sourceId','sourceVersion','pawsId','pawsVersion','requiredInstructors','assignments','referenceKind','curriculumYear'].includes(k))||!['session','course'].includes(referenceKind)||
+   if(Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision','sourceId','sourceVersion','pawsId','pawsVersion','requiredInstructors','assignments','referenceKind','curriculumYear','identityReviewKey'].includes(k))||!['session','course'].includes(referenceKind)||
+    (body.identityReviewKey!==undefined&&(typeof body.identityReviewKey!=='string'||!/^[a-f0-9]{64}$/.test(body.identityReviewKey)))||
     (body.curriculumYear!==undefined&&(referenceKind!=='course'||typeof body.curriculumYear!=='string'||!/^[1-4]$/.test(body.curriculumYear)))||
     !clean(body.sourceId,500)||!clean(body.sourceVersion,128)||!uuid(body.pawsId)||!clean(body.pawsVersion,128)||!Number.isInteger(body.requiredInstructors)||body.requiredInstructors<1||body.requiredInstructors>50||!Array.isArray(body.assignments)||body.assignments.length>body.requiredInstructors)throw error('INVALID_ASSIGNMENT','Confirm a source session, reviewed PAWS link, staffing count and assignments.',400);
    requiredInstructors=body.requiredInstructors;
    assignments=body.assignments.map(a=>{if(!uuid(a?.facultyId)||!clean(a?.teachingRole,80)||Object.keys(a).some(k=>!['facultyId','teachingRole'].includes(k)))throw error('INVALID_ASSIGNMENT','Invalid Faculty or teaching role.',400);return {facultyId:a.facultyId.toLowerCase(),teachingRole:a.teachingRole};}).sort((a,b)=>a.facultyId.localeCompare(b.facultyId));
    if(new Set(assignments.map(a=>a.facultyId)).size!==assignments.length)throw error('INVALID_ASSIGNMENT','Duplicate Faculty.',400);
   }
-  const intent=digest({action,year,course,expectedRevision,...(action==='assign'?{sourceId:body.sourceId,sourceVersion:body.sourceVersion,pawsId:body.pawsId.toLowerCase(),pawsVersion:body.pawsVersion,referenceKind,curriculumYear:body.curriculumYear,requiredInstructors,assignments}:{})});
+  const intent=digest({action,year,course,expectedRevision,...(action==='assign'?{sourceId:body.sourceId,sourceVersion:body.sourceVersion,pawsId:body.pawsId.toLowerCase(),pawsVersion:body.pawsVersion,referenceKind,curriculumYear:body.curriculumYear,requiredInstructors,assignments,...(body.identityReviewKey?{identityReviewKey:body.identityReviewKey}:{})}:{})});
   // First resolve an exact committed receipt. After source I/O, check again under the same serialization lock before proceeding.
   const replay=receipt=>{if(receipt.intent!==intent)throw error('REPLAY_CONFLICT','Command replay has a different intent.');return receipt.result;};
   const prior=await repository.transaction(tx=>tx.receipt(uid,commandId));
@@ -214,6 +230,12 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    }else{
     const task=plan.tasks.find(t=>t.source.id===body.sourceId),source=current.get(body.sourceId);
     if(!task||task.status==='cancelled'||!source||source.version!==body.sourceVersion||task.source.version!==body.sourceVersion)throw error('SOURCE_CHANGED','Source changed or missing. Refresh and review first.');
+    if(task.verifiedNames?.length||body.identityReviewKey){
+     const directory=prepareDirectory((await repository.planning(uid,year,{currentOnly:true})).faculty);
+     const identity=currentIdentityReview(task,source,directory);
+     if((identity.key??null)!==(body.identityReviewKey??null))throw error('REVIEW_REQUIRED','Reviewed Faculty evidence changed. Reopen the session and check the individual assignments.');
+     if(identity.key)task.identityReviewAck=currentIdentityReview({...task,confirmedSlots:requiredInstructors,identityReviewAck:null},source,directory).key;
+    }
     await apply({tx,uid,plan,task,source,reference:{kind:referenceKind,id:body.pawsId,version:body.pawsVersion,curriculumYear:body.curriculumYear},requiredInstructors,assignments,calculate});
    }
    plan.revision++;plan.checkedAt=snapshot.checkedAt;
@@ -227,6 +249,6 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   if(!source)throw error('SOURCE_CHANGED','Source session is no longer present.');
   return {source,links:await repository.candidates(uid,year,source)};
  }
- return {get,command,candidates};
+ return {get,command,candidates,sourceStatus};
 }
 module.exports={createDvmWorking};

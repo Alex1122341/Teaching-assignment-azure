@@ -68,7 +68,7 @@ function fixture(preparationEnabled=false) {
   };
   f.gates={taPublish:true,sessionEdit:true,sessionBatchEdit:true,sessionCreate:true,doeRecalculate:true};
   f.api=createEditions({db,ownerUid:owner,gates:f.gates,
-    preparationEnabled,repository:{list:async()=>f.plans,courseLink:async()=>course},
+    preparationEnabled,repository:{planning:async()=>({faculty:f.faculty||[]}),list:async()=>f.plans,courseLink:async()=>course},
     sessions:{
       list:async({sessionId:id})=>id?[f.data.rows[id]].filter(Boolean):Object.values(f.data.rows),
       replaceAssignments:async({sessionId:id,assignments})=>{
@@ -260,4 +260,14 @@ test('preparation hashes only confirmed source identity, revision and staffing i
  const result=await f.command('prepare',1);
  const assignments=[{facultyId,teachingRole:'Lab Primary'}];
  assert.equal(result.projectionHash,digest([year,1,['Arab','arab'].map(sourceId=>({sourceId,sourceRevision:'v1',assignments}))]));
+});
+
+test('Publish rechecks the active directory before releasing prior reviewed assignments',async()=>{
+ const f=fixture(),t=f.plans[0].tasks[0];f.rows=[{...source,suggestions:['Unknown Visitor']}];t.source=f.rows[0];
+ t.verifiedNames=[{raw:'Unknown Visitor',facultyId}];
+ const actual={facultyId,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true};
+ f.faculty=[actual,{...actual,facultyId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',preferredFirstName:'Unknown',preferredLastName:'Visitor'}];
+ await assert.rejects(f.command('publish',0),/reviewed Faculty/i);assert.equal(f.data.events.length,0);
+ assert.deepEqual(t.assignments,[assignment]);assert.equal(t.workingDoe,.21);
+ f.faculty=[actual];await f.command('publish',0);assert.equal(f.data.events.length,1);
 });

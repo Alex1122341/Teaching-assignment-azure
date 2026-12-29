@@ -114,6 +114,26 @@ test('085 real SQL transaction, actor, receipt, rollback and concurrency',async 
  const canonical=await repository.candidates('fixture-owner',year,rows[0]);
  assert.ok(canonical.some(r=>r.kind==='course'&&r.courseCode===course));
  const [saved]=await repository.list('fixture-owner',year);assert.equal(saved.revision,4);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').workingDoe,.21);assert.equal(saved.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(saved.tasks.find(t=>t.source.id==='replacement').workingDoe,0);
+ await t.test('085 durably retains reviewed identity across harmless revisions but rejects role movement',async()=>{
+  const when='2028-29',randomUUID=require('node:crypto').randomUUID;
+  let row={...originalRows[0],academicYear:when,course,id:'review-fixture',date:'2028-12-10',version:'v1',
+   suggestions:['Lindqvist'],suggestionGroups:[{role:'primary',labels:['Lindqvist']}],requiredInstructors:1};
+  const ref={...original,id:randomUUID(),academicYear:when,date:row.date,batchAssignmentReadOnly:false,assignmentsJson:'[]'};
+  const repo=createSqlDvmWorkingRepository(db,{list:async()=>[ref]});
+  repo.planning=async()=>({faculty:[{facultyId,active:true,preferredFirstName:'Avery',preferredLastName:'Lindqvist'}],sessions:[ref]});
+  const again=()=>createDvmWorking({repository:repo,read:async()=>({rows:[row],checkedAt:'2028-12-01T00:00:00Z'}),calculate:svc.preview});
+  const send=(action,expectedRevision,rest={})=>again().command(uid,{action,year:when,course,expectedRevision,commandId:randomUUID(),...rest});
+  await send('post',0);
+  await send('identify',1,{items:[{sourceId:row.id,sourceVersion:'v1'}],raw:'Lindqvist',facultyId});
+  row={...row,version:'v2'};await send('refresh',2);
+  const harmless=(await again().get(uid,when)).plans[0].tasks[0];
+  assert.equal(harmless.proposal.counts.reviewed,1);assert.equal(harmless.assignments.length,0);assert.equal(harmless.workingDoe,0);
+  row={...row,version:'v3',suggestionGroups:[{role:'secondary',labels:['Lindqvist']}]};await send('refresh',3);
+  const moved=(await again().get(uid,when)).plans[0].tasks[0];
+  assert.equal(moved.proposal.individualReview,true);assert.equal(moved.proposal.ready,false);
+  assert.equal(moved.verifiedNames[0].facultyId,facultyId);assert.equal(moved.verifiedNames[0].reviewedVersion,'v1');
+  assert.equal(moved.workingDoe,0);assert.deepEqual(moved.assignments,[]);
+ });
  await t.test('year import and mixed-course batch use the real 085 locks, atomic receipts and rollback',async batch=>{
   const {randomUUID}=require('node:crypto');
   const batchYear='2027-28';

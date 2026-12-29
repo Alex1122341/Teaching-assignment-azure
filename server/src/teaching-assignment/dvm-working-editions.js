@@ -1,7 +1,7 @@
 'use strict';
 const {ledgerTeachingCredit}=require('../doe/doe-calculation-service');
 const {validateSessionAssignmentReplacement,validateSessionCreate}=require('../data/data-api');
-const {digest:hash,canon,courseKey,workingHours}=require('./dvm-working-planner');
+const {digest:hash,canon,courseKey,workingHours,prepareDirectory,currentIdentityReview}=require('./dvm-working-planner');
 const fail=message=>{throw Object.assign(Error(message),{code:'CALENDAR_REVIEW',status:409});};
 const idOf=v=>String(v||'').toLowerCase();
 const people=rows=>rows.map(({facultyId,teachingRole})=>({
@@ -191,6 +191,13 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
         const plans=await repository.list(uid,year);
         if(versionKey(plans)!==key||edition!==state.active)fail('Plan changed. Reload before publishing.');
         const targets=snapshot(plans,source.rows,year);
+        const reviewed=plans.flatMap(p=>p.tasks).filter(t=>t.verifiedNames?.length);
+        if(reviewed.length){
+          const directory=prepareDirectory((await repository.planning(uid,year,{currentOnly:true})).faculty);
+          const incoming=new Map(source.rows.map(r=>[r.id,r]));
+          if(reviewed.some(task=>currentIdentityReview(task,incoming.get(task.source.id),directory).key))
+            fail('Check the reviewed Faculty and confirm the current assignments before publishing.');
+        }
         const seen=new Set();
         for(const target of targets){
           if(target.courseId){

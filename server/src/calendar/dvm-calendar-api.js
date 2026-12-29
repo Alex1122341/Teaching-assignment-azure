@@ -53,18 +53,26 @@ function project(d){
   course:course||'Course not provided',type:type||'Type not provided',topic:text(f,'topic'),room:text(f,'room'),group:text(f,'group'),requiredInstructors:sourceSlots(f),
   suggestions:[...new Set(suggestionGroups.flatMap(g=>g.labels))],suggestionGroups};
 }
-function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={}){
- let last=null,pending=null,attemptedAt=null;
+function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now,synthetic=false}={}){
+ // No configuration permits a fixture observer to read the real provider.
+ const endpoint=synthetic===true?'https://lab-dvm-fixture.invalid/sessions':SOURCE;
+ let last=null,pending=null,attemptedAt=null,passiveAttempt=false,lastFailed=false,retryAt=0,observing=false;
  async function collect(){
   const seenIds=new Set(),seenTokens=new Set(),rows=[];
   const signal=AbortSignal.timeout(15_000);
   let token;
   for(let page=0;page<40;page++){
-   const url=new URL(SOURCE);url.searchParams.set('pageSize','300');
+   const url=new URL(endpoint);url.searchParams.set('pageSize','300');
    FIELDS.forEach(k=>url.searchParams.append('mask.fieldPaths',k));
    if(token)url.searchParams.set('pageToken',token);
    let response;
    try{response=await fetchImpl(url,{method:'GET',redirect:'error',headers:{Accept:'application/json'},signal});}catch{throw failed();}
+   if(response.status===429){
+    const value=response.headers?.get?.('retry-after')||'';
+    const wait=/^\d+$/.test(value)?Number(value)*1000:Date.parse(value)-clock();
+    retryAt=clock()+Math.max(15_000,Number.isSafeInteger(wait)?wait:15_000);
+    throw throttled(retryAt-clock());
+   }
    if(!response.ok)throw failed();
    let value;try{value=await response.json();}catch{throw failed();}
    if(!value||typeof value!=='object'||Array.isArray(value)||value.error||Object.keys(value).some(k=>!['documents','nextPageToken'].includes(k))||
@@ -84,18 +92,47 @@ function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={})
   }
   throw failed();
  }
- return async function read(force=false){
+ async function read(force=false){
   // A new assignment or publication must start its own complete source read.
-  const fresh=force==='assign'||force==='publish';
+  const fresh=force==='assign'||force==='publish',prioritize=fresh||force===true;
+  if(prioritize&&pending&&passiveAttempt){
+   // Never use an observer's read as the fresh Assign/Publish receipt.
+   try{await pending;}catch{/* respect any provider cooldown below */}
+   return read(force);
+  }
   if(fresh&&pending)throw throttled(15_000);
   if(pending)return pending;
   const now=clock();
-  if(!fresh&&last&&(!force&&now-last.checkedAtMs<120_000||force&&now-last.checkedAtMs<15_000))return last;
-  if(attemptedAt!==null&&now-attemptedAt<15_000)throw throttled(15_000-(now-attemptedAt));
-  attemptedAt=now;
-  pending=collect().then(snapshot=>(last=snapshot)).finally(()=>{pending=null;});
+  if(!fresh&&!(prioritize&&passiveAttempt)&&last&&(!force&&now-last.checkedAtMs<120_000||force&&now-last.checkedAtMs<15_000))return last;
+  if(now<retryAt)throw throttled(retryAt-now);
+  if(attemptedAt!==null&&now-attemptedAt<15_000&&!(prioritize&&passiveAttempt))throw throttled(15_000-(now-attemptedAt));
+  attemptedAt=now;passiveAttempt=force==='observe'||force==='poll';
+  pending=collect().then(snapshot=>{lastFailed=false;return last=snapshot;},err=>{lastFailed=true;throw err;}).finally(()=>{pending=null;});
   return pending;
+ }
+ read.status=()=>({state:pending?'reading':lastFailed?'failed':last?'complete':'unread',
+   lastCompleteAt:last?.checkedAt??null,lastAttemptAt:attemptedAt==null?null:new Date(attemptedAt).toISOString()});
+ // A single process-local test/partner-staging seam. The University runtime
+ // never starts a timer. Enabling ongoing provider reads needs a separate contract.
+ read.startLocalObserver=({intervalMs,jitter=Math.random,setTimer=setTimeout,clearTimer=clearTimeout}={})=>{
+  if(synthetic!==true||fetchImpl===globalThis.fetch)throw Error('An explicitly injected synthetic source is required.');
+  if(observing)throw Error('Observer already running.');
+  if(!Number.isSafeInteger(intervalMs)||intervalMs<120_000||intervalMs>86_400_000)throw RangeError('Invalid observer interval');
+  observing=true;let stopped=false,timer,failures=0;
+  const schedule=()=>{
+   if(stopped)return;
+   const backoff=Math.min(86_400_000,intervalMs*2**Math.min(failures,8));
+   const delay=Math.max(retryAt-clock(),Math.ceil(backoff*(1+Math.max(0,Math.min(1,jitter()))*.1)));
+   timer=setTimer(async()=>{
+    if(stopped)return;
+    try{await read('observe');failures=0;}catch{failures++;}
+    schedule();
+   },Math.min(2_147_483_647,delay));
+   timer?.unref?.();
+  };
+  schedule();return ()=>{if(stopped)return;stopped=true;observing=false;clearTimer(timer);};
  };
+ return read;
 }
 function createDvmCalendar({verify,findUser,enabled=false,ownerUid='',read=createFirestoreSnapshot()}){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};

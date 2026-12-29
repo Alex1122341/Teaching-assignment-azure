@@ -699,6 +699,7 @@
         return {requestId:body.requestId||null,idempotentReplay:body.idempotentReplay===true,rows:Array.isArray(body.rows)?body.rows:[]};
       },
       dvmWorkingCapability(){return request('/api/v1/dvm-working?capability=1');},
+      dvmWorkingSourceStatus(year){return request('/api/v1/dvm-working?academicYear='+encodeURIComponent(year)+'&sourceStatus=1');},
       dvmWorkingState(year,{refresh=false}={}){return request('/api/v1/dvm-working?academicYear='+encodeURIComponent(year)+(refresh?'&refresh=1':''));},
       dvmWorkingCandidates(year,sourceId){return request('/api/v1/dvm-working?academicYear='+encodeURIComponent(year)+'&sourceId='+encodeURIComponent(sourceId));},
       dvmWorkingCommand(body){return request('/api/v1/dvm-working',{method:'POST',body});},

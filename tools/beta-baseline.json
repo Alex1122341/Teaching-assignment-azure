@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "adfad572328e1d04022fe9192377073a40c7b5e7",
+  "sourceCommit": "75102a7ddb9d491865b787cdcdbf66772d37cd73",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -82,7 +82,7 @@
     "swap-workflow-sql.js": "2fdb400bd38b6396cc63a20bc274f4dc593012a9311a9f56c71f0fb35665be22",
     "teaching-assignments.css": "9e2173ef52c160dad549e6cdb2e772bbea42768b0f96ef982a9ab6581049f60a",
     "teaching-assignments.html": "977d7d2aaed54940e048ee7e26f605307a8c497153dc1e947e155454665068da",
-    "teaching-assignments.js": "c7da48fa7db82ad3d08a57ff517cb454e1a1183cd9f25af4870a6aaed03eafb5",
+    "teaching-assignments.js": "b1de7a1700d7c12b0d82dac56888cf4ac9b9f6bf2dd7aea9c98406f237e23e9c",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
     "timetable.js": "843cf5d22e12052479d20bdb0059f137205ef7961b0df46e9a64c0eb70e16650",

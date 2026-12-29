@@ -1423,3 +1423,26 @@ test('annual identity and assessment evidence freeze exactly two reviewed reposi
   }
   for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:from,file}),api.readBaselineFile({root,baselineCommit:to,file})),file);
 });
+
+test('P1 local preparation pins one static file and six API files without weakening historical protections',()=>{
+  const prior='034ab0a41c4abda3c0bfa29d07aa3eaffe1348f0',product='a307618308fb795dfd1d729dc57624321c52f704',api=require('../tools/beta-api-freeze.js');
+  const reviewedStatic={"teaching-assignments.js": "6599e1c6e0c7e2be0897cc91da3611690367b97e21f916e8e39f8b6bf7ba7ac2"};
+  const reviewedApi={
+  "server/src/runtime/swa-sql-runtime.js": "96e9bd15ea4f09b407dae36dc347b0bf3e20cd687a3a235417e9d70ce6c6dc44",
+  "server/src/teaching-assignment/dvm-working-api.js": "eba2cb78ac7d855cabb457243b6e32160eb071e59bc93c0d1b85446499f4cf9e",
+  "server/src/teaching-assignment/dvm-working-checks.js": "1c58961f95412c7805eb0465b8924050aba6879b0376f49c785850bdab79886e",
+  "server/src/teaching-assignment/dvm-working-editions.js": "39279d64a1e4a9836d76d5cca57ba54583e4beefb013e96ee603846919f48836",
+  "server/src/teaching-assignment/dvm-working-planner.js": "ae1372eccf10c29ebcd19745227a249eab7acd83ae044a5ffca66e5e759d5fee",
+  "server/src/teaching-assignment/dvm-working.js": "03fed47e624feeb8ad5fe8b68bd468788fdcf16029f3345b74d943c7bf8fd512"
+};
+  for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
+  for(const [surface,paths,count,hashes] of [[freeze,historicalStaticPaths,90,reviewedStatic],[api,historicalApiPaths,149,reviewedApi]]){
+    const inventory=paths(product);
+    assert.equal(inventory.length,count);
+    assert.deepEqual(inventory,paths(prior));
+    const bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    assert.deepEqual(inventory.filter(file=>!surface.bytesMatch(bytes(prior,file),bytes(product,file))).sort(),Object.keys(hashes).sort());
+    for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
+});

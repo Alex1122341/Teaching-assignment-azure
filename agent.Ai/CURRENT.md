@@ -26,3 +26,14 @@ write. The current assignment selects one annual calculation or legacy source;
 all Working and annual session credits use per-row ledger precision. See
 [acceptance scope](../docs/testing/p0-teaching-doe-authority.md). Require a
 verified release bundle and notify Alex before any school API replacement.
+
+## P1 Lab/DVM local publication preparation candidate (not a release)
+
+Product `a307618308fb795dfd1d729dc57624321c52f704` is stacked on the final P0 candidate.
+One static runtime file and six API files are changed. SQL 087 is additive
+and not installed in production. Explicit local preparation is gated and
+does not deliver any data; the existing Firestore reader supplies no
+authoritative cancellations, and the conditional cancellation seam is
+synthetic only. See [testing and contract boundary](../docs/testing/p1-dvm-publication-preparation.md).
+No runtime replacement, external write, grant or live database change is
+authorized by this source checkpoint.

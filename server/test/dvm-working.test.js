@@ -6,7 +6,7 @@ const make=(id='lab-a',version='v1',extra={})=>({id,version,academicYear:year,co
 const original={id:'22222222-2222-4222-8222-222222222222',version:'p1',academicYear:year,date:'2026-12-10',startTime:'09:00:00',endTime:'10:00:00',courseCode:course,sessionType:'LAB',curriculumYear:2};
 function fixture(){
  let state={plans:new Map(),receipts:new Map()};let rows=[make()],fail=false,facultyActive=true;
- const repo={list:async()=>[...state.plans.values()].map(structuredClone),transaction:async fn=>{
+ const repo={list:async()=>[...state.plans.values()].map(plan=>structuredClone(plan)),transaction:async fn=>{
   const next=structuredClone(state);
   const tx={load:async(y,c)=>next.plans.get(y+'/'+c)||null,receipt:async(uid,id)=>next.receipts.get(uid+'/'+id)||null,
    store:async(p,uid,id,intent,result)=>{next.plans.set(p.year+'/'+p.course,structuredClone(p));next.receipts.set(uid+'/'+id,{intent,result:structuredClone(result)});},
@@ -72,4 +72,17 @@ test('a staffing-relevant edit reopens only its exact source row, preserving sib
  await f.cmd('assign',{...base,expectedRevision:2,sourceId:'lab-b',commandId:'assign-b'});
  f.setRows([make('lab-a','v2',{start:'09:15'}),make('lab-b','v1',{group:'B'})]);
  const p=await f.cmd('refresh',{expectedRevision:3});assert.equal(p.tasks.find(t=>t.source.id==='lab-a').status,'source_review');assert.equal(p.tasks.find(t=>t.source.id==='lab-b').status,'done');assert.equal(p.tasks.find(t=>t.source.id==='lab-b').workingDoe,.21);
+});
+
+test('reading an older working plan rounds each person without rewriting its receipt or edition',async()=>{
+ const f=fixture();await f.cmd('post');
+ const [plan]=f.state().plans.values();
+ const t=plan.tasks[0];
+ t.assignments=[{facultyId:faculty,doe:.03166667},{facultyId:original.id,doe:.03166667}];
+ t.workingDoe=.06333334;
+ const before=structuredClone(plan);
+ const shown=(await f.api.get('owner',year)).plans[0].tasks[0];
+ assert.deepEqual(shown.assignments.map(a=>a.doe),[.031667,.031667]);
+ assert.equal(shown.workingDoe,.063334);
+ assert.deepEqual(plan,before);
 });

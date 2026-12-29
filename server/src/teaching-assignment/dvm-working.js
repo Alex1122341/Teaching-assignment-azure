@@ -59,7 +59,14 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
  if(!repository?.transaction||typeof read!=='function'||typeof calculate!=='function')throw TypeError('DVM working dependencies required');
  const planner=createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean});
  async function get(uid,year,force=false){if(!validYear(year))throw error('INVALID_YEAR','Invalid academic year.',400);
-  const plans=await repository.list(uid,year);
+  // Saved plans can predate the six-place ledger. Project their live display
+  // from the per-person amounts; do not update a plan, receipt or edition.
+  const plans=(await repository.list(uid,year)).map(plan=>({...plan,tasks:plan.tasks.map(task=>{
+   if(!task.assignments.length)return task;
+   const assignments=task.assignments.map(a=>({...a,doe:ledgerTeachingCredit(a.doe)}));
+   if(assignments.some(a=>!Number.isFinite(a.doe)))throw error('DOE_CALCULATION_FAILED','Saved Working DOE requires review.');
+   return {...task,assignments,workingDoe:sumTeachingCredits(assignments.map(a=>a.doe))};
+  })}));
   const versions=editions?await editions.list(uid,year,plans):null;
   let snapshot;
   try{snapshot=await read(force===true);}catch(_){/* Keep the saved queue readable during an upstream outage. */}

@@ -24,3 +24,16 @@ test('retirement rejection is actionable without retrying an unknown commit',asy
  assert.equal(result.status,409);assert.match(result.jsonBody.error.message,/swap history/i);
  assert.doesNotMatch(JSON.stringify(result),/private SQL/);
 });
+
+test('the Working route reports the bounded remaining cooldown for an explicit retry',async()=>{
+ const route=createDvmWorkingRoute({verify:async()=>({uid:'owner'}),ownerUid:'owner',enabled:true,
+  findUser:async()=>({baseRole:'owner',active:true}),
+  workflow:{command:async()=>{throw Object.assign(Error('internal failure detail'),{code:'DVM_SOURCE_THROTTLED',retryAfterMs:3001});}}});
+ const result=await route(request('owner','POST','',false,{action:'assignBatch'}));
+ assert.equal(result.status,429);
+ assert.equal(result.headers['Retry-After'],'4');
+ assert.equal(result.jsonBody.error.details.retryAfterSeconds,4);
+ assert.match(result.jsonBody.error.message,/4 seconds/);
+ assert.equal(result.headers['Cache-Control'],'private, no-store');
+ assert.doesNotMatch(JSON.stringify(result),/internal failure detail/);
+});

@@ -475,7 +475,7 @@
       else if(task.draft)kind='draft';
       else if(task.status==='done')kind='done';
       else if(proposal.ready)kind='ready';
-      else if(proposal.people?.some(s=>!s.facultyId))kind='names';
+      else if(proposal.individualReview||proposal.people?.some(s=>!s.facultyId))kind='names';
       rows.push({plan,pi,ti,task,source,proposal,kind,key:pi+':'+ti});
     }));
     return rows.sort((a,b)=>[a.source.date,a.source.start,a.plan.course,a.source.group].join().localeCompare(
@@ -488,7 +488,7 @@
       (!desk.date||r.source.date>=desk.date)&&(!desk.endDate||r.source.date<=desk.endDate)&&
       (!query||[r.plan.course,r.source.topic,r.source.room,r.source.type,r.source.group,
         ...r.source.suggestions||[],...r.task.assignments.map(a=>dvmName(a.facultyId)),
-        ...(r.proposal.people||[]).map(p=>p.name)].join(' ').toLowerCase().includes(query)));
+        ...(r.proposal.people||[]).map(p=>p.name),...(r.proposal.reviewConflicts||[]).map(v=>v.name)].join(' ').toLowerCase().includes(query)));
   }
   const deskLabels={ready:'Ready to confirm',names:'Check name',assign:'Needs instructor',draft:'Draft',review:'Source Review',done:'Done'};
   const deskNumber=value=>Number.isFinite(value)?value.toFixed(4):'Needs review';
@@ -590,7 +590,11 @@
   }
   function deskItem(r){
     const {task:t,source:s,proposal:p,kind,key}=r;
-    const pick=!!(p.link&&!t.draft&&p.current&&!t.reviewReason&&t.status==='todo'&&!t.assignments.length);
+    const prior=(p.reviewConflicts||[]).map(v=>{
+      const role=sourceRoles(v.sourceRoles);
+      return esc(v.name||'No longer in the active directory')+' (“'+esc(v.raw)+'”)'+(role?' · '+role:'');
+    });
+    const pick=!!(!p.individualReview&&p.link&&!t.draft&&p.current&&!t.reviewReason&&t.status==='todo'&&!t.assignments.length);
     const busy=desk.selected.size||desk.match||dvmEdit;
     return `<article class="dv-item" data-dvm-task="${key}">
       <div class="dv-session">
@@ -607,6 +611,7 @@
         <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
       <div class="dv-action"><span class="dv-state dv-${kind}">${deskLabels[kind]}</span>
         <button class="button" data-dvm-edit="${key}" ${busy||!p.current?'disabled':''}>${kind==='done'?'Edit assignment':kind==='draft'?'Resume draft':'Review &amp; assign'}</button></div>
+      ${prior.length?`<div class="dv-wide dv-warning">Previously confirmed ${prior.join(' · ')}. Check the name and source role for this session before assigning.</div>`:''}
       ${t.reviewReason||!p.current?`<div class="dv-wide dv-warning">${esc(t.reviewReason||'Source details changed or unavailable. Refresh from Overview. Existing work is retained.')}</div>`:
         !p.link&&!t.link?'<small class="dv-wide">Select the matching PAWS session or course in Review &amp; assign.</small>':''}
       ${dvmEdit&&dvmEdit.pi===r.pi&&dvmEdit.ti===r.ti?`<div class="dv-wide">${dvmEditor()}</div>`:''}
@@ -755,6 +760,9 @@
       const el=e.target;
       if(!dvmState?.planning||!dvmCurrent(viewRequest)||dvmBusy||dvmPending)return;
       if(el.dataset.filter){
+        // Replacing the focused search input can synchronously fire change.
+        // The input handler already applied this value and will restore focus.
+        if(el.dataset.filter==='query'&&desk.query===el.value)return;
         desk[el.dataset.filter]=el.value;desk.page=0;desk.selected.clear();
       }else if(el.dataset.desk==='all-courses'){
         desk.courses=new Set(el.checked?dvmState.planning.courses.map(c=>c.course):[]);
@@ -956,6 +964,7 @@
   async function sendDvmCommand(command){
     if(dvmBusy)return;
     const request=viewRequest;
+    let resumeDraft=false;
     dvmPending=command;dvmBusy=true;renderDvmWorking();
     try{
       await UCVM_PAWS_DATA.dvmWorkingCommand(command);
@@ -973,13 +982,24 @@
       if(!dvmCurrent(request))return;
       if([400,403,404,409,429].includes(error?.status)){
         dvmPending=null;
+        const cooling=error.status===429&&error.code==='DVM_SOURCE_THROTTLED';
+        // Submit pauses the autosave timer. Only resume a dirty draft, never
+        // the assignment itself, when the source check is still cooling down.
+        resumeDraft=cooling&&command.action==='assign'&&dvmEdit?.dirty&&!dvmEdit.failed;
         if(dvmState.planning){
           desk.message=apiError(error);desk.impact=null;
-          if(command.action==='assignBatch')desk.batch=null;
+          if(command.action==='assignBatch'&&!cooling)desk.batch=null;
+          if(cooling&&command.action==='assignBatch')desk.message+=' Your preview is kept. Confirm again without reloading.';
+          if(cooling&&command.action==='assign')desk.message+=' Your entries are kept. Save again without reloading.';
         }
       }
       setStatus(apiError(error),true);
-    }finally{if(dvmCurrent(request)){dvmBusy=false;renderDvmWorking();}}
+    }finally{
+      if(dvmCurrent(request)){
+        dvmBusy=false;renderDvmWorking();
+        if(resumeDraft)queueDraft();
+      }
+    }
   }
   async function checkDvmChanges(){
     // Real source is pull-only. Only poll while the Owner is in the working tab.

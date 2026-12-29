@@ -13,7 +13,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
    {facultyId:id.toUpperCase(),teachingRole:'Lab Primary',active:true,creditedHours}
  ])};
  const page=await browser.newPage(device.options);const traffic=[],errors=[];page.on('request',q=>traffic.push({url:q.url(),method:q.method()}));page.on('pageerror',e=>errors.push(e.message));
- const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[];
+ const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,waitMs=0,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[];
  if(desk)rows=[{...source,suggestions:['Lindqvist'],requiredInstructors:1}];
  const service=createDoeCalculationService({repository:{loadActivePolicy:async()=>{if(fail)throw Error('DOE unavailable');return policy;}}});
  const repo={
@@ -38,7 +38,11 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
   }
  };
  const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,allowPlanning:desk,workflow:createDvmWorking({repository:repo,editions,checkSchedule:async()=>['clear'],
-  project:async()=>({held:0,rows:[{facultyId:id,current:5,projected:5.385,working:.385,target:8}]}),read:async()=>{if(down)throw Error('Synthetic incomplete source');return {rows,checkedAt:'2026-12-10T08:00:00Z'};},calculate:service.preview})});
+  project:async()=>({held:0,rows:[{facultyId:id,current:5,projected:5.385,working:.385,target:8}]}),read:async mode=>{
+   if(down)throw Error('Synthetic incomplete source');
+   if(mode==='assign'&&waitMs)throw Object.assign(Error('cooling down'),{code:'DVM_SOURCE_THROTTLED',retryAfterMs:waitMs});
+   return {rows,checkedAt:'2026-12-10T08:00:00Z'};
+  },calculate:service.preview})});
  const html=fs.readFileSync(path.join(frontend,'pages/teaching-assignments.html'),'utf8').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').replace(/<link\b[^>]+>/gi,'');
  await page.route('**/*',async r=>{
   const q=r.request(),url=new URL(q.url());if(url.hostname!=='paws-fixture.test')return r.abort();
@@ -69,12 +73,12 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null){
    queueMicrotask(()=>fn(user));
   }};
   window.firebase={apps:[{}],auth:Object.assign(()=>auth,{Auth:{Persistence:{LOCAL:'local'}}})};
-  const req=async(query='',body)=>{const r=await fetch('/api/v1/dvm-working'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+auth.currentUser?.uid,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const json=await r.json();if(!r.ok)throw Object.assign(Error(json.error.message),{status:r.status,code:json.error.code});return json;};
+  const req=async(query='',body)=>{const r=await fetch('/api/v1/dvm-working'+query,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+auth.currentUser?.uid,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});const json=await r.json();if(!r.ok)throw Object.assign(Error(json.error.message),{status:r.status,code:json.error.code,details:json.error.details});return json;};
   window.UCVM_PAWS_DATA={currentUser:async()=>{dispatchEvent(new CustomEvent('paws-profile',{detail:{profile}}));return profile;},effectiveAccess:async()=>({allowed:true}),teachingAssignmentWriteCapabilities:async()=>({}),dashboardFaculty:async()=>[{facultyId:id,displayName:'Lindqvist, Avery'}],teachingAssignmentWorkQueue:async()=>[],teachingAssignmentPublished:async()=>null,dvmWorkingCapability:()=>req('?capability=1'),dvmWorkingState:(y,opt)=>req('?academicYear='+y+(opt?.refresh?'&refresh=1':'')),dvmWorkingCandidates:(y,s)=>req('?academicYear='+y+'&sourceId='+s),dvmWorkingCommand:b=>req('',b)};
  },{uid,id});
  for(const name of ['faculty-name','faculty-route-access','teaching-assignments'])await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  await page.locator('#app').waitFor({state:'visible'});
- return {page,errors,traffic,posts,blockRetirement:()=>{historyBlocked=1;},plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,originalBefore};
+ return {page,errors,traffic,posts,blockRetirement:()=>{historyBlocked=1;},plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,cooldown:ms=>waitMs=ms,originalBefore};
 }
 for(const device of DEVICES)test(device.name+' Post → To Do → assign → real policy calculation with lost response and no upstream write',{skip:!modulePath},async t=>{
  const browser=await launch(t),f=await open(browser,device),p=f.page;
@@ -437,3 +441,181 @@ for(const device of DEVICES)for(const first of [true,false])
   assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);assert.deepEqual(f.errors,[]);
   assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
  });
+
+for(const device of DEVICES){
+ test(device.name+' a displaced confirmation is visible and requires individual assignment after refresh', {skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+  p.setDefaultTimeout(6000);
+  f.setRows([{...source,suggestions:['Baptiste'],requiredInstructors:1}]);
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-desk=import]').click();
+  await p.locator('[data-import-course]').check();
+  await p.locator('[data-desk=post]').click();
+  await p.locator('[data-identify]').click();
+  await p.locator('[data-person-choice]').selectOption(FIXTURE.faculty.kwame);
+  await p.locator('[data-desk=verify]').click();
+  await p.locator('[data-desk=matches]').waitFor();
+  f.setRows([{...source,suggestions:['Avery Lindqvist'],requiredInstructors:1}]);
+  await p.locator('[data-view=queue]').click();
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-nav=queue]').click();
+  const task=p.locator('[data-dvm-task]');await task.waitFor();
+  const text=await task.innerText();
+  assert.match(text,/Previously confirmed/);
+  assert.match(text,/Baptiste, Kwame/);assert.match(text,/Lindqvist, Avery/);
+  assert.equal(await p.locator('[data-item],[data-desk=matches]').count(),0);
+  assert.equal(f.plan().tasks[0].workingDoe,0);
+  const query=p.locator('[data-filter=query]');
+  await query.fill('Baptiste');
+  await query.press('End');await p.keyboard.type(', K');
+  assert.equal(await query.inputValue(),'Baptiste, K');
+  assert.equal(await query.evaluate(el=>el===document.activeElement),true);
+  assert.equal(await task.count(),1);
+  await query.fill('Nonexistent');assert.equal(await task.count(),0);
+  await query.clear();assert.equal(await task.count(),1);
+  await query.fill('Kwame');assert.equal(await task.count(),1);
+  assert.deepEqual(f.errors,[]);
+  await capture(p,device.name+'-prior-match');
+  await task.getByRole('button',{name:'Review & assign',exact:true}).click();
+  await p.locator('[data-dvm-add]').click();
+  await p.locator('[name=link]').selectOption('0');
+  await p.locator('[data-dvm-faculty]').selectOption(FIXTURE.faculty.kwame);
+  await p.locator('[data-dvm-role]').fill('Lab Primary');
+  await p.clock.fastForward(1100);
+  await p.getByText(/Draft saved/).first().waitFor();
+  f.cooldown(2300);
+  const save=p.locator('[data-dvm-save] button[type=submit]');
+  await save.click();await p.locator('#dvm-working-content [role=alert]').waitFor();
+  assert.equal(await p.locator('[data-dvm-faculty]').inputValue(),FIXTURE.faculty.kwame);
+  assert.equal(await p.locator('[data-dvm-role]').inputValue(),'Lab Primary');
+  assert.equal(f.plan().tasks[0].workingDoe,0);
+  f.cooldown(0);await p.clock.fastForward(3500);
+  assert.equal(f.posts.filter(x=>x.action==='assign').length,1);
+  await save.click();await p.getByText(/All sessions are staffed/).first().waitFor();
+  assert.equal(f.plan().tasks[0].assignments[0].facultyId,FIXTURE.faculty.kwame);
+  assert.equal(f.plan().tasks[0].workingDoe,.385);
+  assert.deepEqual(f.errors,[]);assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);
+ });
+ test(device.name+' a source cooldown preserves the batch preview until explicit reconfirmation',{skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+  p.setDefaultTimeout(6000);
+  f.setRows([{...source,suggestions:['Avery Lindqvist'],requiredInstructors:1}]);
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-desk=import]').click();
+  await p.locator('[data-import-course]').check();
+  await p.locator('[data-desk=post]').click();
+  await p.locator('[data-desk=matches]').click();
+  await p.locator('[data-batch-role]').fill('Lab Primary');
+  await p.locator('[data-desk=preview]').click();
+  const save=p.locator('[data-desk=confirm]');await save.waitFor();
+  f.cooldown(3900);await save.click();
+  await p.locator('#dvm-working-content [role=alert]').waitFor();
+  assert.equal(await save.count(),1);
+  assert.match(await p.locator('.dv-review-list').innerText(),/Lindqvist, Avery/);
+  assert.equal(f.plan().tasks[0].workingDoe,0);
+  await capture(p,device.name+'-source-cooldown');
+  f.cooldown(0);await p.clock.fastForward(4500);
+  assert.equal(f.posts.filter(c=>c.action==='assignBatch').length,1);
+  await save.click();await p.getByText(/All sessions are staffed/).first().waitFor();
+  const attempts=f.posts.filter(c=>c.action==='assignBatch');
+  assert.equal(attempts.length,2);assert.equal(attempts[0].previewKey,attempts[1].previewKey);
+  assert.deepEqual(attempts[0].items,attempts[1].items);
+  assert.equal(f.plan().tasks[0].workingDoe,.385);
+  assert.deepEqual(f.errors,[]);
+ });
+}
+
+for(const device of DEVICES)test(device.name+' legacy confirmation is not cleared by finding the same Faculty in secondary', {skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ f.setRows([{...source,suggestions:['Baptiste','Kwame Baptiste'],requiredInstructors:2}]);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();
+ await p.locator('[data-import-course]').check();
+ await p.locator('[data-desk=post]').click();
+ await p.locator('[data-identify]').click();
+ await p.locator('[data-person-choice]').selectOption(FIXTURE.faculty.kwame);
+ await p.locator('[data-desk=verify]').click();
+ await p.locator('[data-dvm-task]').getByRole('button',{name:'Change match'}).waitFor();
+ f.setRows([{...source,suggestions:['Avery Lindqvist','Kwame Baptiste'],requiredInstructors:2,
+  suggestionGroups:[{role:'primary',labels:['Avery Lindqvist']},{role:'secondary',labels:['Kwame Baptiste']}]}]);
+ await p.locator('[data-view=queue]').click();
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-nav=queue]').click();
+ const card=p.locator('[data-dvm-task]');await card.waitFor();
+ const text=await card.innerText();
+ assert.match(text,/Previously confirmed/);
+ assert.match(text,/Primary/);assert.match(text,/Secondary/);
+ assert.match(text,/Lindqvist, Avery/);assert.match(text,/Baptiste, Kwame/);
+ assert.equal(await card.locator('[data-item],[data-identify]').count(),0);
+ assert.equal(await p.locator('[data-desk=matches]').count(),0);
+ assert.equal(f.plan().tasks[0].workingDoe,0);
+ assert.deepEqual(f.plan().tasks[0].assignments,[]);
+ await capture(p,device.name+'-secondary-role');
+ await card.getByRole('button',{name:'Review & assign'}).click();
+ await p.locator('[data-dvm-add]').waitFor();
+ assert.equal(await p.locator('[data-dvm-faculty]').count(),0);
+ assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES){
+ test(device.name+' waiting for a fresh check restores autosave even on immediate submit',{skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+  p.setDefaultTimeout(6000);
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-desk=import]').click();
+  await p.locator('[data-import-course]').check();
+  await p.locator('[data-desk=post]').click();
+  await p.locator('[data-dvm-edit]').click();
+  await p.locator('[data-dvm-add]').click();
+  await p.locator('[name=link]').selectOption('0');
+  await p.locator('[data-dvm-faculty]').selectOption(id);
+  f.cooldown(14700);
+  // Trigger submit in the same browser task, before the draft debounce can fire.
+  await p.locator('[data-dvm-role]').evaluate(input=>{
+   input.value='Lab Primary';input.dispatchEvent(new Event('input',{bubbles:true}));input.form.requestSubmit();
+  });
+  const notice=p.locator('#dvm-working-content [role=alert]');await notice.waitFor();
+  assert.match(await notice.innerText(),/15 seconds.*Save again without reloading/);
+  await p.clock.fastForward(1000);
+  await p.getByText(/Draft saved/).first().waitFor();
+  const task=f.plan().tasks[0];
+  assert.equal(task.status,'todo');assert.equal(task.workingDoe,0);
+  assert.deepEqual(task.draft.assignments,[{facultyId:id,teachingRole:'Lab Primary'}]);
+  assert.equal(await p.locator('[data-dvm-faculty]').inputValue(),id);
+  assert.equal(await p.locator('[data-dvm-role]').inputValue(),'Lab Primary');
+  f.cooldown(0);await p.clock.fastForward(14500);
+  assert.equal(f.posts.filter(c=>c.action==='assign').length,1);
+  await p.locator('[data-dvm-save] button[type=submit]').click();
+  await p.getByText(/All sessions are staffed/).first().waitFor();
+  assert.equal(f.plan().tasks[0].workingDoe,.385);
+  assert.equal(f.plan().tasks[0].draft,undefined);assert.deepEqual(f.errors,[]);
+ });
+ test(device.name+' stale confirmation after cooldown closes the preview without applying the old batch',{skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await open(browser,device,'owner',true),p=f.page;
+  p.setDefaultTimeout(6000);
+  const initial={...source,suggestions:['Avery Lindqvist'],requiredInstructors:1};
+  f.setRows([initial]);
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-desk=import]').click();
+  await p.locator('[data-import-course]').check();
+  await p.locator('[data-desk=post]').click();
+  await p.locator('[data-desk=matches]').click();
+  await p.locator('[data-batch-role]').fill('Lab Primary');
+  await p.locator('[data-desk=preview]').click();
+  const confirm=p.locator('[data-desk=confirm]');await confirm.waitFor();
+  const before=structuredClone(f.plan());
+  f.cooldown(14700);await confirm.click();
+  const alert=p.locator('#dvm-working-content [role=alert]');await alert.waitFor();
+  assert.match(await alert.innerText(),/15 seconds.*Confirm again without reloading/);
+  assert.equal(await confirm.count(),1);assert.deepEqual(f.plan(),before);
+  f.setRows([{...initial,start:'13:15',version:'v2'}]);
+  f.cooldown(0);await p.clock.fastForward(15000);
+  assert.equal(f.posts.filter(c=>c.action==='assignBatch').length,1);
+  await confirm.click();
+  await alert.filter({hasText:/selected session changed/i}).waitFor();
+  assert.equal(await confirm.count(),0);assert.deepEqual(f.plan(),before);
+  assert.equal(f.posts.filter(c=>c.action==='assignBatch').length,2);
+  assert.deepEqual(f.errors,[]);
+ });
+}

@@ -128,9 +128,9 @@ function prepareDirectory(records, tags = []) {
   function suggestions(source,verified){
     const groups=Array.isArray(source.suggestionGroups)?source.suggestionGroups:
       [{role:null,labels:source.suggestions||[],displayOnly:false}];
-    // Count a resolved Faculty once. Keep each source label separately editable:
-    // a reviewed abbreviation can share an ID with an exact name or another review.
-    const result=[], byRaw=new Map(), byId=new Map();
+    // Ambiguity anywhere in a label's provenance wins, even when an exact
+    // spelling occurs first. Resolve identities only after seeing all roles.
+    const occurrences=[], ambiguousKeys=new Set();
     for(const group of groups){
       for(const value of (Array.isArray(group.labels)?group.labels:[])){
         if(typeof value!=='string')continue;
@@ -138,33 +138,60 @@ function prepareDirectory(records, tags = []) {
           for(const {raw,ambiguous} of segments(chunk,group.displayOnly===true)){
             if(!raw||placeholder(raw))continue;
             const key=folded(raw);
-            let evidence=byRaw.get(key);
-            if(!evidence){
-              const person=ambiguous?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
-                match(raw,verified);
-              let entry=byId.get(person.facultyId);
-              if(!entry){
-                entry={...person,sourceRoles:[],sourceNames:[]};
-                result.push(entry);
-                if(person.facultyId)byId.set(person.facultyId,entry);
-              }
-              const name={raw,key,kind:person.kind,sourceRoles:[]};
-              entry.sourceNames.push(name);
-              evidence={entry,name};
-              byRaw.set(key,evidence);
-            }
-            if(group.role){
-              for(const {sourceRoles} of [evidence.entry,evidence.name]){
-                if(!sourceRoles.includes(group.role))sourceRoles.push(group.role);
-              }
-            }
+            if(ambiguous)ambiguousKeys.add(key);
+            occurrences.push({raw,key,role:group.role});
           }
+        }
+      }
+    }
+    // Count each resolved Faculty once, retaining a correction control per label.
+    const result=[], byRaw=new Map(), byId=new Map();
+    for(const {raw,key,role} of occurrences){
+      let evidence=byRaw.get(key);
+      if(!evidence){
+        const person=ambiguousKeys.has(key)?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
+          match(raw,verified);
+        let entry=byId.get(person.facultyId);
+        if(!entry){
+          entry={...person,sourceRoles:[],sourceNames:[]};
+          result.push(entry);
+          if(person.facultyId)byId.set(person.facultyId,entry);
+        }
+        const name={raw,key,kind:person.kind,sourceRoles:[]};
+        entry.sourceNames.push(name);
+        evidence={entry,name};
+        byRaw.set(key,evidence);
+      }
+      if(role){
+        for(const {sourceRoles} of [evidence.entry,evidence.name]){
+          if(!sourceRoles.includes(role))sourceRoles.push(role);
         }
       }
     }
     return result;
   }
   return {directory,people,match,suggestions};
+}
+
+// A match is for a source label and its roles, not every appearance of that
+// instructor on the session. Old plans recorded only the label and Faculty ID.
+function agreesWithReview(review,suggestions,slots) {
+  const person=suggestions.find(p=>p.facultyId===identifier(review.facultyId));
+  if(!person)return false;
+  const label=person.sourceNames.find(n=>n.key===folded(review.raw)&&n.kind==='reviewed');
+  if(review.sourceRoles?.length){
+    if(label)return label.sourceRoles.length===review.sourceRoles.length&&
+      review.sourceRoles.every(role=>label.sourceRoles.includes(role));
+    // A surname may be replaced by an exact full name. It must still be
+    // the sole candidate in every role for which that label was confirmed.
+    return review.sourceRoles.every(role=>
+      person.sourceNames.some(n=>n.kind==='matched'&&n.sourceRoles.includes(role))&&
+      !suggestions.some(p=>p!==person&&p.sourceRoles.includes(role)));
+  }
+  // Without recorded roles only an unambiguous single-person, single-slot
+  // match can carry forward. A different label must be an exact full name.
+  return slots===1&&suggestions.length===1&&
+    (!!label||person.kind==='matched'&&person.sourceNames.length===1&&person.sourceRoles.length<=1);
 }
 
 function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) {
@@ -203,11 +230,17 @@ function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) 
       }
     }
     const unique=new Set(suggestions.map(s=>s.facultyId));
-    const ready=!!(link && current && !task.draft &&
+    const reviewConflicts=task.status==='todo'&&!task.assignments.length
+      ? (task.verifiedNames||[]).filter(v=>!agreesWithReview(v,suggestions,slots))
+        .map(v=>({raw:v.raw,name:people.get(identifier(v.facultyId))?.name??null,
+          ...(v.sourceRoles?.length?{sourceRoles:v.sourceRoles}:{})}))
+      : [];
+    const individualReview=reviewConflicts.length>0||suggestions.some(s=>s.kind==='ambiguous-list');
+    const ready=!!(!individualReview && link && current && !task.draft &&
       task.status==='todo' && !task.reviewReason && !task.assignments.length && slots===1 && slots===suggestions.length &&
       !unique.has(null) && unique.size===slots);
     return {people:suggestions,suggestedCount:suggestions.filter(s=>s.kind!=='ambiguous-list').length,
-      slots,link,ready,previous:[...previous],current};
+      slots,link,ready,previous:[...previous],current,individualReview,reviewConflicts};
   }
   return {directory,propose};
 }
@@ -273,7 +306,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
       const saved=await repository.transaction(replay);
       if (saved) return saved;
     }
-    const snapshot=await read(true);
+    const snapshot=await read(action==='assignBatch'?'assign':true);
     if (!Array.isArray(snapshot?.rows)||!clean(snapshot.checkedAt,128))
       fail('SOURCE_UNAVAILABLE','A complete source refresh is required.',503);
     const rows=snapshot.rows.filter(r=>r.academicYear===year);
@@ -311,7 +344,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
             if (!source || !task || source.version!==item.sourceVersion || task.source.version!==item.sourceVersion ||
                 canon(source.course)!==plan.course) fail('SOURCE_CHANGED','A selected session changed. Review it again.');
             const suggestion=propose(task);
-            if (task.draft||task.reviewReason||task.status!=='todo'||task.assignments.length)
+            if (suggestion.individualReview||task.draft||task.reviewReason||task.status!=='todo'||task.assignments.length)
               fail('REVIEW_REQUIRED','Review ambiguous, partially staffed or edited sessions individually.');
             const reference=suggestion.link;
             if (!reference || reference.kind!==item.reference.kind||reference.id!==item.reference.id || reference.version!==item.reference.version || seen.has(reference.id))
@@ -371,12 +404,16 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
       for(const item of items){
         const task=plan.tasks.find(t=>t.source.id===item.sourceId), live=current.get(item.sourceId);
         if(!live||!task||task.source.version!==item.sourceVersion||live.version!==item.sourceVersion||
-           task.status!=='todo'||task.assignments.length||task.reviewReason||task.draft||
-           !parseSuggestions(live,task.verifiedNames).some(p=>p.sourceNames.some(n=>
-             n.key===folded(raw)&&n.kind!=='ambiguous-list'&&(!p.facultyId||n.kind==='reviewed'))))
+           task.status!=='todo'||task.assignments.length||task.reviewReason||task.draft)
+          fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
+        const key=folded(raw);
+        const label=parseSuggestions(live,task.verifiedNames).flatMap(p=>p.sourceNames).find(n=>n.key===key);
+        if(!label||!['review','missing','reviewed'].includes(label.kind))
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
         if(!await tx.faculty(facultyId,live.date))fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
-        task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==folded(raw)),{raw,facultyId:identifier(facultyId)}];
+        const review={raw,facultyId:identifier(facultyId)};
+        if(label.sourceRoles.length)review.sourceRoles=label.sourceRoles;
+        task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==key),review];
       }
       plan.revision++;
       await tx.store(plan,uid,commandId,intent,plan,expectedRevision);

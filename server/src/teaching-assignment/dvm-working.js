@@ -97,7 +97,22 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   const other=plans.flatMap(p=>p.tasks).filter(t=>t.source.id!==sourceId&&t.assignments.length);
   return {statuses:await checkSchedule(uid,changes,other)};
  }
+ // Let a simultaneous retry wait for its own command. Re-enter the normal
+ // validation and receipt path so a changed intent cannot inherit the result.
+ const assigning=new Map();
  async function command(uid,body){
+  if(!['assign','assignBatch'].includes(body?.action)||!clean(body.commandId,128))return execute(uid,body);
+  const key=JSON.stringify([uid,body.commandId]);
+  const prior=assigning.get(key);
+  if(prior){
+   await prior;
+   return execute(uid,body);
+  }
+  const pending=execute(uid,body);
+  assigning.set(key,pending);
+  try{return await pending;}finally{assigning.delete(key);}
+ }
+ async function execute(uid,body){
   if(validYear(body?.year)&&body.action==='checkSlot'&&checkSchedule)return checkSlot(uid,body);
   if(validYear(body?.year)&&body.action==='identify'&&repository.planning)return planner.identify(uid,body);
   if(validYear(body?.year)&&['import','checkBatch','assignBatch'].includes(body.action)&&repository.planning)
@@ -145,7 +160,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   const replay=receipt=>{if(receipt.intent!==intent)throw error('REPLAY_CONFLICT','Command replay has a different intent.');return receipt.result;};
   const prior=await repository.transaction(tx=>tx.receipt(uid,commandId));
   if(prior)return replay(prior);
-  const snapshot=await read(true);
+  const snapshot=await read(action==='assign'?'assign':true);
   if(!Array.isArray(snapshot?.rows)||!clean(snapshot.checkedAt,128))throw error('SOURCE_UNAVAILABLE','A complete source snapshot is required.',503);
   const rows=snapshot.rows.filter(row=>row.academicYear===year&&canon(row.course)===course);
   if(rows.length>1000||new Set(rows.map(r=>r.id)).size!==rows.length)throw error('SOURCE_UNAVAILABLE','Source plan is ambiguous or too large.',503);

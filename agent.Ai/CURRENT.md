@@ -1,3 +1,9 @@
+# PAWS Beta source checkpoint · 2026-12-29
+
+Lab/DVM review and assignment safeguards are pinned to product `2e55b5396a021499ce9e5bd4069638ef8f0f6f92`. Its source tree is identical to the independently replayed candidate `37a4b3b5`. An ambiguous source label or a conflicting manual confirmation requires individual review. A name in a different role does not confirm the original role. When the timetable is cooling down, keep the preview open and confirm again after the indicated wait; an already committed retry does not create another assignment or DOE credit.
+
+The promotion covers one frontend file and four API files. Existing assignments, DOE rules, production SQL permissions and DVM writeback are unchanged. This is a source checkpoint, not a statement that CI, Stage or Live has passed.
+
 # PAWS Beta source checkpoint · 2026-12-16
 
 [Swap Requests PR #205](https://github.com/Alex1122341/Teaching-assignment-azure/pull/205) builds on Calendar #203 and Hosting #204. Reviewed product `32be2566fb6562f762c4b16a1677e340b728767a` keeps the original Developer dialogs and aligns the standard reminder, queue and Owner override behavior. The 59 focused checks include Faculty, Owner and Developer Chrome scenarios using synthetic requests. See the [release handover](../docs/implementation/faculty-ux-codex-handover.md) for SQL 082, the API and Hosting. Verify the merged SHA and live receipts separately.

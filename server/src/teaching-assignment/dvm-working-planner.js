@@ -128,7 +128,9 @@ function prepareDirectory(records, tags = []) {
   function suggestions(source,verified){
     const groups=Array.isArray(source.suggestionGroups)?source.suggestionGroups:
       [{role:null,labels:source.suggestions||[],displayOnly:false}];
-    const result=[], byRaw=new Map(), byExact=new Map();
+    // Count a resolved Faculty once. Keep each source label separately editable:
+    // a reviewed abbreviation can share an ID with an exact name or another review.
+    const result=[], byRaw=new Map(), byId=new Map();
     for(const group of groups){
       for(const value of (Array.isArray(group.labels)?group.labels:[])){
         if(typeof value!=='string')continue;
@@ -136,16 +138,26 @@ function prepareDirectory(records, tags = []) {
           for(const {raw,ambiguous} of segments(chunk,group.displayOnly===true)){
             if(!raw||placeholder(raw))continue;
             const key=folded(raw);
-            const person=ambiguous?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
-              match(raw,verified);
-            const exact=person.kind==='matched'&&person.facultyId;
-            const prior=byRaw.get(key)||(exact&&byExact.get(exact));
-            if(prior){
-              if(group.role&&!prior.sourceRoles.includes(group.role))prior.sourceRoles.push(group.role);
-              continue;
+            let evidence=byRaw.get(key);
+            if(!evidence){
+              const person=ambiguous?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
+                match(raw,verified);
+              let entry=byId.get(person.facultyId);
+              if(!entry){
+                entry={...person,sourceRoles:[],sourceNames:[]};
+                result.push(entry);
+                if(person.facultyId)byId.set(person.facultyId,entry);
+              }
+              const name={raw,key,kind:person.kind,sourceRoles:[]};
+              entry.sourceNames.push(name);
+              evidence={entry,name};
+              byRaw.set(key,evidence);
             }
-            const entry={...person,sourceRoles:group.role?[group.role]:[]};
-            result.push(entry);byRaw.set(key,entry);if(exact)byExact.set(exact,entry);
+            if(group.role){
+              for(const {sourceRoles} of [evidence.entry,evidence.name]){
+                if(!sourceRoles.includes(group.role))sourceRoles.push(group.role);
+              }
+            }
           }
         }
       }
@@ -360,8 +372,8 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
         const task=plan.tasks.find(t=>t.source.id===item.sourceId), live=current.get(item.sourceId);
         if(!live||!task||task.source.version!==item.sourceVersion||live.version!==item.sourceVersion||
            task.status!=='todo'||task.assignments.length||task.reviewReason||task.draft||
-           !parseSuggestions(live,task.verifiedNames).some(p=>p.key===folded(raw)&&p.kind!=='ambiguous-list'&&
-             (!p.facultyId||p.kind==='reviewed')))
+           !parseSuggestions(live,task.verifiedNames).some(p=>p.sourceNames.some(n=>
+             n.key===folded(raw)&&n.kind!=='ambiguous-list'&&(!p.facultyId||n.kind==='reviewed'))))
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
         if(!await tx.faculty(facultyId,live.date))fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
         task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==folded(raw)),{raw,facultyId:identifier(facultyId)}];

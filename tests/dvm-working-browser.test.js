@@ -392,3 +392,48 @@ for(const device of DEVICES)test(device.name+' only one unknown parsed source na
  assert.deepEqual(f.errors,[]);
  await capture(p,device.name+'-source-name-review');
 });
+
+for(const device of DEVICES)for(const first of [true,false])
+ test(device.name+' reviewed aliases share one suggestion and keep separate correction actions, exact '+(first?'first':'last'),{skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await open(browser,device,first?'owner':'general',true),p=f.page;
+  const aliases=['Lindqvist','A. Lindqvist'],full='Avery Lindqvist';
+  const labels=first?[full,...aliases]:[...aliases,full];
+  f.setRows([{...source,requiredInstructors:1,suggestions:labels,
+   suggestionGroups:labels.map((label,i)=>({role:['primary','secondary','finalized'][i],labels:[label]}))}]);
+  await p.locator('#dvm-working-tab').click();
+  await p.locator('[data-desk=import]').click();await p.locator('[data-desk=all-courses]').check();
+  await p.locator('[data-desk=post]').click();
+  const task=p.locator('[data-dvm-task]');
+  async function selectName(button,raw,facultyId){
+   await button.click();
+   await p.getByRole('heading',{name:'Who is “'+raw+'” on '+course+'?'}).waitFor();
+   await p.locator('[data-person-choice]').selectOption(facultyId);
+   await p.locator('[data-desk=verify]').click();await task.waitFor();
+   assert.equal(f.posts.at(-1).raw,raw);
+   assert.equal(f.posts.at(-1).action,'identify');
+  }
+  for(const raw of aliases)await selectName(task.getByText('Check name',{exact:true}).first(),raw,id);
+  assert.equal(await task.getByText('Suggested · 1 person',{exact:true}).count(),1);
+  assert.equal(await task.getByText('Lindqvist, Avery',{exact:true}).count(),1);
+  assert.ok((await task.innerText()).includes('Source: Primary, Secondary, Finalized'));
+  assert.equal(await task.getByRole('button',{name:'Change match',exact:true}).count(),2);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await capture(p,device.name+'-alias-'+(first?'first':'last'));
+  for(const raw of aliases){
+   const group=task.getByRole('group',{name:'Source name '+raw,exact:true});
+   const change=group.getByRole('button',{name:'Change match',exact:true});
+   await selectName(change,raw,FIXTURE.faculty.kwame);
+   assert.equal(await task.getByText('Suggested · 2 people',{exact:true}).count(),1);
+   assert.equal(await task.getByText('Baptiste, Kwame',{exact:true}).count(),1);
+   assert.equal(f.plan().tasks[0].verifiedNames.find(n=>n.raw!==raw).facultyId,id);
+   await selectName(change,raw,id);
+  }
+  assert.equal(await task.getByText('Ready to confirm',{exact:true}).count(),1);
+  assert.ok((await task.innerText()).includes('0 of 1 staffed'));
+  await task.locator('[data-item]').check();await p.locator('[data-batch-role]').fill('Lab Primary');
+  await p.locator('[data-desk=preview]').click();await p.locator('[data-desk=confirm]').waitFor();
+  assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
+  assert.ok(f.posts.every(cmd=>['import','identify','checkBatch'].includes(cmd.action)));
+  assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);assert.deepEqual(f.errors,[]);
+  assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+ });

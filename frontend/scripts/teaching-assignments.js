@@ -571,6 +571,23 @@
         <label>Teaching role<input data-batch-role list="dvm-roles" placeholder="Choose or type a role" maxlength="80" value="${esc(desk.role)}"></label></div>
       <button class="button button-primary" data-desk="preview">Preview assignments</button></section>`;
   }
+  // Older responses have one label per suggestion. Keep the correction bound
+  // to its own source label even when several labels resolve to the same person.
+  const sourceNames=person=>person.sourceNames??[person];
+  const sourceRoles=roles=>(roles||[]).map(role=>esc(({primary:'Primary',secondary:'Secondary',proposed:'Proposed',finalized:'Finalized'})[role]||role)).join(', ');
+  function deskSuggestion(person,key,editable,busy){
+    const roles=sourceRoles(person.sourceRoles);
+    const controls=sourceNames(person).map((label,index)=>{
+      if(label.kind==='ambiguous-list')return '<small class="dv-warning">Review source name separators; assign people separately.</small>';
+      if(!editable||(person.facultyId&&label.kind!=='reviewed'))return '';
+      const raw=esc(label.raw), action=person.facultyId?'Change match':'Check name';
+      const origin=sourceRoles(label.sourceRoles);
+      const detail=person.facultyId?`<small>“${raw}”${origin?' · '+origin:''}</small>`:'';
+      return `<div role="group" aria-label="Source name ${raw}">${detail}
+        <button class="dv-text" data-identify="${key}:${index}" ${busy?'disabled':''}>${action}</button></div>`;
+    }).join('');
+    return `<div><span>${esc(person.name||person.raw)}</span>${roles?`<small>Source: ${roles}</small>`:''}${controls}</div>`;
+  }
   function deskItem(r){
     const {task:t,source:s,proposal:p,kind,key}=r;
     const pick=!!(p.link&&!t.draft&&p.current&&!t.reviewReason&&t.status==='todo'&&!t.assignments.length);
@@ -583,11 +600,8 @@
           <small>${esc([s.group,s.room,s.topic].filter(Boolean).join(' · '))}</small></div>
       </div>
       <div><span class="dv-label">Suggested · ${p.suggestedCount??(p.people||[]).length} ${(p.suggestedCount??(p.people||[]).length)===1?'person':'people'}</span>
-        ${(p.people||[]).map((person,i)=>`<div><span>${esc(person.name||person.raw)}</span>
-        ${person.sourceRoles?.length?`<small>Source: ${person.sourceRoles.map(role=>esc(({primary:'Primary',secondary:'Secondary',proposed:'Proposed',finalized:'Finalized'})[role]||role)).join(', ')}</small>`:''}
-        ${person.kind==='ambiguous-list'?'<small class="dv-warning">Review source name separators; assign people separately.</small>':
-        (!person.facultyId||person.kind==='reviewed')&&p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft?
-          `<button class="dv-text" data-identify="${key}:${i}" ${busy?'disabled':''}>${person.facultyId?'Change match':'Check name'}</button>`:''}</div>`).join('')||'None'}
+        ${(p.people||[]).map((person,i)=>deskSuggestion(person,key+':'+i,
+          p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft,busy)).join('')||'None'}
         ${p.previous?.length?`<small>Last year · ${p.previous.map(id=>esc(dvmName(id))).join(', ')}</small>`:''}</div>
       <div><span class="dv-label">Assigned</span>${t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join(', ')||'None'}
         <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
@@ -794,12 +808,13 @@
       const courses=dvmState.planning.courses.filter(c=>desk.courses.has(c.course));
       if(courses.length)return sendDvmCommand(command('import',{courses}));
     }else if(b.dataset.identify){
-      const [pi,ti,i]=b.dataset.identify.split(':').map(Number),plan=dvmState.plans[pi];
-      const {source,proposal}=plan.tasks[ti], person=proposal.people[i], {raw}=person;
-      if(person.kind==='ambiguous-list')return;
+      const [pi,ti,i,index]=b.dataset.identify.split(':').map(Number),plan=dvmState.plans[pi];
+      const {source,proposal}=plan.tasks[ti],person=proposal.people[i],label=sourceNames(person)[index];
+      if(!label||label.kind==='ambiguous-list'||(person.facultyId&&label.kind!=='reviewed'))return;
+      const {raw}=label;
       const items=plan.tasks.filter(t=>t.status==='todo'&&!t.draft&&!t.reviewReason&&!t.assignments.length&&
-        t.proposal.current&&t.proposal.people.some(p=>p.kind!=='ambiguous-list'&&(p.key??p.raw)===(person.key??raw)&&
-          (!p.facultyId||t.source.id===source.id)))
+        t.proposal.current&&t.proposal.people.some(p=>(!p.facultyId||t.source.id===source.id)&&
+          sourceNames(p).some(n=>n.kind!=='ambiguous-list'&&(n.key??n.raw)===(label.key??raw))))
         .map(t=>t.source);
       desk.match={course:plan.course,revision:plan.revision,raw,items,source,date:source.date,group:source.group};
       desk.lookup='';desk.facultyId='';

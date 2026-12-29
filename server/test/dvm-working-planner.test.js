@@ -336,3 +336,73 @@ test('display-only surname list colliding with a canonical comma label stays amb
  assert.deepEqual(proposal.people.map(p=>p.kind),['ambiguous-list']);
  assert.equal(proposal.suggestedCount,0);assert.equal(proposal.slots,0);assert.equal(proposal.ready,false);
 });
+
+function identifyLabel(f,raw,facultyId=a){
+ return f.send({action:'identify',year,course,commandId:randomUUID(),expectedRevision:f.plans[0].revision,
+  raw,facultyId,items:[{sourceId:row.id,sourceVersion:row.version}]});
+}
+
+for(const [order,labels] of [
+ ['exact first',['Avery Lindqvist','Lindqvist']],
+ ['review first',['Lindqvist','Avery Lindqvist']]
+])test('one Faculty ID after a reviewed surname, '+order+'; preview needs no extra slot or automatic credit',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,suggestions:labels,suggestionGroups:[
+  {role:'primary',labels:[labels[0]]},{role:'secondary',labels:[labels[1]]},{role:'finalized',labels:['Lindqvist']}
+ ]}];
+ await f.send(await f.importBody());
+ await identifyLabel(f,'Lindqvist');
+ const task=(await f.get()).plans[0].tasks[0],p=task.proposal;
+ assert.equal(p.suggestedCount,1);
+ assert.deepEqual(p.people.map(person=>person.facultyId),[a]);
+ assert.deepEqual(p.people[0].sourceRoles,['primary','secondary','finalized']);
+ assert.deepEqual(p.people[0].sourceNames.map(n=>n.raw),labels);
+ const alias=p.people[0].sourceNames.find(n=>n.raw==='Lindqvist');
+ assert.deepEqual(alias.sourceRoles,[order==='exact first'?'secondary':'primary','finalized']);
+ assert.equal(p.slots,1);assert.equal(p.ready,true);
+ const check=await f.propose(),preview=await f.send(check);
+ assert.deepEqual(preview.rows[0].assignments.map(actor=>actor.facultyId),[a]);
+ assert.deepEqual(f.plans[0].tasks[0].assignments,[]);assert.equal(f.plans[0].tasks[0].workingDoe,0);
+ await assert.rejects(identifyLabel(f,'Avery Lindqvist',b),{code:'REVIEW_REQUIRED'});
+ await identifyLabel(f,'Lindqvist',b);
+ const corrected=(await f.get()).plans[0].tasks[0];
+ assert.equal(corrected.proposal.ready,false);
+ assert.equal(corrected.proposal.suggestedCount,2);
+ assert.equal(corrected.proposal.people.find(p=>p.facultyId===b).name,'Šimek, Nola');
+ await assert.rejects(f.send(f.commit(check,preview)),{code:'STALE_PLAN'});
+ assert.deepEqual(f.originals,originals);
+});
+
+test('two reviewed aliases stay editable independently; unresolved suggestions keep their own entries',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,suggestions:['A. Lindqvist','Lindqvist','Visiting Instructor','Guest Instructor'],requiredInstructors:null}];
+ await f.send(await f.importBody());
+ for(const raw of ['A. Lindqvist','Lindqvist'])await identifyLabel(f,raw);
+ const read=async()=> (await f.get()).plans[0].tasks[0];
+ const {proposal}=await read();
+ assert.deepEqual(proposal.people.map(p=>p.facultyId),[a,null,null]);
+ assert.equal(proposal.suggestedCount,3);assert.equal(proposal.slots,null);
+ for(const raw of ['A. Lindqvist','Lindqvist']){
+  await identifyLabel(f,raw,b);
+  const t=await read();
+  assert.equal(t.proposal.suggestedCount,4);
+  assert.equal(t.proposal.people.find(p=>p.facultyId===b).raw,raw);
+  assert.equal(t.verifiedNames.find(n=>n.raw!==raw).facultyId,a);
+  await identifyLabel(f,raw);
+ }
+ const t=await read();
+ assert.equal(t.proposal.suggestedCount,3);assert.equal(t.proposal.ready,false);
+ assert.equal(t.status,'todo');assert.deepEqual(t.assignments,[]);assert.equal(t.workingDoe,0);
+});
+
+test('alias collapse never replaces explicit staffing with a suggested count',async()=>{
+ for(const requiredInstructors of [null,0,3]){
+  const f=fixture();f.rows=[{...row,requiredInstructors,suggestions:['Lindqvist','Avery Lindqvist']}];
+  await f.send(await f.importBody());await identifyLabel(f,'Lindqvist');
+  const task=(await f.get()).plans[0].tasks[0];
+  assert.equal(task.proposal.suggestedCount,1);
+  assert.equal(task.proposal.slots,requiredInstructors);assert.equal(task.proposal.ready,false);
+  await assert.rejects(f.send(await f.propose()),{code:'REVIEW_REQUIRED'});
+  assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+ }
+});

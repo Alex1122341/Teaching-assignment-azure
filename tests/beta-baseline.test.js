@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='fba148d5922071ff52c4a72b053cdb1baa7d3ada';
+const BASELINE_COMMIT='75102a7ddb9d491865b787cdcdbf66772d37cd73';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1280,4 +1280,61 @@ test('DVM recovery update preserves all inventories and pins only the scoped run
       read.readBaselineFile({root,baselineCommit:product,file})
     )).sort(),expected);
   }
+});
+
+
+test('DVM Faculty identity correction retains the historical anchors and pins only the reviewed runtime changes',()=>{
+  const prior='fba148d5922071ff52c4a72b053cdb1baa7d3ada', product='adfad572328e1d04022fe9192377073a40c7b5e7';
+  const api=require('../tools/beta-api-freeze.js');
+  execFileSync('git',['merge-base','--is-ancestor',prior,product],{cwd:root});
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+  const assets=historicalStaticPaths(product), runtime=historicalApiPaths(product);
+  assert.equal(assets.length,90);
+  assert.equal(runtime.length,149);
+  const expectedStatic={'teaching-assignments.js':'c7da48fa7db82ad3d08a57ff517cb454e1a1183cd9f25af4870a6aaed03eafb5'};
+  const expectedApi={
+    'server/src/calendar/dvm-calendar-api.js':'1a1faf397a9b3b7c35cb7698a57e4051aadd9675f77152684f41f417c3f2a45c',
+    'server/src/teaching-assignment/dvm-working-planner.js':'5949bcba2faffb309a5965da002f25e38ac150df21af834d4ad010e2531972f4'
+  };
+  for(const [read,paths,expected] of [
+    [freeze,historicalStaticPaths,expectedStatic],
+    [api,historicalApiPaths,expectedApi]
+  ]){
+    const current=paths(product);
+    assert.deepEqual(current,paths(prior));
+    assert.deepEqual(current.filter(file=>!read.bytesMatch(
+      read.readBaselineFile({root,baselineCommit:prior,file}),
+      read.readBaselineFile({root,baselineCommit:product,file})
+    )).sort(),Object.keys(expected).sort());
+    for(const [file,sha256] of Object.entries(expected)){
+      assert.equal(crypto.createHash('sha256').update(read.readBaselineFile({root,baselineCommit:product,file})).digest('hex'),sha256,file);
+    }
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(
+    api.readBaselineFile({root,baselineCommit:prior,file}),
+    api.readBaselineFile({root,baselineCommit:product,file})
+  ),file);
+});
+test('DVM reviewed aliases change only the two approved files and retain both protected inventories',()=>{
+  const prior='adfad572328e1d04022fe9192377073a40c7b5e7', product='75102a7ddb9d491865b787cdcdbf66772d37cd73';
+  const api=require('../tools/beta-api-freeze.js');
+  execFileSync('git',['merge-base','--is-ancestor',prior,product],{cwd:root});
+  execFileSync('git',['merge-base','--is-ancestor',product,freeze.BASELINE_COMMIT],{cwd:root});
+  for(const [surface,paths,count,file,hash] of [
+    [freeze,historicalStaticPaths,90,'teaching-assignments.js',
+      'b1de7a1700d7c12b0d82dac56888cf4ac9b9f6bf2dd7aea9c98406f237e23e9c'],
+    [api,historicalApiPaths,149,'server/src/teaching-assignment/dvm-working-planner.js',
+      '8f07fbee0bdaf338d68e951df4014cc1bb6222052f56edd9232884d287e4f842']
+  ]){
+    const current=paths(product);
+    assert.equal(current.length,count);
+    assert.deepEqual(current,paths(prior));
+    const bytes=(baselineCommit,path)=>surface.readBaselineFile({root,baselineCommit,file:path});
+    assert.deepEqual(current.filter(path=>!surface.bytesMatch(bytes(prior,path),bytes(product,path))),[file]);
+    assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),hash,file);
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(
+    api.readBaselineFile({root,baselineCommit:prior,file}),
+    api.readBaselineFile({root,baselineCommit:product,file})
+  ),file);
 });

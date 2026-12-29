@@ -6,6 +6,25 @@ const PATH='/api/v1/dvm-calendar';
 const SOURCE='https://firestore.googleapis.com/v1/projects/timetable-23438/databases/(default)/documents/sessions';
 const FIELDS=['academicCycle','date','startTime','endTime','course','type','topic','room','group','primaryInstructor','secondaryInstructor','primaryInstructorDisplay','secondaryInstructorDisplay','instructorProposed','finalizedInstructors','numInstructors'];
 const text=(fields,key)=>typeof fields?.[key]?.stringValue==='string'?fields[key].stringValue.trim().slice(0,500):'';
+// Lab/DVM's display fields can be surname-only lists, not another instructor.
+// Prefer the raw source field, keep its grouping, and accept Firestore string arrays.
+const instructorLabels=(fields,key)=>{
+ const field=fields?.[key];
+ const values=Array.isArray(field?.arrayValue?.values)?field.arrayValue.values.slice(0,50):[field];
+ return values.map(v=>typeof v?.stringValue==='string'?v.stringValue.trim().slice(0,500):'').filter(Boolean);
+};
+function instructorGroups(fields){
+ const groups=[];
+ for(const [role,key,display] of [
+  ['primary','primaryInstructor','primaryInstructorDisplay'],
+  ['secondary','secondaryInstructor','secondaryInstructorDisplay'],
+  ['proposed','instructorProposed'],['finalized','finalizedInstructors']
+ ]){
+  const raw=instructorLabels(fields,key), labels=raw.length?raw:display?instructorLabels(fields,display):[];
+  if(labels.length)groups.push({role,labels,displayOnly:raw.length===0});
+ }
+ return groups;
+}
 const sourceSlots=fields=>{
  const raw=fields?.numInstructors?.integerValue??fields?.numInstructors?.stringValue;
  if((typeof raw!=='string'&&typeof raw!=='number')||!/^\d+$/.test(String(raw)))return null;
@@ -29,10 +48,10 @@ function project(d){
    typeof d.updateTime!=='string'||!Number.isFinite(Date.parse(d.updateTime)))throw failed();
  // Rows with incomplete or unusual time are still visible in the dated list.
  const start=clockTime(text(f,'startTime')),end=clockTime(text(f,'endTime'));
+ const suggestionGroups=instructorGroups(f);
  return {id,version:d.updateTime,academicYear:year[1]+'-'+year[2].slice(-2),date,start,end,timeValid:Boolean(start&&end&&end>start),
   course:course||'Course not provided',type:type||'Type not provided',topic:text(f,'topic'),room:text(f,'room'),group:text(f,'group'),requiredInstructors:sourceSlots(f),
-  suggestions:[...new Set([text(f,'primaryInstructorDisplay')||text(f,'primaryInstructor'),text(f,'secondaryInstructorDisplay')||text(f,'secondaryInstructor'),
-   text(f,'instructorProposed'),text(f,'finalizedInstructors')].filter(Boolean))]};
+  suggestions:[...new Set(suggestionGroups.flatMap(g=>g.labels))],suggestionGroups};
 }
 function createFirestoreSnapshot({fetchImpl=globalThis.fetch,clock=Date.now}={}){
  let last=null,pending=null,attemptedAt=null;

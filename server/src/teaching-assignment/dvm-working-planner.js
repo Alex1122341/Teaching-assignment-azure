@@ -18,7 +18,8 @@ const groupBy = (rows, key) => {
   return result;
 };
 const identifier = id => String(id).toLowerCase();
-const folded = value => canon(value).replace(/\s*,\s*/g, ', ');
+const folded = value => canon(value).replace(/[’ʼ]/g, "'").replace(/[‐‑]/g, '-').replace(/\s*,\s*/g, ', ');
+const placeholder = value => /^(?:Locum|TBD|TBA|To be determined|Unassigned|Other\s*\/\s*Unassigned|Name unavailable|Not provided|Not recorded|Unknown faculty|No instructor assigned|Instructor not provided|Faculty not provided|Faculty name not recorded|Not assigned|No faculty|N\/A|NA|Unknown|None|-)$/i.test(value);
 const label = value => typeof value === 'string' ? value.trim().slice(0,256) : '';
 const validCourse = value => value && value !== 'COURSE NOT PROVIDED' && value.length <= 128 && !/[\x00-\x1f]/.test(value);
 const fail = (code, message, status=409) => { throw Object.assign(Error(message), {code, status}); };
@@ -68,29 +69,106 @@ function prepareDirectory(records, tags = []) {
     directory.push({facultyId,name,reference,teachingArea:label(record.teachingArea),
       professionalCategory:label(record.professionalCategory),
       tags:[...new Set((tagMap.get(facultyId)||[]).map(t=>label(t.label||t.tag)).filter(Boolean))]});
-    const [last,first] = name.split(/,\s*/,2);
+    const indexFull = value => {
+      const formatted=names.format(value), [last,first]=formatted.split(/,\s*/,2);
+      if (first && first.replace(/[.\s]/g,'').length>1 && last && !placeholder(formatted)) {
+        index(byFull,value,facultyId);
+        index(byFull,formatted,facultyId);
+        index(byFull,first+' '+last,facultyId);
+      }
+    };
+    const [last] = name.split(/,\s*/,2);
     index(byLast,last,facultyId);
-    if (first && first.replace(/[.\s]/g,'').length>1) {
-      index(byFull,name,facultyId);
-      index(byFull,first+' '+last,facultyId);
-    }
+    indexFull(name);
+    // The recorded display label is an existing, exact directory alias; it
+    // is not a fuzzy nickname/surname inference, and collisions stay ambiguous.
+    if(record.displayName) indexFull(record.displayName);
   }
   directory.sort((a,b)=>a.name.localeCompare(b.name)||a.reference.localeCompare(b.reference));
   const people = new Map(directory.map(person=>[person.facultyId,person]));
   function match(raw, verified) {
     const key=folded(raw), full=byFull.get(key);
     const [firstPart,lastPart]=key.split(', ');
-    const choices=[...(full || byLast.get(firstPart) || (!lastPart && byLast.get(key.split(' ').at(-1))) || [])];
+    const suffix=!lastPart?[...byLast.keys()].filter(last=>key.endsWith(' '+last)).sort((a,b)=>b.length-a.length)[0]:null;
+    const choices=[...(full || byLast.get(firstPart) || (suffix&&byLast.get(suffix)) || [])];
     const reviewed=verified?.find(v=>folded(v.raw)===key && people.has(v.facultyId));
     const id=reviewed?.facultyId || (full?.size===1 ? choices[0] : null);
-    return { raw, name:id?people.get(id).name:names.format(raw), facultyId:id,
+    return { raw, key, name:id?people.get(id).name:names.format(raw), facultyId:id,
       kind:reviewed?'reviewed':id?'matched':choices.length?'review':'missing', choices };
   }
-  return {directory,people,match};
+  const full = raw=>byFull.has(folded(raw));
+  const surname = raw=>byLast.has(folded(raw));
+  // A comma can mean either a person boundary or the comma in "Last, First".
+  // Find exact directory evidence on each side (including homonyms), retain
+  // exact paired names, and never offer an ambiguous multi-name label for Identify.
+  function segments(chunk,displayOnly) {
+    const bits=chunk.split(',').map(s=>s.trim()).filter(Boolean), result=[];
+    const pair=i=>bits[i]+', '+bits[i+1];
+    for(let i=0;i<bits.length;){
+      const here=bits[i], next=bits[i+1];
+      if(!next){result.push({raw:here});break;}
+      if(full(pair(i))){
+        result.push({raw:pair(i),ambiguous:full(here)||full(next)||(displayOnly&&surname(here)&&surname(next))});i+=2;continue;
+      }
+      if(full(here)||full(next)||(i+2<bits.length&&full(pair(i+1)))||displayOnly){
+        result.push({raw:here});i++;continue;
+      }
+      // A known surname followed by an explicitly abbreviated given name is
+      // reviewable as one person. Otherwise an unrecognized comma boundary is
+      // ambiguous (even adjacent surnames could be a single Last, First).
+      if(surname(here)&&/^\p{L}\.$/u.test(next)){
+        result.push({raw:pair(i)});i+=2;continue;
+      }
+      let end=i+2;
+      while(end<bits.length&&!full(bits[end])&&!(end+1<bits.length&&full(pair(end))))end++;
+      result.push({raw:bits.slice(i,end).join(', '),ambiguous:true});i=end;
+    }
+    return result;
+  }
+  function suggestions(source,verified){
+    const groups=Array.isArray(source.suggestionGroups)?source.suggestionGroups:
+      [{role:null,labels:source.suggestions||[],displayOnly:false}];
+    // Count a resolved Faculty once. Keep each source label separately editable:
+    // a reviewed abbreviation can share an ID with an exact name or another review.
+    const result=[], byRaw=new Map(), byId=new Map();
+    for(const group of groups){
+      for(const value of (Array.isArray(group.labels)?group.labels:[])){
+        if(typeof value!=='string')continue;
+        for(const chunk of value.split(/[;\r\n]+/).map(s=>s.trim()).filter(Boolean)){
+          for(const {raw,ambiguous} of segments(chunk,group.displayOnly===true)){
+            if(!raw||placeholder(raw))continue;
+            const key=folded(raw);
+            let evidence=byRaw.get(key);
+            if(!evidence){
+              const person=ambiguous?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
+                match(raw,verified);
+              let entry=byId.get(person.facultyId);
+              if(!entry){
+                entry={...person,sourceRoles:[],sourceNames:[]};
+                result.push(entry);
+                if(person.facultyId)byId.set(person.facultyId,entry);
+              }
+              const name={raw,key,kind:person.kind,sourceRoles:[]};
+              entry.sourceNames.push(name);
+              evidence={entry,name};
+              byRaw.set(key,evidence);
+            }
+            if(group.role){
+              for(const {sourceRoles} of [evidence.entry,evidence.name]){
+                if(!sourceRoles.includes(group.role))sourceRoles.push(group.role);
+              }
+            }
+          }
+        }
+      }
+    }
+    return result;
+  }
+  return {directory,people,match,suggestions};
 }
 
 function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) {
-  const {directory,people,match}=prepareDirectory(faculty,tags);
+  const {directory,people,suggestions:parseSuggestions}=prepareDirectory(faculty,tags);
   const sourceSlots=groupBy(rows,slotKey), references=groupBy(sessions,slotKey);
   const catalog=groupBy(courses,c=>courseKey(c.courseCode));
   const prior=groupBy(previous, r=>JSON.stringify([courseKey(r.courseCode),canon(r.sessionType)]));
@@ -98,13 +176,14 @@ function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) 
   for (const t of plans.flatMap(p=>p.tasks)) {
     if (t.link && (t.link.referenceKind??'session')==='session') claims.set(identifier(t.link.pawsId),t.source.id);
   }
-  const live = new Map(rows.map(r=>[r.id,r.version]));
+  const live = new Map(rows.map(r=>[r.id,r]));
   function propose(task) {
-    const source=task.source, key=slotKey(source);
-    const texts=[...new Map((source.suggestions||[]).flatMap(s=>s.split(/[;\n]/)).map(s=>s.trim()).filter(Boolean)
-      .map(s=>[folded(s),s])).values()];
-    const suggestions=texts.map(s=>match(s,task.verifiedNames));
-    const slots=task.confirmedSlots || source.requiredInstructors || null;
+    const source=task.source, key=slotKey(source), current=live.get(source.id)?.version===source.version;
+    // Same-version source evidence also repairs previously saved display-only
+    // plans without rewriting their history. A changed source remains review-only.
+    const evidence=current?live.get(source.id):source;
+    const suggestions=parseSuggestions(evidence,task.verifiedNames);
+    const slots=task.confirmedSlots ?? evidence.requiredInstructors ?? null;
     const candidates=references.get(key)||[];
     const candidate=(sourceSlots.get(key)?.length===1 && candidates.length===1) ? candidates[0] : null;
     const claim=candidate && claims.get(identifier(candidate.id));
@@ -124,10 +203,11 @@ function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) 
       }
     }
     const unique=new Set(suggestions.map(s=>s.facultyId));
-    const ready=!!(link && live.get(source.id)===source.version && !task.draft &&
+    const ready=!!(link && current && !task.draft &&
       task.status==='todo' && !task.reviewReason && !task.assignments.length && slots===1 && slots===suggestions.length &&
       !unique.has(null) && unique.size===slots);
-    return {people:suggestions,slots,link,ready,previous:[...previous],current:live.get(source.id)===source.version};
+    return {people:suggestions,suggestedCount:suggestions.filter(s=>s.kind!=='ambiguous-list').length,
+      slots,link,ready,previous:[...previous],current};
   }
   return {directory,propose};
 }
@@ -286,11 +366,14 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
       if(receipt)return receipt;
       const plan=await tx.load(year,course,uid);
       if(!plan||plan.revision!==expectedRevision)fail('STALE_PLAN','Reload the plan before confirming names.');
+      const {faculty,tags}=await repository.planning(uid,year,{currentOnly:true});
+      const {suggestions:parseSuggestions}=prepareDirectory(faculty,tags);
       for(const item of items){
         const task=plan.tasks.find(t=>t.source.id===item.sourceId), live=current.get(item.sourceId);
         if(!live||!task||task.source.version!==item.sourceVersion||live.version!==item.sourceVersion||
            task.status!=='todo'||task.assignments.length||task.reviewReason||task.draft||
-           !(live.suggestions||[]).some(s=>s.split(/[;\n]/).some(v=>folded(v)===folded(raw))))
+           !parseSuggestions(live,task.verifiedNames).some(p=>p.sourceNames.some(n=>
+             n.key===folded(raw)&&n.kind!=='ambiguous-list'&&(!p.facultyId||n.kind==='reviewed'))))
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
         if(!await tx.faculty(facultyId,live.date))fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
         task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==folded(raw)),{raw,facultyId:identifier(facultyId)}];

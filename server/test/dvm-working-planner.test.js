@@ -226,3 +226,183 @@ test('a credited hour change invalidates an open batch even across two sessions 
   assert.ok(f.plans.every(p=>p.revision===2&&p.tasks[0].status==='done'));
   assert.deepEqual(amounts(f.plans.map(p=>({sourceId:p.tasks[0].source.id,doe:p.tasks[0].workingDoe}))),{one:0,two:.42});
 });
+
+const c='cccccccc-cccc-4ccc-8ccc-cccccccccccc',d='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+const multiFaculty=[
+ person,
+ {facultyId:b,preferredFirstName:'Nola',preferredLastName:'Šimek',displayName:'Nola Simek',active:true},
+ {facultyId:c,preferredFirstName:'Kai',preferredLastName:"O’Neill",active:true},
+ {facultyId:d,preferredFirstName:'Mary Jane',preferredLastName:'de Solis',active:true}
+];
+test('three comma-separated full names become three exact suggestions without assigning or crediting',async()=>{
+ const f=fixture();f.faculty=multiFaculty;f.rows=[{...row,requiredInstructors:3,suggestions:["Avery Lindqvist, Nola Šimek, Kai O'Neill"]}];
+ await f.send(await f.importBody());
+ const task=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(task.proposal.people.map(p=>p.facultyId),[a,b,c]);
+ assert.deepEqual(task.proposal.people.map(p=>p.name),['Lindqvist, Avery','Šimek, Nola','O’Neill, Kai']);
+ assert.equal(task.proposal.suggestedCount,3);
+ assert.equal(task.proposal.slots,3);
+ assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+ assert.equal(task.proposal.ready,false,'multiple roles still require explicit staffing review');
+ assert.deepEqual(f.originals,originals);
+});
+test('canonical Last, First and compound names survive mixed delimiters; exact aliases and source roles deduplicate',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,requiredInstructors:null,suggestions:['old combined display'],
+  suggestionGroups:[
+   {role:'primary',labels:['  Lindqvist, Avery ; de Solis, Mary Jane\nNola Simek'],displayOnly:false},
+   {role:'secondary',labels:["kai O'Neill, Nola S\u030Cimek, Unmapped Visitor"],displayOnly:false},
+   {role:'finalized',labels:['Avery Lindqvist','N/A',''],displayOnly:false}
+ ]}];
+ await f.send(await f.importBody());
+ const {proposal}= (await f.get()).plans[0].tasks[0];
+ assert.deepEqual(proposal.people.map(p=>p.facultyId),[a,d,b,c,null]);
+ assert.deepEqual(proposal.people.map(p=>p.name),['Lindqvist, Avery','de Solis, Mary Jane','Šimek, Nola','O’Neill, Kai','Visitor, Unmapped']);
+ assert.deepEqual(proposal.people[0].sourceRoles,['primary','finalized']);
+ assert.deepEqual(proposal.people[2].sourceRoles,['primary','secondary']);
+ assert.equal(proposal.suggestedCount,5);
+ assert.equal(proposal.slots,null,'suggested headcount must not invent approved staffing count');
+ assert.equal(proposal.ready,false);
+});
+test('an ambiguous segmentation cannot be confirmed as one person; homonyms remain distinct choices',async()=>{
+ const f=fixture();f.faculty=[...multiFaculty,{...person,facultyId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'}];
+ f.rows=[{...row,suggestions:['Avery Lindqvist, Nola Šimek; Unlisted Person, Other Visitor'],requiredInstructors:3}];
+ await f.send(await f.importBody());
+ const {proposal}=(await f.get()).plans[0].tasks[0];
+ assert.equal(proposal.people[0].facultyId,null);
+ assert.equal(proposal.people[0].choices.length,2);
+ assert.equal(proposal.people[1].facultyId,b);
+ assert.equal(proposal.people[2].kind,'ambiguous-list');
+ assert.equal(proposal.suggestedCount,2);
+ const body={year,action:'identify',course,raw:'Unlisted Person, Other Visitor',facultyId:c,expectedRevision:1,commandId:randomUUID(),
+  items:[{sourceId:row.id,sourceVersion:row.version}]};
+ await assert.rejects(f.send(body),{code:'REVIEW_REQUIRED'});
+});
+test('existing plan uses exact-version refreshed full source evidence; identify applies only to one parsed name in selected occurrences',async()=>{
+ const f=fixture();f.faculty=multiFaculty;const two={...row,id:'same-course-two',start:'11:00',end:'12:00'};
+ f.rows=[{...row,suggestions:['Lindqvist, Visitor']},{...two,suggestions:['Lindqvist, Visitor']}];
+ await f.send(await f.importBody());
+ const raw='Avery Lindqvist, Unmapped Visitor';
+ f.rows=[{...row,suggestions:[raw],suggestionGroups:[{role:'primary',labels:[raw],displayOnly:false}]},
+  {...two,suggestions:['Unmapped  Visitor, Avery Lindqvist'],suggestionGroups:[{role:'primary',labels:['Unmapped  Visitor, Avery Lindqvist'],displayOnly:false}]}];
+ const current=(await f.get()).plans[0];
+ assert.deepEqual(current.tasks[0].proposal.people.map(p=>p.facultyId),[a,null]);
+ assert.deepEqual(current.tasks[1].proposal.people.map(p=>p.facultyId),[null,a]);
+ assert.equal(current.tasks[0].proposal.people[1].key,current.tasks[1].proposal.people[0].key);
+ assert.deepEqual(f.plans[0].tasks[0].source.suggestions,['Lindqvist, Visitor'],'raw historical snapshot is not silently rewritten');
+ const body={year,action:'identify',course,raw:'Unmapped Visitor',facultyId:b,expectedRevision:1,commandId:randomUUID(),
+  items:[{sourceId:row.id,sourceVersion:row.version},{sourceId:two.id,sourceVersion:two.version}]};
+ await assert.rejects(f.send({...body,raw,commandId:randomUUID()}),{code:'REVIEW_REQUIRED'});
+ await f.send(body);
+ const updated=(await f.get()).plans[0];
+ for(const task of updated.tasks){
+   assert.deepEqual(new Set(task.proposal.people.map(p=>p.facultyId)),new Set([a,b]));
+   assert.equal(task.workingDoe,0);assert.deepEqual(task.assignments,[]);
+ }
+ assert.deepEqual(f.originals,originals);
+ f.rows[0]={...f.rows[0],version:'v2'};
+ assert.equal((await f.get()).plans[0].tasks[0].proposal.current,false);
+});
+
+test('display-only comma surnames stay distinct review candidates; a same-surname collision is never auto-assigned',async()=>{
+ const f=fixture();f.faculty=[...multiFaculty,{...person,facultyId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',preferredFirstName:'Another'}];
+ f.rows=[{...row,requiredInstructors:2,suggestions:['Lindqvist, Šimek'],
+  suggestionGroups:[{role:'primary',labels:['Lindqvist, Šimek'],displayOnly:true}]}];
+ await f.send(await f.importBody());
+ const {proposal}=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(proposal.people.map(p=>p.raw),['Lindqvist','Šimek']);
+ assert.equal(proposal.people[0].choices.length,2);
+ assert.equal(proposal.people[0].facultyId,null);assert.equal(proposal.people[1].facultyId,null);
+ assert.equal(proposal.suggestedCount,2);assert.equal(proposal.slots,2);
+});
+
+test('raw surname-plus-unmapped full name and raw adjacent surnames cannot be confirmed as one person',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,requiredInstructors:2,suggestions:['Lindqvist, Unmapped Visitor; Lindqvist, Šimek']}];
+ await f.send(await f.importBody());
+ const {proposal}=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(proposal.people.map(p=>p.kind),['ambiguous-list','ambiguous-list']);
+ const body={year,action:'identify',course,raw:'Lindqvist, Unmapped Visitor',facultyId:a,expectedRevision:1,commandId:randomUUID(),
+  items:[{sourceId:row.id,sourceVersion:row.version}]};
+ await assert.rejects(f.send(body),{code:'REVIEW_REQUIRED'});
+});
+
+test('display-only surname list colliding with a canonical comma label stays ambiguous; explicit zero and placeholders remain truthful',async()=>{
+ const f=fixture();f.faculty=[...multiFaculty,{facultyId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',preferredFirstName:'Šimek',preferredLastName:'Lindqvist',active:true}];
+ f.rows=[{...row,requiredInstructors:0,suggestions:['Lindqvist, Šimek; Locum; No faculty; N/A'],
+  suggestionGroups:[{role:'primary',labels:['Lindqvist, Šimek; Locum; No faculty; N/A'],displayOnly:true}]}];
+ await f.send(await f.importBody());
+ const {proposal}=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(proposal.people.map(p=>p.kind),['ambiguous-list']);
+ assert.equal(proposal.suggestedCount,0);assert.equal(proposal.slots,0);assert.equal(proposal.ready,false);
+});
+
+function identifyLabel(f,raw,facultyId=a){
+ return f.send({action:'identify',year,course,commandId:randomUUID(),expectedRevision:f.plans[0].revision,
+  raw,facultyId,items:[{sourceId:row.id,sourceVersion:row.version}]});
+}
+
+for(const [order,labels] of [
+ ['exact first',['Avery Lindqvist','Lindqvist']],
+ ['review first',['Lindqvist','Avery Lindqvist']]
+])test('one Faculty ID after a reviewed surname, '+order+'; preview needs no extra slot or automatic credit',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,suggestions:labels,suggestionGroups:[
+  {role:'primary',labels:[labels[0]]},{role:'secondary',labels:[labels[1]]},{role:'finalized',labels:['Lindqvist']}
+ ]}];
+ await f.send(await f.importBody());
+ await identifyLabel(f,'Lindqvist');
+ const task=(await f.get()).plans[0].tasks[0],p=task.proposal;
+ assert.equal(p.suggestedCount,1);
+ assert.deepEqual(p.people.map(person=>person.facultyId),[a]);
+ assert.deepEqual(p.people[0].sourceRoles,['primary','secondary','finalized']);
+ assert.deepEqual(p.people[0].sourceNames.map(n=>n.raw),labels);
+ const alias=p.people[0].sourceNames.find(n=>n.raw==='Lindqvist');
+ assert.deepEqual(alias.sourceRoles,[order==='exact first'?'secondary':'primary','finalized']);
+ assert.equal(p.slots,1);assert.equal(p.ready,true);
+ const check=await f.propose(),preview=await f.send(check);
+ assert.deepEqual(preview.rows[0].assignments.map(actor=>actor.facultyId),[a]);
+ assert.deepEqual(f.plans[0].tasks[0].assignments,[]);assert.equal(f.plans[0].tasks[0].workingDoe,0);
+ await assert.rejects(identifyLabel(f,'Avery Lindqvist',b),{code:'REVIEW_REQUIRED'});
+ await identifyLabel(f,'Lindqvist',b);
+ const corrected=(await f.get()).plans[0].tasks[0];
+ assert.equal(corrected.proposal.ready,false);
+ assert.equal(corrected.proposal.suggestedCount,2);
+ assert.equal(corrected.proposal.people.find(p=>p.facultyId===b).name,'Šimek, Nola');
+ await assert.rejects(f.send(f.commit(check,preview)),{code:'STALE_PLAN'});
+ assert.deepEqual(f.originals,originals);
+});
+
+test('two reviewed aliases stay editable independently; unresolved suggestions keep their own entries',async()=>{
+ const f=fixture();f.faculty=multiFaculty;
+ f.rows=[{...row,suggestions:['A. Lindqvist','Lindqvist','Visiting Instructor','Guest Instructor'],requiredInstructors:null}];
+ await f.send(await f.importBody());
+ for(const raw of ['A. Lindqvist','Lindqvist'])await identifyLabel(f,raw);
+ const read=async()=> (await f.get()).plans[0].tasks[0];
+ const {proposal}=await read();
+ assert.deepEqual(proposal.people.map(p=>p.facultyId),[a,null,null]);
+ assert.equal(proposal.suggestedCount,3);assert.equal(proposal.slots,null);
+ for(const raw of ['A. Lindqvist','Lindqvist']){
+  await identifyLabel(f,raw,b);
+  const t=await read();
+  assert.equal(t.proposal.suggestedCount,4);
+  assert.equal(t.proposal.people.find(p=>p.facultyId===b).raw,raw);
+  assert.equal(t.verifiedNames.find(n=>n.raw!==raw).facultyId,a);
+  await identifyLabel(f,raw);
+ }
+ const t=await read();
+ assert.equal(t.proposal.suggestedCount,3);assert.equal(t.proposal.ready,false);
+ assert.equal(t.status,'todo');assert.deepEqual(t.assignments,[]);assert.equal(t.workingDoe,0);
+});
+
+test('alias collapse never replaces explicit staffing with a suggested count',async()=>{
+ for(const requiredInstructors of [null,0,3]){
+  const f=fixture();f.rows=[{...row,requiredInstructors,suggestions:['Lindqvist','Avery Lindqvist']}];
+  await f.send(await f.importBody());await identifyLabel(f,'Lindqvist');
+  const task=(await f.get()).plans[0].tasks[0];
+  assert.equal(task.proposal.suggestedCount,1);
+  assert.equal(task.proposal.slots,requiredInstructors);assert.equal(task.proposal.ready,false);
+  await assert.rejects(f.send(await f.propose()),{code:'REVIEW_REQUIRED'});
+  assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+ }
+});

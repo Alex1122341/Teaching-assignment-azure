@@ -37,3 +37,11 @@ authoritative cancellations, and the conditional cancellation seam is
 synthetic only. See [testing and contract boundary](../docs/testing/p1-dvm-publication-preparation.md).
 No runtime replacement, external write, grant or live database change is
 authorized by this source checkpoint.
+
+
+## P2: reviewed identity, per-person roles and source freshness (stacked draft)
+
+Product `a35210fd3de06f726d4acf55327f10f937ae2329` builds on P1 freeze and SQL correction `731044b9b14162d8b842f254e2e557865edd8b58`.
+Two static and five API module changes are pinned; historical receipts, native inputs, SQL privileges and DOE rules are unchanged.
+See [P2 workflow and isolated tests](../docs/testing/p2-dvm-identity-and-source-check.md). No unattended production observer, partner mapping, external delivery or default calendar activation.
+This candidate does not authorize or attest a production API switch.

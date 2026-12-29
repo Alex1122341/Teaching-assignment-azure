@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='a307618308fb795dfd1d729dc57624321c52f704';
+const BASELINE_COMMIT='a35210fd3de06f726d4acf55327f10f937ae2329';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1434,6 +1434,31 @@ test('P1 local preparation pins one static file and six API files without weaken
   "server/src/teaching-assignment/dvm-working-editions.js": "39279d64a1e4a9836d76d5cca57ba54583e4beefb013e96ee603846919f48836",
   "server/src/teaching-assignment/dvm-working-planner.js": "ae1372eccf10c29ebcd19745227a249eab7acd83ae044a5ffca66e5e759d5fee",
   "server/src/teaching-assignment/dvm-working.js": "03fed47e624feeb8ad5fe8b68bd468788fdcf16029f3345b74d943c7bf8fd512"
+};
+  for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
+  for(const [surface,paths,count,hashes] of [[freeze,historicalStaticPaths,90,reviewedStatic],[api,historicalApiPaths,149,reviewedApi]]){
+    const inventory=paths(product);
+    assert.equal(inventory.length,count);
+    assert.deepEqual(inventory,paths(prior));
+    const bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    assert.deepEqual(inventory.filter(file=>!surface.bytesMatch(bytes(prior,file),bytes(product,file))).sort(),Object.keys(hashes).sort());
+    for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
+});
+
+test('P2 scoped identities and freshness pin exactly two static and five API files',()=>{
+  const prior='a307618308fb795dfd1d729dc57624321c52f704',product='a35210fd3de06f726d4acf55327f10f937ae2329',api=require('../tools/beta-api-freeze.js');
+  const reviewedStatic={
+  "paws-data-client.js": "2787cd8a321f9b57fcf1ec36d8e85fbac44d836a0747df06a7e158e101a92995",
+  "teaching-assignments.js": "13eb1b7dd3556baf20ba81a95ee58cbc381c1b5c980af2bf0d7b27fd2171046c"
+};
+  const reviewedApi={
+  "server/src/calendar/dvm-calendar-api.js": "16598eaa756cce16fd3177f8171f24cec3290aa4eb4f572fb6e257ee37412bd7",
+  "server/src/teaching-assignment/dvm-working-api.js": "2a5d274a05067045afe9146cf6156e20d65c3008819c0f3b945ea5852aa183e7",
+  "server/src/teaching-assignment/dvm-working-editions.js": "10b99f8b97465ef14884535f0d0cf3df0d7a401f8fc8cfbac216103318839e47",
+  "server/src/teaching-assignment/dvm-working-planner.js": "de9c824baccb372e61464ce0d0eed2126ff21e3c7db540624863db6286ae0cad",
+  "server/src/teaching-assignment/dvm-working.js": "f83217cf122be7bddb33acf9e525d304ffef2d885e1d0b1cad01eeef3261aa8a"
 };
   for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
   for(const [surface,paths,count,hashes] of [[freeze,historicalStaticPaths,90,reviewedStatic],[api,historicalApiPaths,149,reviewedApi]]){

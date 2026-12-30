@@ -23,6 +23,7 @@ function createSqlDvmWorkingRepository(db,sessions,{tagsEnabled=false,editionsEn
    const faculty=await query(
     `SELECT f.FacultyId AS facultyId,f.PreferredFirstName AS preferredFirstName,
             f.PreferredLastName AS preferredLastName,f.DisplayName AS displayName,f.Active AS active,
+            CONVERT(char(10),f.ActivationDate,23) AS activationDate,
             profile.TeachingArea AS teachingArea,profile.ProfessionalCategory AS professionalCategory
        FROM paws.Faculty f
        LEFT JOIN paws.FacultyProfessionalProfile profile ON profile.FacultyId=f.FacultyId

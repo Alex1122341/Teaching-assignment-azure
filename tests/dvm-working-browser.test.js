@@ -1,6 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {createDvmWorking}=require('../server/src/teaching-assignment/dvm-working');
+const {createFirestoreSnapshot}=require('../server/src/calendar/dvm-calendar-api');
 const {createDvmWorkingRoute}=require('../server/src/teaching-assignment/dvm-working-api');
 const {createDoeCalculationService}=require('../server/src/doe/doe-calculation-service');
 const {modulePath,frontend,DEVICES,launch,FIXTURE}=require('./helpers/dvm-calendar-page');
@@ -10,7 +11,10 @@ const original={...FIXTURE.pawsSessions[1],version:'p1'};
 const policy={version:{policyVersionId:'test-policy',academicYear:year,status:'active',revision:1},rules:[{ruleId:'r1',ruleKey:'lab_primary',category:'teaching',activityType:'LAB',ruleLabel:'Lab Primary',priority:1,calculationMode:'per_hour',resultKind:'credit',enabled:true,reviewStatus:'approved',parameters:[{name:'rate',valueNumber:.21}],inputs:[{inputName:'hours',required:true}],selectors:[{field:'activityType',operator:'equals',valueText:'LAB'},{field:'teachingRole',operator:'equals',valueText:'Lab Primary'}]}],references:[],exceptions:[],courseMappings:[],subjectMappings:[]};
 const secondary={...structuredClone(policy.rules[0]),ruleId:'r2',ruleKey:'lab_secondary',ruleLabel:'Lab Secondary',parameters:[{name:'rate',valueNumber:.19}],selectors:[{field:'activityType',operator:'equals',valueText:'LAB'},{field:'teachingRole',operator:'equals',valueText:'Lab Secondary'}]};
 policy.rules.push(secondary);
-async function open(browser,device,uid='owner',desk=false,creditedHours=null,preparationEnabled=false){
+const shortNameRoster=['Mina','Maya','Zoe'].map((preferredFirstName,i)=>({
+ facultyId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa'+(i+1),preferredFirstName,preferredLastName:'Márquez',active:true
+}));
+async function open(browser,device,uid='owner',desk=false,creditedHours=null,preparationEnabled=false,extraFaculty=[]){
  const reference=creditedHours===null?original:{...original,assignmentsJson:JSON.stringify([
    {facultyId:id.toUpperCase(),teachingRole:'Lab Primary',active:true,creditedHours}
  ])};
@@ -23,7 +27,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null,pre
   transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>reference,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
  };
  if(desk)repo.planning=async()=>({
-   faculty:[{facultyId:id,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true,teachingArea:'Large Animal'},
+   faculty:[...extraFaculty,{facultyId:id,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true,teachingArea:'Large Animal'},
      {facultyId:FIXTURE.faculty.kwame,preferredFirstName:'Kwame',preferredLastName:'Baptiste',active:true,teachingArea:'Small Animal'},
      {facultyId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',preferredFirstName:'Nola',preferredLastName:'Šimek',active:true}],
    tags:[{facultyId:id,member:true,label:'Bovine'}],
@@ -675,5 +679,117 @@ for(const device of DEVICES)test(device.name+' idle unchanged source checks do n
  await p.evaluate(()=>Object.defineProperty(document,'visibilityState',{configurable:true,value:'hidden'}));
  await p.clock.fastForward(31_000);await p.evaluate(()=>new Promise(resolve=>setTimeout(resolve,0)));
  assert.equal(f.traffic.slice(index).filter(q=>q.url.includes('academicYear=')).length,1);
+ assert.deepEqual(f.errors,[]);
+});
+
+for(const device of DEVICES)test(device.name+' Identify suggests but never selects, confirms checked occurrences with their own roles only',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'owner',true,null,false,shortNameRoster),p=f.page;
+ p.setDefaultTimeout(6000);
+ const documents=['primaryInstructor','secondaryInstructor','instructorProposed','primaryInstructor'].map((field,i)=>{
+   const sourceFields={academicCycle:'2026-2027',course,type:'LAB',startTime:source.start,endTime:source.end,
+    date:'2026-12-1'+i,topic:source.topic,group:'Group '+(i+1),[field]:i===3?'M. Márquez':'Z. Márquez'};
+   return {name:'projects/timetable-23438/databases/(default)/documents/sessions/row-'+i,updateTime:'2026-12-01T12:00:0'+i+'Z',
+     fields:Object.fromEntries(Object.entries(sourceFields).map(([k,stringValue])=>[k,{stringValue}]))};
+ });
+ const calls=[];
+ const read=createFirestoreSnapshot({synthetic:true,fetchImpl:async (url,{method})=>{
+   assert.equal(url.hostname,'lab-dvm-fixture.invalid');
+   calls.push(method);
+   const second=url.searchParams.has('pageToken');
+   return {ok:true,json:async()=>second?{documents:documents.slice(1)}:{documents:documents.slice(0,1),nextPageToken:'more'}};
+ }});
+ const {rows}=await read();
+ assert.deepEqual(calls,['GET','GET']);
+ f.setRows(rows);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();await p.locator('[data-desk=all-courses]').check();
+ await p.locator('[data-desk=post]').click();
+ const card=i=>p.locator('[data-dvm-task]').filter({hasText:'Group '+(i+1)});
+ const begin=async i=>{await card(i).locator('[data-identify]').click();await p.locator('[data-person-choice]').waitFor();};
+ const picks=p.locator('[data-name-candidate]'), occurrences=p.locator('[data-name-occurrence]');
+ const choice=p.locator('[data-person-choice]');
+ await begin(3);
+ assert.equal(await choice.inputValue(),'');assert.equal(await picks.count(),3);
+ const hints=await picks.evaluateAll(nodes=>nodes.map(n=>n.closest('label').textContent));
+ assert.match(hints[0],/Márquez, Maya.*initial/i);assert.match(hints[1],/Márquez, Mina.*initial/i);
+ assert.match(hints[2],/Márquez, Zoe.*surname/i);
+ assert.equal(await picks.evaluateAll(nodes=>nodes.some(n=>n.checked)),false);
+ await p.locator('[data-desk=cancel-match]').click();
+ assert.deepEqual(f.posts.map(b=>b.action),['import']);
+ await begin(0);
+ assert.equal(await choice.inputValue(),'');
+ assert.equal(await occurrences.count(),3);
+ assert.equal(await occurrences.evaluateAll(nodes=>nodes.filter(n=>n.checked).length),1);
+ const sessions=await occurrences.evaluateAll(nodes=>nodes.map(n=>n.closest('label').textContent));
+ for(const [i,role] of ['Primary','Secondary','Proposed'].entries()){
+   assert.ok(sessions[i].includes(rows[i].date)&&sessions[i].includes(rows[i].group)&&sessions[i].includes(role));
+ }
+ assert.match(await picks.first().evaluate(n=>n.closest('label').textContent),/Márquez, Zoe.*initial/i);
+ const heading=p.locator('.dv-match h3');
+ if(process.env.PAWS_UI_SCREENSHOT_DIR)await p.screenshot({path:path.join(process.env.PAWS_UI_SCREENSHOT_DIR,device.name+'-identity-viewport.png'),scale:'css',animations:'disabled'});
+ assert.equal(await heading.evaluate(h=>{
+   const r=h.getBoundingClientRect();
+   return r.y>=0&&r.bottom<innerHeight&&h.contains(document.elementFromPoint(r.x+5,r.y+r.height/2));
+ }),true,'the source label stays visible below the office header');
+ if(process.env.PAWS_UI_SCREENSHOT_DIR)await p.locator('.dv-match').screenshot({path:path.join(process.env.PAWS_UI_SCREENSHOT_DIR,device.name+'-identity-shortlist.png'),scale:'css',animations:'disabled'});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1));
+ await p.locator('[data-all-names]').check();await occurrences.nth(1).uncheck();
+ await picks.first().check();
+ assert.equal(await choice.inputValue(),shortNameRoster[2].facultyId);
+ await p.locator('[data-find-person]').fill('Zoe Marquez');
+ assert.equal(await p.locator('[data-person-choice] option').count(),2,'search by full name without the accent');
+ assert.equal(await choice.inputValue(),'');
+ await p.locator('[data-find-person]').fill('Lindqvist');
+ assert.equal(await choice.inputValue(),'');
+ assert.equal(await picks.first().isChecked(),false);
+ await choice.selectOption(id);
+ assert.equal(await choice.inputValue(),id);
+ await picks.first().check();
+ assert.equal(await choice.inputValue(),shortNameRoster[2].facultyId);
+ assert.equal(await occurrences.nth(1).isChecked(),false);
+ assert.deepEqual(f.posts.map(b=>b.action),['import']);
+ await p.locator('[data-desk=verify]').click();
+ await card(0).getByRole('button',{name:'Change match'}).waitFor();
+ assert.deepEqual(f.posts.map(b=>b.action),['import','identify']);
+ assert.deepEqual(f.posts[1].items,[rows[0],rows[2]].map(r=>({sourceId:r.id,sourceVersion:r.version})));
+ const saved=f.plan().tasks;
+ assert.deepEqual(saved.map(t=>t.verifiedNames?.[0]?.sourceRoles||[]),[['primary'],[],['proposed'],[]]);
+ assert.ok(saved.every(t=>t.status==='todo'&&t.assignments.length===0&&t.workingDoe===0&&t.confirmedSlots==null));
+ await begin(0);
+ assert.equal(await occurrences.count(),1,'correction is scoped to the reviewed session');
+ assert.match(await p.locator('.dv-match').innerText(),/Current match: Márquez, Zoe/);
+ assert.equal(await choice.inputValue(),'');
+ await p.locator('[data-desk=cancel-match]').click();
+ assert.equal(f.posts.length,2);
+ assert.deepEqual(f.errors,[]);
+ assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+});
+
+for(const device of DEVICES)test(device.name+' one initial stays unchecked, ambiguous groups give hints without a single-person action',{skip:!modulePath},async t=>{
+ const browser=await launch(t),f=await open(browser,device,'general',true),p=f.page;
+ p.setDefaultTimeout(6000);
+ f.setRows([{...source,suggestions:['A. Lindqvist','K. Baptiste, Unknown Visitor'],requiredInstructors:0}]);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();await p.locator('[data-desk=all-courses]').check();
+ await p.locator('[data-desk=post]').click();
+ const task=p.locator('[data-dvm-task]');await task.waitFor();
+ assert.equal(await task.locator('[data-identify]').count(),1);
+ assert.match(await task.innerText(),/Source staffing: 0/);
+ await task.locator('details[data-separator-clues] summary').click();
+ assert.match(await task.locator('[data-separator-clues]').innerText(),/Baptiste, Kwame/);
+ assert.equal(await task.locator('[data-separator-clues] button').count(),0);
+ await task.locator('[data-identify]').click();
+ const single=p.locator('[data-name-candidate]');
+ await single.waitFor();
+ assert.equal(await single.isChecked(),false);
+ assert.equal(await p.locator('[data-desk=verify]').isDisabled(),true);
+ await single.focus();await p.keyboard.press('Space');
+ assert.equal(await single.isChecked(),true);
+ assert.equal(await p.locator('[data-person-choice]').inputValue(),id);
+ await p.locator('[data-name-occurrence]').uncheck();
+ assert.equal(await p.locator('[data-desk=verify]').isDisabled(),true);
+ await p.locator('[data-desk=cancel-match]').click();
+ assert.deepEqual(f.posts.map(x=>x.action),['import']);
+ assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
  assert.deepEqual(f.errors,[]);
 });

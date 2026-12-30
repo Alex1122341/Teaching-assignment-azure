@@ -738,3 +738,188 @@ test('an assigned review conflict keeps staffing and credit intact until explici
  f.faculty.pop();f.faculty.push({...newPerson,facultyId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc'});
  assert.equal((await f.get()).plans[0].tasks[0].proposal.reviewConflicts.length,1);
 });
+
+// All directory and source examples here are fictional.
+const marquez = [
+  [b,'Mina','Márquez'], [c,'Maya','Márquez'], [a,'Zoe','Márquez'], [d,'Tara','de la Cruz']
+].map(([facultyId,preferredFirstName,preferredLastName])=>({facultyId,preferredFirstName,preferredLastName,active:true}));
+const directoryFor = records=>require('../src/teaching-assignment/dvm-working-planner').prepareDirectory(records);
+const clues = (entry,index=0)=>entry.sourceNames[index].candidates?.map(({facultyId,reason})=>[facultyId,reason])||[];
+
+test('identity shortlist ranks full surname plus initial, never resolves by initials, accent folding, prefix or surname',()=>{
+ const directory=directoryFor(marquez);
+ const parse=raw=>directory.suggestions({...row,suggestions:[raw]});
+ for(const [value,expected] of [
+   ['Z. Márquez',[[a,'initial'],[c,'surname'],[b,'surname']]],
+   ['M. Márquez',[[c,'initial'],[b,'initial'],[a,'surname']]],
+   ['Márquez, Z.',[[a,'initial'],[c,'surname'],[b,'surname']]],
+   ['Prof. T. de la Cruz',[[d,'initial']]],
+   ['Dr de la Cruz',[[d,'surname']]],
+   ['Ta de la Cruz',[[d,'prefix']]],
+   ['Zoe Marquez',[[a,'spelling'],[c,'spelling-surname'],[b,'spelling-surname']]],
+   ['Z.Marquez',[[a,'spelling-initial'],[c,'spelling-surname'],[b,'spelling-surname']]],
+   ['T. dela Cruz',[]]
+ ]){
+   const people=parse(value);
+   assert.equal(people.length,1,value);
+   assert.equal(people[0].facultyId,null,value);
+   assert.equal(people[0].raw,value);
+   assert.deepEqual(clues(people[0]),expected,value);
+ }
+ const shuffled=directoryFor([...marquez].reverse());
+ assert.deepEqual(shuffled.suggestions({...row,suggestions:['M. Márquez']}),parse('M. Márquez'));
+});
+
+test('honorifics preserve exact compound people, raw labels and source roles without turning a list into one person',async()=>{
+ const f=fixture();f.faculty=marquez;
+ f.rows=[{...row,requiredInstructors:3,suggestionGroups:[
+  {role:'primary',labels:['Dr. Zoe Márquez, Professor Tara de la Cruz, Dr. Maya Márquez']},
+  {role:'secondary',labels:['de la Cruz, Tara;Márquez, Zoe']},
+  {role:'finalized',labels:['Dr. Zoe Márquez']}
+ ]}];
+ await f.send(await f.importBody());
+ const task=(await f.get()).plans[0].tasks[0];
+ assert.deepEqual(task.proposal.people.map(p=>p.facultyId),[a,d,c]);
+ assert.deepEqual(task.proposal.people[1].sourceNames.map(n=>n.raw),['Professor Tara de la Cruz','de la Cruz, Tara']);
+ assert.deepEqual(task.proposal.people[0].sourceNames[0].sourceRoles,['primary','finalized']);
+ assert.deepEqual(task.proposal.counts,{exact:3,reviewed:0,suggested:3,required:3,unresolved:0,assigned:0});
+ assert.equal(task.proposal.rolesReady,true);
+ assert.equal(task.proposal.ready,false);
+ assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+ const [unclear]=directoryFor(marquez).suggestions({...row,suggestions:['Márquez, de la Cruz']});
+ assert.equal(unclear.kind,'ambiguous-list');assert.equal(unclear.facultyId,null);
+ assert.deepEqual(unclear.choices,[],'a comma group has no single-person action');
+ assert.deepEqual(clues(unclear),[[d,'surname'],[c,'surname'],[b,'surname'],[a,'surname']]);
+});
+
+test('only active, eligible directory evidence counts on a session date, and duplicate full names stay review-only',()=>{
+ const directory=directoryFor([...marquez.map(f=>f.facultyId===c?{...f,active:false}:f),
+  {...marquez[2],facultyId:'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',activationDate:'2026-12-11'}]);
+ const parse=(value,date)=>directory.suggestions({...row,date,suggestions:[value]})[0];
+ const before=parse('Z. Márquez','2026-12-10');
+ assert.deepEqual(clues(before),[[a,'initial'],[b,'surname']]);
+ const later=parse('Dr Zoe Márquez','2026-12-11');
+ assert.equal(later.facultyId,null);
+ assert.deepEqual(clues(later).map(([,reason])=>reason),['homonym','homonym']);
+ const future=directoryFor([{...marquez[3],activationDate:'2026-12-11'}]);
+ const [early]=future.suggestions({...row,suggestions:['Tara de la Cruz']},[{raw:'Tara de la Cruz',facultyId:d}]);
+ assert.equal(early.facultyId,null);assert.deepEqual(early.choices,[]);
+ assert.equal(future.suggestions({...row,date:'2026-12-11',suggestions:['Tara de la Cruz']})[0].facultyId,d);
+});
+
+test('review evidence is specific to each raw label, even after a full and two short forms collapse to one person',()=>{
+ const names=['Dr. Zoe Márquez','Z. Márquez','Márquez'];
+ const directory=directoryFor(marquez);
+ const people=directory.suggestions({...row,suggestionGroups:names.map((raw,i)=>({
+   role:['primary','secondary','finalized'][i],labels:[raw]
+ }))},names.slice(1).map(raw=>({raw,facultyId:a})));
+ assert.equal(people.length,1);
+ assert.deepEqual(people[0].sourceNames.map(n=>[n.raw,n.kind,n.sourceRoles[0]]),[
+   [names[0],'matched','primary'],[names[1],'reviewed','secondary'],[names[2],'reviewed','finalized']
+ ]);
+ assert.deepEqual(clues(people[0],1)[0],[a,'initial']);
+ assert.deepEqual(clues(people[0],2).map(([,reason])=>reason),['surname','surname','surname']);
+});
+
+test('only unambiguous comma boundaries split short names; a qualifier or a second possible person is a clue, never proof',()=>{
+ const index=directoryFor(marquez);
+ const parse=(raw,displayOnly=false)=>index.suggestions({...row,suggestionGroups:[{role:'primary',labels:[raw],displayOnly}]});
+ const separated=parse('Z. Márquez, T. de la Cruz');
+ assert.deepEqual(separated.map(s=>s.kind),['review','review']);
+ assert.deepEqual(separated.map(s=>clues(s)[0]),[[a,'initial'],[d,'initial']]);
+ assert.equal(parse('Márquez, Z.',true).length,1);
+ assert.equal(parse('Márquez, Z')[0].facultyId,null);
+ assert.deepEqual(clues(parse('Márquez, Z')[0])[0],[a,'initial']);
+ const [mixed]=parse('Tara de la Cruz (Zoe Márquez)');
+ assert.equal(mixed.facultyId,null);
+ assert.deepEqual(new Set(clues(mixed).map(([id])=>id)),new Set([a,d]));
+ assert.ok(clues(mixed).every(([,reason])=>reason==='name-part'));
+ const [prefixed]=parse('Lab: Zoe Márquez');
+ assert.equal(prefixed.facultyId,null);assert.deepEqual(clues(prefixed)[0],[a,'name-part']);
+ assert.equal(parse('Márquez, de la Cruz, Unknown Visitor')[0].kind,'ambiguous-list');
+ assert.equal(parse('de la Cruz, Unmapped Visitor')[0].kind,'ambiguous-list');
+});
+
+test('a date-ineligible prior review stays unresolved and retains the original evidence',async()=>{
+ const f=fixture();
+ f.faculty=marquez;
+ f.rows=[{...row,suggestions:['T. de la Cruz']}];
+ await f.send(await f.importBody());await identifyLabel(f,'T. de la Cruz',d);
+ f.faculty=marquez.map(p=>p.facultyId===d?{...p,activationDate:'2027-01-01'}:p);
+ const {proposal}= (await f.get()).plans[0].tasks[0];
+ assert.equal(proposal.people[0].facultyId,null);assert.equal(proposal.ready,false);
+ assert.equal(proposal.reviewConflicts.length,1);assert.equal(proposal.individualReview,true);
+ assert.equal(f.plans[0].tasks[0].verifiedNames[0].facultyId,d);
+ assert.equal(f.plans[0].tasks[0].workingDoe,0);
+});
+
+test('multiple occurrences cannot overwrite a prior manual decision; single correction and exact replay remain possible',async()=>{
+ const f=fixture();f.faculty=marquez;
+ f.rows=[{...row,suggestions:['M. Márquez']},{...row,id:'next',date:'2026-12-11',suggestions:['M. Márquez']}];
+ await f.send(await f.importBody());await identifyLabel(f,'M. Márquez',b);
+ const intent={action:'identify',year,course,raw:'M. Márquez',commandId:randomUUID(),facultyId:c,expectedRevision:2,
+   items:f.rows.map(s=>({sourceId:s.id,sourceVersion:s.version}))};
+ await assert.rejects(f.send(intent),{code:'REVIEW_REQUIRED'});
+ assert.equal(f.plans[0].revision,2);assert.equal(f.plans[0].tasks[0].verifiedNames[0].facultyId,b);
+ const correction={...intent,items:intent.items.slice(0,1),commandId:randomUUID()};
+ const result=await f.send(correction);f.failure=true;
+ assert.deepEqual(await f.send(correction),result);
+ await assert.rejects(f.send({...correction,facultyId:a}),{code:'REPLAY_CONFLICT'});
+ assert.equal(f.plans[0].revision,3);assert.equal(f.plans[0].tasks[0].verifiedNames[0].facultyId,c);
+ assert.ok(f.plans[0].tasks.every(t=>!t.workingDoe&&!t.assignments.length&&t.status==='todo'));
+});
+
+test('one or multiple initials cannot become an exact alias, and reverse initials stay manual',()=>{
+ const index=directoryFor(marquez.map(f=>f.facultyId===a?{...f,displayName:'Z.M. Márquez'}:f));
+ const read=raw=>index.suggestions({...row,suggestions:[raw]})[0];
+ for(const raw of ['Z.M. Márquez','Zoe M.','Dr. Márquez','Marquez','Márquez Z.']){
+   const person=read(raw);assert.equal(person.facultyId,null,raw);
+   assert.ok(clues(person).length>0,raw);
+ }
+ assert.deepEqual(clues(read('Zoe M.')),[[a,'family-initial']]);
+ assert.equal(read('T. de la Cruz').name,'de la Cruz, T.');
+ assert.equal(read('de la Cruz').name,'de la Cruz');
+ assert.equal(read('Zoe M.').name,'Zoe M.');
+});
+
+test('each selected occurrence checks effective dates, saves its own source label and role, and preserves unrelated years',async()=>{
+ const f=fixture();f.faculty=marquez.map(p=>p.facultyId===a?{...p,activationDate:'2026-12-11'}:p);
+ const two={...row,date:'2026-12-11',id:'two',version:'v2'};
+ f.rows=[{...row,suggestionGroups:[{role:'primary',labels:['Z. Márquez']}]},
+   {...two,suggestionGroups:[{role:'secondary',labels:['Z.  MÁRQUEZ']}]}];
+ await f.send(await f.importBody());
+ const body={action:'identify',year,course,facultyId:a,expectedRevision:1,commandId:randomUUID(),raw:'Z. Márquez',
+   items:f.rows.map(s=>({sourceId:s.id,sourceVersion:s.version}))};
+ const saved=structuredClone(f.plans);
+ await assert.rejects(f.send(body),{code:'FACULTY_NOT_ACTIVE'});
+ assert.deepEqual(f.plans,saved);
+ f.faculty=marquez;
+ const [first,second]=f.rows;
+ for(const changed of [{...second,academicYear:'2027-28'},{...second,course:'VTMD 411'},{...second,version:'v3'}]){
+  f.rows=[first,changed];await assert.rejects(f.send(body),{code:'REVIEW_REQUIRED'});
+  assert.deepEqual(f.plans,saved);
+ }
+ f.rows=[second,first];
+ await f.send(body);
+ assert.deepEqual(f.plans[0].tasks.map(t=>t.verifiedNames[0]),[
+   {facultyId:a,raw:'Z. Márquez',reviewedVersion:'v1',sourceRoles:['primary']},
+   {facultyId:a,raw:'Z.  MÁRQUEZ',reviewedVersion:'v2',sourceRoles:['secondary']}
+ ]);
+ assert.deepEqual(f.originals,originals);
+});
+
+test('separator warnings show only bounded directory clues and never enable a one-person confirmation or a guessed count',async()=>{
+ const f=fixture();f.faculty=[...marquez,...Array.from({length:5},(_,i)=>({
+  facultyId:randomUUID(),preferredFirstName:'Zora'+i,preferredLastName:'Márquez',active:true
+ }))];
+ const raw='Z. Márquez, Unknown Visitor';
+ f.rows=[{...row,suggestions:[raw],requiredInstructors:null}];
+ await f.send(await f.importBody());
+ const p=(await f.get()).plans[0].tasks[0].proposal;
+ assert.equal(p.individualReview,true);assert.equal(p.slots,null);assert.equal(p.suggestedCount,0);
+ assert.equal(p.people[0].kind,'ambiguous-list');assert.equal(p.people[0].facultyId,null);
+ assert.equal(clues(p.people[0]).length,5);
+ assert.ok(p.people[0].sourceNames[0].candidates.every(c=>Object.keys(c).sort().join(',')==='facultyId,reason'));
+ await assert.rejects(identifyLabel(f,raw,a),{code:'REVIEW_REQUIRED'});
+ assert.equal(f.plans[0].tasks[0].workingDoe,0);
+});

@@ -3,6 +3,7 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { randomUUID } = require('node:crypto');
 const {createEditions} = require('../src/teaching-assignment/dvm-working-editions');
+const {digest}=require('../src/teaching-assignment/dvm-working-planner');
 const year='2026-27', owner='owner', planner='planner', sessionId='22222222-2222-4222-8222-222222222222';
 const facultyId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', courseId='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 const linked={id:sessionId,academicYear:year,date:'2026-12-10',startTime:'09:00:00',endTime:'10:00:00',
@@ -16,13 +17,23 @@ function task(row,kind='session') {
   return {source:row,status:'done',confirmedSlots:1,workingDoe:.21,assignments:[assignment],
     link:{referenceKind:kind,pawsId:kind==='course'?courseId:sessionId,pawsVersion:kind==='course'?'c1':'p1',sourceVersion:'v1'}};
 }
-function fixture() {
+function fixture(preparationEnabled=false) {
   const f={rows:[source],plans:[{year,course:source.course,revision:1,tasks:[task(source)]}],
-    data:{events:[],snapshots:{},rows:{[sessionId]:structuredClone(linked)},doe:{},receipts:{}},swaps:[]};
+    data:{events:[],snapshots:{},rows:{[sessionId]:structuredClone(linked)},doe:{},receipts:{},preparations:[]},swaps:[]};
   const db={
     async transaction(fn){const before=structuredClone(f.data);try{return await fn();}catch(e){f.data=before;throw e;}},
     async query(sql,p){
       const d=f.data;
+      if(sql.includes('DvmPreparationCommand')){
+        if(p.action==='list')return d.preparations.filter(x=>x.year===p.year).map(x=>({...x}));
+        if(p.action==='receipt')return d.preparations.filter(x=>x.uid===p.uid&&x.commandId===p.CommandId).map(x=>({...x}));
+        assert.equal(p.action,'prepare');
+        assert.ok(d.snapshots[p.Edition]);assert.ok(!d.preparations.some(x=>x.edition===p.Edition&&x.year===p.year));
+        d.preparations.push({uid:p.uid,year:p.year,commandId:p.CommandId,edition:p.Edition,intent:p.Intent,projectionHash:p.ProjectionHash,
+          sessions:p.Sessions,instructors:p.Instructors,checkedAt:p.CheckedAt,preparedAt:'2026-12-10'});
+        if(f.failPreparation)throw Error('preparation write failed');
+        return [];
+      }
       if (sql.includes('FROM paws.Faculty')) return [{facultyId}];
       assert.match(sql,/DvmEditionCommand/);
       if (p.action==='list') return d.events.slice().reverse();
@@ -57,7 +68,7 @@ function fixture() {
   };
   f.gates={taPublish:true,sessionEdit:true,sessionBatchEdit:true,sessionCreate:true,doeRecalculate:true};
   f.api=createEditions({db,ownerUid:owner,gates:f.gates,
-    repository:{list:async()=>f.plans,courseLink:async()=>course},
+    preparationEnabled,repository:{planning:async()=>({faculty:f.faculty||[]}),list:async()=>f.plans,courseLink:async()=>course},
     sessions:{
       list:async({sessionId:id})=>id?[f.data.rows[id]].filter(Boolean):Object.values(f.data.rows),
       replaceAssignments:async({sessionId:id,assignments})=>{
@@ -65,7 +76,7 @@ function fixture() {
         f.data.rows[id].batchEditToken=randomUUID();
       }
     },
-    fresh:async()=>({rows:f.rows}),
+    fresh:async()=>{f.reads=(f.reads||0)+1;return {rows:f.rows,checkedAt:'2026-12-10T09:00:00Z'};},
     checkSchedule:async(uid,rows)=>rows.map(()=>f.conflict||'clear'),
     calculator:()=>async()=>({status:'calculated',resultDoe:f.rate??.21,policyVersionId:'p1',policyRevision:1,ruleKey:'lab'}),
     recalculate:async({sessionId:id,verifyCalculations})=>{
@@ -198,4 +209,65 @@ test('Original recovery verifies the recalculated people and roles, not just a c
   f.actualOverride=null;
   await f.activate(0);
   assert.deepEqual(JSON.parse(f.data.rows[sessionId].assignmentsJson),original);
+});
+
+test('only explicitly preparing a published edition creates a durable blocked receipt, with no credentials, notes, DOE or sender',async()=>{
+ const f=fixture(true);
+ await f.command('publish',0,{},planner);
+ assert.deepEqual(f.data.preparations,[]);
+ const state=await f.api.list(planner,year,f.plans);
+ assert.equal(state.canPrepare,true);
+ const command={year,action:'prepare',edition:1,seq:state.seq,key:state.key,commandId:randomUUID()};
+ const original=structuredClone(f.data.snapshots);
+ const receipt=await f.api.command(planner,command);
+ assert.equal(receipt.status,'blocked_mapping');
+ assert.equal(receipt.sessions,1);assert.equal(receipt.instructors,1);
+ assert.equal(receipt.projectionHash,digest([year,1,[{sourceId:'lab1',sourceRevision:'v1',
+    assignments:[{facultyId,teachingRole:'Lab Primary'}]}]]));
+ assert.equal(f.data.preparations.length,1);
+ assert.deepEqual(f.data.snapshots,original);assert.deepEqual(f.data.doe,{});
+ assert.equal(f.data.events.length,1);
+ assert.ok(!JSON.stringify(receipt).includes(facultyId));assert.ok(!JSON.stringify(receipt).includes('credits'));
+ const count=f.reads;f.rows=[];
+ assert.deepEqual(await f.api.command(planner,command),receipt);
+ assert.equal(f.reads,count);
+ await assert.rejects(f.api.command(planner,{...command,edition:2}),/another change/i);
+ assert.equal((await f.api.list(planner,year,f.plans)).preparations.length,1);
+ f.rows=[source];await f.activate(1);assert.equal(f.data.preparations.length,1);
+});
+test('preparation fails closed on unconfigured feature, stale/new source rows, gate, invalid request, and partial write',async()=>{
+ const disabled=fixture();await disabled.command('publish',0);
+ await assert.rejects(disabled.command('prepare',1),/not enabled/);
+ const f=fixture(true);await f.command('publish',0);
+ const before=structuredClone(f.data);
+ for(const rows of [[],[{...source,version:'v2'}],[source,{...source,id:'new-source'}]]){
+  f.rows=rows;await assert.rejects(f.command('prepare',1),/source/i);assert.deepEqual(f.data,before);
+ }
+ f.rows=[source];f.failPreparation=true;
+ await assert.rejects(f.command('prepare',1),/write failed/);assert.deepEqual(f.data,before);
+ f.failPreparation=false;f.gates.taPublish=false;await assert.rejects(f.command('prepare',1),/permission/i);
+ f.gates.taPublish=true;await assert.rejects(f.command('prepare',1,{url:'https://example.test'}),/fields/i);
+ assert.deepEqual(f.data,before);
+});
+
+test('preparation hashes only confirmed source identity, revision and staffing in cross-platform lexical order',async()=>{
+ const f=fixture(true);
+ const extra={...source,id:'Arab',date:'2026-12-11',group:'B',room:'Private fixture'};
+ const first={...source,id:'arab',group:'A'};
+ f.rows=[first,extra];
+ f.plans[0].tasks=[task(first),task(extra,'course')];
+ await f.command('publish',0);
+ const result=await f.command('prepare',1);
+ const assignments=[{facultyId,teachingRole:'Lab Primary'}];
+ assert.equal(result.projectionHash,digest([year,1,['Arab','arab'].map(sourceId=>({sourceId,sourceRevision:'v1',assignments}))]));
+});
+
+test('Publish rechecks the active directory before releasing prior reviewed assignments',async()=>{
+ const f=fixture(),t=f.plans[0].tasks[0];f.rows=[{...source,suggestions:['Unknown Visitor']}];t.source=f.rows[0];
+ t.verifiedNames=[{raw:'Unknown Visitor',facultyId}];
+ const actual={facultyId,preferredFirstName:'Avery',preferredLastName:'Lindqvist',active:true};
+ f.faculty=[actual,{...actual,facultyId:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',preferredFirstName:'Unknown',preferredLastName:'Visitor'}];
+ await assert.rejects(f.command('publish',0),/reviewed Faculty/i);assert.equal(f.data.events.length,0);
+ assert.deepEqual(t.assignments,[assignment]);assert.equal(t.workingDoe,.21);
+ f.faculty=[actual];await f.command('publish',0);assert.equal(f.data.events.length,1);
 });

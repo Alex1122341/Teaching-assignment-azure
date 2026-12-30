@@ -170,3 +170,14 @@ test('retained PAWS hours are scoped to this Faculty and role, including partial
   const changed={...current,teachingRole:'Lab Secondary'};
   assert.throws(()=>workingHours(row,'09:00','10:00',[changed],true),{code:'CALENDAR_REVIEW'});
 });
+
+test('each fractional teaching credit is identical in Working, published version and SQL decimal(12,6)', async()=>{
+  // Two independently credited people; never round only the combined total.
+  const f=await fixture([1/6,1/6].map(h=>h/3));
+  const expected=[.011667,.011667];
+  assert.deepEqual(f.working,expected);
+  assert.deepEqual(await f.publish(),expected);
+  const impact=await f.preview();
+  await f.activate(impact);
+  assert.deepEqual(f.actual(),expected);
+});

@@ -88,6 +88,8 @@ async function prepare(t) {
   await assert.rejects(db.query('SELECT StateJson FROM paws.DvmWorkingPlan'),/permission/i);
   await assert.rejects(db.query('SELECT SnapshotJson FROM paws.DvmEdition'),/permission/i);
   await assert.rejects(db.query('SELECT StateJson FROM paws.DvmEditionEvent'),/permission/i);
+  await assert.rejects(db.query('SELECT ProjectionHash FROM paws.DvmPublicationPreparation'),/permission/i);
+  await assert.rejects(db.query('DELETE FROM paws.DvmPublicationPreparation'),/permission/i);
   // SQL's current direct-Owner assertion compares a trusted server-supplied UID.
   // This negative test does not establish security against forged caller UIDs.
   await assert.rejects(db.transaction(()=>db.query("EXEC paws_api.DvmEditionCommand @FirebaseUid=@planner,@OwnerUid=@owner,@Year=@year,@Action='swaps',@Snapshot=N'[]'",{planner,owner,year})),/Direct Owner required/i);
@@ -121,7 +123,7 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   };
   const gates={sessionBatchEdit:true,sessionEdit:true,sessionCreate:true,doeRecalculate:true,taPublish:true};
   let injectFailure=false;
-  const editions=createEditions({db,sessions,repository,ownerUid:owner,fresh:read,calculator,checkSchedule,gates,
+  const editions=createEditions({db,sessions,repository,ownerUid:owner,fresh:read,calculator,checkSchedule,gates,preparationEnabled:true,
     recalculate:async args=>{
       const result=await doe.recalculate(args);
       if(injectFailure&&![oldSession,retainedSession].includes(args.sessionId.toLowerCase()))throw Error('synthetic failure after new-session DOE');
@@ -152,6 +154,29 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
       assert.ok(row.ruleKey&&row.policy);
       return {...row,credit:Number(row.credit)};
     });
+  // Use real SQL queries over this disposable schema, not precomputed Dashboard
+  // response stubs. No data or actions target an institutional database.
+  const dashboard=require('../src/data/sql-dashboard-repository').createSqlDashboardRepository(setup);
+  const worksheets=require('../src/data/sql-doe-worksheet-repository').createSqlDoeWorksheetRepository(setup);
+  async function verifyReadSurfaces(expectedByFaculty){
+    const expected=expectedByFaculty.reduce((sum,[,amount])=>sum+amount,0);
+    const args={academicYear:year},overview=await dashboard.doeOverview(args),summary=await dashboard.teachingSummary(args);
+    assert.equal(overview.teachingDoe,expected);
+    assert.equal(overview.teachingMissingCount,0);
+    for(const [facultyId,amount] of expectedByFaculty){
+      const row=summary.find(r=>r.facultyId.toLowerCase()===facultyId);
+      assert.equal(row.assignedTeachingDoe,amount);
+      assert.equal(row.teachingMissingCount,0);
+      const source=await worksheets.getFacultyWorksheetSource(facultyId,year);
+      const lines=source.lines.filter(l=>l.category==='teaching');
+      assert.equal(new Set(lines.map(l=>l.sourceEntityId)).size,lines.length);
+      assert.equal(lines.reduce((n,l)=>n+l.resultDoe,0),amount);
+      const detail=await dashboard.facultyById({...args,facultyId});
+      assert.equal(detail.teachingAssignments.reduce((n,a)=>n+a.effectiveDoeCredit,0),amount);
+      assert.ok(detail.teachingAssignments.every(a=>a.doeSource==='annual_ledger'));
+    }
+    assert.equal((await dashboard.doeOverview({academicYear:'2027-28'})).teachingLineCount,0);
+  }
   let originalFacts;
   const checkOriginal=async()=>{
     assert.deepEqual(await visible(oldFaculty),['09:00']);
@@ -165,7 +190,37 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     const {seq,key}=await editions.list(uid,year,await repository.list(uid,year));
     return flow.command(uid,{year,action,edition,seq,key,commandId:randomUUID(),...extra});
   };
-  assert.equal((await doe.recalculate({sessionId:oldSession,actor:{uid:owner}})).status,'calculated');
+  // Start from a real legacy value, then promote that specific assignment in
+  // one connection while a second connection reads its worksheet. With one
+  // assignment-led join there is one row before, during and after promotion.
+  await setup.query('UPDATE paws.SessionAssignment SET DoeCredit=.60 WHERE SessionId=@s',{s:oldSession});
+  const oneCredit=async(repo)=>{
+    const src=await repo.getFacultyWorksheetSource(oldFaculty,year);
+    const values=src.lines.filter(l=>l.category==='teaching').map(l=>l.resultDoe);
+    assert.equal(values.length,1,'exactly one row per assignment during promotion');return values[0];
+  };
+  assert.equal(await oneCredit(worksheets),.60);
+  let written,release,reading;
+  const staged=new Promise(resolve=>{written=resolve;}),gate=new Promise(resolve=>{release=resolve;});
+  const started=new Promise(resolve=>{reading=resolve;});
+  const writer=db.transaction(async()=>{
+    const result=await doe.recalculate({sessionId:oldSession,actor:{uid:owner}});
+    assert.equal(result.status,'calculated');written();await gate;
+  });
+  const racing=require('../src/data/sql-doe-worksheet-repository').createSqlDoeWorksheetRepository({
+    query:(sql,p)=>{const result=setup.query(sql,p);if(sql.includes('FROM paws.SessionAssignment AS sa'))reading();return result;}
+  });
+  try{
+    await Promise.race([staged,writer]);
+    const reader=oneCredit(racing);
+    try{await Promise.race([started,reader]);}finally{release();}
+    await writer;const during=await reader;assert.ok(during===.60||during===.21);
+    assert.equal(await oneCredit(worksheets),.21);
+  }finally{release();await writer;}
+  // Restore the original fixture precondition: SQL 019 deliberately prevents
+  // removing assignments with legacy financial evidence during the next switch.
+  await setup.query('UPDATE paws.SessionAssignment SET DoeCredit=NULL WHERE SessionId=@s',{s:oldSession});
+  t.diagnostic('PASS one session credit across concurrent promotion, no lost or double-counted line');
   assert.equal((await doe.recalculate({sessionId:retainedSession,actor:{uid:owner}})).status,'calculated');
   originalFacts=await byRole();
   assert.equal(originalFacts.length,2);
@@ -195,6 +250,21 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   assert.deepEqual(published,{seq:1,active:0});
   await checkOriginal();
   t.diagnostic('PASS import, batch replay, local version and unchanged Original PAWS timetable');
+  assert.deepEqual((await editions.list(planner,year,[])).preparations,[]);
+  const state=await editions.list(planner,year,await repository.list(planner,year));
+  const prepareCommand={year,action:'prepare',edition:1,seq:state.seq,key:state.key,commandId:randomUUID()};
+  const prepared=await flow.command(planner,prepareCommand);
+  assert.equal(prepared.status,'blocked_mapping');assert.equal(prepared.sessions,3);assert.equal(prepared.instructors,3);
+  assert.match(prepared.projectionHash,/^[a-f0-9]{64}$/);
+  assert.deepEqual(await flow.command(planner,prepareCommand),prepared);
+  await assert.rejects(flow.command(planner,{...prepareCommand,edition:2}),/another change/);
+  await assert.rejects(flow.command('unregistered',prepareCommand),/authorized/);
+  await checkOriginal();
+  const [preparations]=await setup.query('SELECT COUNT(*) count FROM paws.DvmPublicationPreparation');
+  assert.equal(preparations.count,1);
+  const rollbackPrep=fs.readFileSync(path.join(__dirname,'../../database/azure-sql/rollback_087_dvm_publication_preparation.sql'),'utf8');
+  await assert.rejects(setup.query(rollbackPrep),/Retain publication preparation history/i);
+  t.diagnostic('PASS local preparation pointer, restricted SQL access, replay, rollback refusal and unchanged Original');
   await assert.rejects(command('impact',1,{},planner),/Owner/);
   await setup.query(`INSERT paws.SwapRequest(RequestId,SessionId,CreatorUid,CreatorRole,Revision,Status,SnapshotJson,
     SnapshotToken,ChangesJson,NotifyReplacement,Note,NeedsAdc,NeedsLab,NeedsVisc)
@@ -242,11 +312,13 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.equal(fact.roleType,'Lab Primary');
     assert.equal(fact.credit,fact.sessionId===retainedSession ? .42 : .21);
   }
+  await verifyReadSurfaces([[oldFaculty,0],[newFaculty,.84]]);
   const restore=await command('impact',0);
   assert.equal(restore.retired,1);
   assert.deepEqual(restore.reviews,[]);
   assert.deepEqual(await command('switch',0,{impactKey:restore.impactKey}),{seq:3,active:0});
   await checkOriginal();
+  await verifyReadSurfaces([[oldFaculty,.21],[newFaculty,.42]]);
   const [receipt]=await setup.query(`SELECT
     (SELECT COUNT(*) FROM paws.DvmEditionProjection WHERE RetiredUtc IS NOT NULL) retired,
     (SELECT COUNT(*) FROM paws.DvmEdition) versions,
@@ -281,6 +353,72 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.deepEqual(await repository.managed(owner,year),[managed]);
     assert.equal((await editions.list(owner,year,[])).seq,4);
   }
+  // Cancellation handling is not connected to Firestore. Prove the future
+  // trusted server adapter seam with a fictional versioned event on the same
+  // disposable working-plan transaction, leaving the active annual ledger alone.
+  const beforeCancel=(await repository.list(planner,year))[0];
+  const event={academicYear:year,course:beforeCancel.course,sourceId:'added',previousVersion:'v1',cancellationVersion:'v2'};
+  const cancelRead=async()=>({rows:rows.filter(r=>r.id!=='added'),checkedAt:'2026-12-02T10:00:00Z'});
+  const cancelOptions={read:cancelRead,calculate:calculation.preview,calculator,checkSchedule,
+    trustedCancellations:()=>[event]};
+  const cancellationCommand={year,course:beforeCancel.course,action:'refresh',expectedRevision:beforeCancel.revision,commandId:randomUUID()};
+  const failingRepo={...repository,transaction:fn=>repository.transaction(tx=>fn({...tx,
+    store:async(...args)=>{await tx.store(...args);throw Error('Injected after real cancellation receipt write');}}))};
+  await assert.rejects(createDvmWorking({...cancelOptions,repository:failingRepo}).command(planner,cancellationCommand),/Injected after real cancellation/);
+  assert.deepEqual((await repository.list(planner,year))[0],beforeCancel);
+  const trustedFlow=createDvmWorking({...cancelOptions,repository});
+  const cancelled=await trustedFlow.command(planner,cancellationCommand);
+  const cancelledTask=cancelled.tasks.find(task=>task.source.id==='added');
+  assert.equal(cancelledTask.status,'cancelled');assert.equal(cancelledTask.workingDoe,0);
+  assert.deepEqual(cancelledTask.assignments,[]);assert.equal(cancelledTask.cancellation.priorWorkingDoe,.21);
+  assert.deepEqual(await trustedFlow.command(planner,cancellationCommand),cancelled);
+  assert.equal(Number(cancelled.tasks.filter(t=>t.source.id!=='added').reduce((n,t)=>n+t.workingDoe,0).toFixed(6)),.63);
+  assert.deepEqual(await byRole(),projectedFacts);
+  assert.equal((await editions.list(owner,year,[])).seq,4);
+  t.diagnostic('PASS trusted cancellation and idempotent Working reversal, real SQL rollback and unchanged active ledger');
+
+
+  // Augment only this disposable fixture's synthetic 026 policy. The
+  // institutional current policy is never queried or altered by these tests.
+  const lecture=randomUUID(),osce=randomUUID(),exam=randomUUID(),srl=randomUUID(),otherYear=randomUUID();
+  await setup.query(`
+    DECLARE @policy uniqueidentifier='A607A73D-ED99-40E4-A9D3-81DDF6D1E327',@rule uniqueidentifier=NEWID();
+    INSERT paws.DoePolicyRule(RuleId,PolicyVersionId,AcademicYear,RuleKey,Category,ActivityType,RuleLabel,Priority,CalculationMode,ReferenceId,Enabled,ReviewStatus)
+    SELECT @rule,@policy,@year,N'fixture_osce_zero',N'teaching',N'OSCE',N'Fixture explicit OSCE zero',150,N'fixed',ReferenceId,1,N'approved'
+    FROM paws.DoePolicyRule WHERE PolicyVersionId=@policy AND RuleKey=N'teaching_lecture_2026_27';
+    INSERT paws.DoeRuleSelector(SelectorId,RuleId,FieldName,Operator,ValueType,ValueText)
+      VALUES(NEWID(),@rule,N'sessionType',N'equals',N'text',N'OSCE');
+    INSERT paws.DoeRuleParameter(ParameterId,RuleId,Name,ValueNumber) VALUES(NEWID(),@rule,N'fixed',0);
+    INSERT paws.Session(SessionId,AcademicYear,CurriculumYear,CourseId,CourseCode,CourseName,Topic,SessionType,SessionDate,StartTime,EndTime,Room,SourceImportBatchId)
+    SELECT i.id,i.yr,'2',s.CourseId,s.CourseCode,s.CourseName,N'Authority exercise',i.typ,'2026-12-11','09:00','11:00','X',s.SourceImportBatchId
+    FROM paws.Session s CROSS JOIN (VALUES(@lecture,@year,'LEC'),(@osce,@year,'OSCE'),(@exam,@year,'Quiz/Midterm'),(@srl,@year,'SRL'),(@otherYear,'2027-28','LEC')) i(id,yr,typ)
+    WHERE s.SessionId=@existing;
+    INSERT paws.SessionAssignment(SessionAssignmentId,SessionId,FacultyId,FacultyResolutionStatus,TeachingRole,CreditedHours,DoeCredit,SourceImportBatchId,SourceRow)
+    SELECT NEWID(),s.SessionId,@faculty,'resolved',i.role,2,i.credit,s.SourceImportBatchId,7 FROM paws.Session s
+    JOIN (VALUES(@lecture,N'  Lecture  ',NULL),(@osce,NULL,NULL),(@exam,NULL,.13),(@srl,N'SRL',NULL),(@otherYear,N'Lecture',NULL)) i(id,role,credit) ON i.id=s.SessionId;
+  `,{year,lecture,osce,exam,srl,otherYear,existing:oldSession,faculty:oldFaculty});
+  for(const id of [lecture,osce,srl])assert.equal((await doe.recalculate({sessionId:id,actor:{uid:owner}})).status,'calculated');
+  const checkFaculty=async(total)=>{
+    const args={academicYear:year,facultyId:oldFaculty},view=await dashboard.facultyById(args);
+    const values=new Map(view.teachingAssignments.map(a=>[a.sessionId.toLowerCase(),a.effectiveDoeCredit]));
+    assert.deepEqual([...values.entries()].sort(),[[lecture,.60],[osce,0],[exam,.13],[srl,total===1.33?.60:null]].sort());
+    const own=(await dashboard.teachingSummary(args)).find(r=>r.facultyId.toLowerCase()===oldFaculty);
+    assert.equal(own.assignedTeachingDoe,total);assert.equal(own.teachingMissingCount,total===1.33?0:1);
+    const ov=await dashboard.doeOverview(args);assert.equal(ov.teachingDoe,Number((total+.84).toFixed(6)));
+    const src=await worksheets.getFacultyWorksheetSource(oldFaculty,year);
+    assert.deepEqual(src.lines.filter(l=>l.category==='teaching').map(l=>[l.sessionId.toLowerCase(),l.resultDoe]).sort(),[...values.entries()].sort());
+  };
+  await checkFaculty(1.33);
+  const future=await dashboard.facultyById({academicYear:'2027-28',facultyId:oldFaculty});
+  assert.equal(future.teachingAssignments.length,1);assert.equal(future.teachingAssignments[0].effectiveDoeCredit,null);
+  for(const [col,val] of [['RoleType','Lecture'],['CourseCode','wrong course'],['ActivityType','OSCE']]){
+    // All identifiers are literals drawn exclusively from this fixed test list.
+    const [before]=await setup.query('SELECT '+col+' original FROM paws.DoeAssignmentFact WHERE SessionId=@s AND Active=1',{s:srl});
+    await setup.query('UPDATE paws.DoeAssignmentFact SET '+col+'=@v WHERE SessionId=@s AND Active=1',{s:srl,v:val});
+    await checkFaculty(.73);
+    await setup.query('UPDATE paws.DoeAssignmentFact SET '+col+'=@v WHERE SessionId=@s AND Active=1',{s:srl,v:before.original});
+  }
+  t.diagnostic('PASS real SQL across readers: two-hour Lecture/SRL .60, null-role OSCE zero, retained exam .13, year/course/role/type isolation');
   t.diagnostic('PASS Original per-role credit readback, retirement history and stale preview refusal');
   t.diagnostic('PASS idempotent switch, Faculty-scoped live reads, recorded two-hour assignment credited 0.42, version-created row retired, Original restored');
 });

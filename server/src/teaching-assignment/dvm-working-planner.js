@@ -1,4 +1,5 @@
 'use strict';
+const {sumTeachingCredits}=require('../doe/doe-calculation-service');
 
 const { createHash } = require('node:crypto');
 const names = require('../domain/person-name');
@@ -92,6 +93,8 @@ function prepareDirectory(records, tags = []) {
     const suffix=!lastPart?[...byLast.keys()].filter(last=>key.endsWith(' '+last)).sort((a,b)=>b.length-a.length)[0]:null;
     const choices=[...(full || byLast.get(firstPart) || (suffix&&byLast.get(suffix)) || [])];
     const reviewed=verified?.find(v=>folded(v.raw)===key && people.has(v.facultyId));
+    if(reviewed&&full?.size&&!full.has(reviewed.facultyId))
+      return {raw,key,name:names.format(raw),facultyId:null,kind:'review',choices};
     const id=reviewed?.facultyId || (full?.size===1 ? choices[0] : null);
     return { raw, key, name:id?people.get(id).name:names.format(raw), facultyId:id,
       kind:reviewed?'reviewed':id?'matched':choices.length?'review':'missing', choices };
@@ -194,6 +197,20 @@ function agreesWithReview(review,suggestions,slots) {
     (!!label||person.kind==='matched'&&person.sourceNames.length===1&&person.sourceRoles.length<=1);
 }
 
+// Keep a prior reviewed binding visible as evidence even when its owner or role
+// no longer agrees. Explicit individual assignment can acknowledge this exact
+// evidence; a later change to person/role/directory choices reopens it.
+function identityReview(task,suggestions,slots){
+ const conflicts=(task.verifiedNames||[]).filter(v=>!agreesWithReview(v,suggestions,slots));
+ if(!conflicts.length)return {conflicts:[],key:null};
+ const stable=rows=>rows.map(r=>JSON.stringify(r)).sort();
+ const key=digest([task.source.id,slots,stable(conflicts.map(v=>[folded(v.raw),identifier(v.facultyId),[...(v.sourceRoles||[])].sort()])),
+  stable(suggestions.map(p=>[p.facultyId,stable(p.sourceNames.map(n=>[n.key,n.kind,[...n.sourceRoles].sort()])),[...p.choices].sort()]))]);
+ return task.assignments.length&&task.identityReviewAck===key?{conflicts:[],key:null}:{conflicts,key};
+}
+function currentIdentityReview(task,source,directory){
+ return identityReview(task,directory.suggestions(source,task.verifiedNames),task.confirmedSlots??source.requiredInstructors??null);
+}
 function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) {
   const {directory,people,suggestions:parseSuggestions}=prepareDirectory(faculty,tags);
   const sourceSlots=groupBy(rows,slotKey), references=groupBy(sessions,slotKey);
@@ -230,17 +247,20 @@ function hints({faculty, tags, sessions, previous=[], courses=[]}, rows, plans) 
       }
     }
     const unique=new Set(suggestions.map(s=>s.facultyId));
-    const reviewConflicts=task.status==='todo'&&!task.assignments.length
-      ? (task.verifiedNames||[]).filter(v=>!agreesWithReview(v,suggestions,slots))
-        .map(v=>({raw:v.raw,name:people.get(identifier(v.facultyId))?.name??null,
-          ...(v.sourceRoles?.length?{sourceRoles:v.sourceRoles}:{})}))
-      : [];
+    const identity=identityReview(task,suggestions,slots);
+    const reviewConflicts=identity.conflicts.map(v=>({raw:v.raw,name:people.get(identifier(v.facultyId))?.name??null,
+          ...(v.sourceRoles?.length?{sourceRoles:v.sourceRoles}:{})}));
     const individualReview=reviewConflicts.length>0||suggestions.some(s=>s.kind==='ambiguous-list');
-    const ready=!!(!individualReview && link && current && !task.draft &&
-      task.status==='todo' && !task.reviewReason && !task.assignments.length && slots===1 && slots===suggestions.length &&
+    const matchingSet=!!(!individualReview && link && current && !task.draft &&
+      task.status==='todo' && !task.reviewReason && !task.assignments.length && slots>0 && slots===suggestions.length &&
       !unique.has(null) && unique.size===slots);
-    return {people:suggestions,suggestedCount:suggestions.filter(s=>s.kind!=='ambiguous-list').length,
-      slots,link,ready,previous:[...previous],current,individualReview,reviewConflicts};
+    // A role hint in the feed is not a teaching rule or an assignment.
+    const exact=suggestions.filter(p=>p.facultyId&&p.sourceNames.some(n=>n.kind==='matched')).length;
+    const identified=suggestions.filter(p=>p.facultyId).length;
+    const counts={suggested:suggestions.filter(s=>s.kind!=='ambiguous-list').length,exact,reviewed:identified-exact,
+      unresolved:suggestions.length-identified,required:slots,assigned:task.assignments.length};
+    return {people:suggestions,suggestedCount:counts.suggested,counts,
+      slots,link,ready:matchingSet&&slots===1,rolesReady:matchingSet&&slots>1,previous:[...previous],current,individualReview,reviewConflicts,...(identity.key?{identityReviewKey:identity.key}:{})};
   }
   return {directory,propose};
 }
@@ -259,7 +279,7 @@ const childId=(commandId,index)=>index ? digest(['course',commandId,index]) : co
 
 // One transaction covers every course. Each component uses the original 085
 // immutable plan/receipt pair. The first receipt is the aggregate commit marker.
-function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean}) {
+function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean,trustedCancellations=()=>[]}) {
   async function execute(uid,body) {
     const {year,action,commandId}=body, importing=action==='import', preview=action==='checkBatch';
     const entries=importing ? body.courses : body.items;
@@ -280,9 +300,14 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
         fail('INVALID_BATCH','Choose each source course once.',400);
     } else if (new Set(entries.map(i=>i.sourceId)).size!==entries.length ||
         entries.some(i=>!exactFields(i,['course','sourceId','sourceVersion','expectedRevision','requiredInstructors',
-          'reference','mode','facultyId','teachingRole']) || !clean(i.sourceId,500) || !clean(i.sourceVersion,128) ||
+          'reference','mode','facultyId','teachingRole','assignments']) || !clean(i.sourceId,500) || !clean(i.sourceVersion,128) ||
           !exactFields(i.reference,['id','version','kind']) || !['session','course'].includes(i.reference.kind) ||
-          !uuid(i.reference.id) || !clean(i.reference.version,128) || !clean(i.teachingRole,80) ||
+          !uuid(i.reference.id) || !clean(i.reference.version,128) ||
+          (i.assignments===undefined ? !clean(i.teachingRole,80) :
+            (i.mode!=='matched'||i.teachingRole!==undefined||i.requiredInstructors<2||
+             !Array.isArray(i.assignments)||i.assignments.length!==i.requiredInstructors||
+             i.assignments.some(a=>!exactFields(a,['facultyId','teachingRole'])||!uuid(a.facultyId)||!clean(a.teachingRole,80))||
+             new Set(i.assignments.map(a=>identifier(a.facultyId))).size!==i.assignments.length)) ||
           !Number.isSafeInteger(i.requiredInstructors) || i.requiredInstructors<1 || i.requiredInstructors>50 ||
           !(i.mode==='matched' ? i.facultyId===undefined : i.mode==='manual' && uuid(i.facultyId)))) {
       fail('INVALID_BATCH','Select distinct sessions and confirm the role, staffing and Faculty.',400);
@@ -317,7 +342,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
     return repository.transaction(async tx=>{
       const saved=await replay(tx);
       if (saved) return saved;
-      const plans=[], changes=[];
+      const plans=[], changes=[], cancellationEvidence=importing?trustedCancellations(snapshot):[];
       for (const course of courses) {
         const existing=await tx.load(year,course,uid);
         if (grouped.get(course).some(i=>i.expectedRevision!==(existing?.revision??0)))
@@ -327,7 +352,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
           const [request]=grouped.get(course), live=previews.get(course);
           if (live?.key!==request.key || live.count!==request.count)
             fail('SOURCE_CHANGED','Source changed. Preview the courses again.');
-          sync(plan,byCourse.get(course));
+          sync(plan,byCourse.get(course),cancellationEvidence);
         } else if (!existing) fail('STALE_PLAN','Post this course first.');
         plans.push(plan);
       }
@@ -349,11 +374,13 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
             const reference=suggestion.link;
             if (!reference || reference.kind!==item.reference.kind||reference.id!==item.reference.id || reference.version!==item.reference.version || seen.has(reference.id))
               fail('LINK_CHANGED','Review the PAWS references again.');
-            if (item.mode==='matched'&&(!suggestion.ready||suggestion.slots!==item.requiredInstructors))
+            if (item.mode==='matched'&&(!(item.assignments?suggestion.rolesReady:suggestion.ready)||suggestion.slots!==item.requiredInstructors))
               fail('REVIEW_REQUIRED','Confirm the suggested names and staffing count first.');
             if(reference.kind==='session')seen.add(reference.id);
             const ids=item.mode==='manual'?[identifier(item.facultyId)]:suggestion.people.map(p=>p.facultyId);
-            const assignments=ids.map(facultyId=>({facultyId,teachingRole:item.teachingRole}));
+            const roles=item.assignments&&new Map(item.assignments.map(a=>[identifier(a.facultyId),a.teachingRole]));
+            if(roles&&ids.some(id=>!roles.has(id)))fail('REVIEW_REQUIRED','Review the current suggested Faculty and each teaching role.');
+            const assignments=ids.map(facultyId=>({facultyId,teachingRole:roles?roles.get(facultyId):item.teachingRole}));
             await apply({tx,uid,plan,task,source,reference,requiredInstructors:item.requiredInstructors,assignments,calculate});
             changes.push({sourceId:source.id,course:plan.course,date:source.date,start:source.start,end:source.end,
               sessionId:reference.kind==='session'?reference.id:null,newSession:reference.kind==='course',group:source.group,assignments:task.assignments,doe:task.workingDoe,slots:task.confirmedSlots});
@@ -363,7 +390,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
         const states=checkSchedule?await checkSchedule(uid,changes,others):[];
         const results=changes.map((r,i)=>({...r,availability:states[i]||'unknown'}));
         const key=digest([year,entries,results]);
-        if (preview) return {key,rows:results,total:Number(results.reduce((v,r)=>v+r.doe,0).toFixed(8))};
+        if (preview) return {key,rows:results,total:sumTeachingCredits(results.map(r=>r.doe))};
         if (results.some(r=>r.availability!=='clear')) fail('REVIEW_REQUIRED','Review conflicts or unavailable dates individually.');
         if (key!==body.previewKey) fail('PREVIEW_CHANGED','Faculty, DOE or the schedule changed. Preview again.');
       }
@@ -411,7 +438,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
         if(!label||!['review','missing','reviewed'].includes(label.kind))
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
         if(!await tx.faculty(facultyId,live.date))fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
-        const review={raw,facultyId:identifier(facultyId)};
+        const review={raw,facultyId:identifier(facultyId),reviewedVersion:live.version};
         if(label.sourceRoles.length)review.sourceRoles=label.sourceRoles;
         task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==key),review];
       }
@@ -423,4 +450,4 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
   return {execute,identify};
 }
 
-module.exports={createPlanner,summarize,canon,courseKey,slotKey,digest,prepareDirectory,workingHours};
+module.exports={createPlanner,summarize,canon,courseKey,slotKey,digest,prepareDirectory,currentIdentityReview,workingHours};

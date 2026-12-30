@@ -17,3 +17,31 @@ The promotion covers one frontend file and four API files. Existing assignments,
 - The Owner initiates restarts and enters the API password manually. Do not automate credential entry or restart on their behalf.
 
 See [release policy](../AGENTS.md) and [technical checks](TEST_RELEASE.md). [Historical CURRENT snapshot](https://github.com/Alex1122341/Teaching-assignment-azure/blob/4cff1327224dadc4fa8787fbc9dea0644f45d9a8/agent.Ai/CURRENT.md) retains previous release-specific instructions and evidence.
+
+## P0 teaching DOE candidate (not a release)
+
+Branch product `034ab0a41c4abda3c0bfa29d07aa3eaffe1348f0` is based on deployed #225. Eight University API files
+changed; no SQL migration, grant, frontend, Rule Book, deployment, or partner
+write. The current assignment selects one annual calculation or legacy source;
+all Working and annual session credits use per-row ledger precision. See
+[acceptance scope](../docs/testing/p0-teaching-doe-authority.md). Require a
+verified release bundle and notify Alex before any school API replacement.
+
+## P1 Lab/DVM local publication preparation candidate (not a release)
+
+Product `a307618308fb795dfd1d729dc57624321c52f704` is stacked on the final P0 candidate.
+One static runtime file and six API files are changed. SQL 087 is additive
+and not installed in production. Explicit local preparation is gated and
+does not deliver any data; the existing Firestore reader supplies no
+authoritative cancellations, and the conditional cancellation seam is
+synthetic only. See [testing and contract boundary](../docs/testing/p1-dvm-publication-preparation.md).
+No runtime replacement, external write, grant or live database change is
+authorized by this source checkpoint.
+
+
+## P2: reviewed identity, per-person roles and source freshness (stacked draft)
+
+Product `a35210fd3de06f726d4acf55327f10f937ae2329` builds on P1 freeze and SQL correction `731044b9b14162d8b842f254e2e557865edd8b58`.
+Two static and five API module changes are pinned; historical receipts, native inputs, SQL privileges and DOE rules are unchanged.
+See [P2 workflow and isolated tests](../docs/testing/p2-dvm-identity-and-source-check.md). No unattended production observer, partner mapping, external delivery or default calendar activation.
+This candidate does not authorize or attest a production API switch.

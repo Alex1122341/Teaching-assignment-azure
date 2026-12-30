@@ -59,3 +59,20 @@ test('year projection uses actual worksheet rules, subtracts only replaced teach
   const incomplete=await projectWorkload([{...sources[0],supervisionDataAvailable:false}],year,[{tasks:[task]}]);
   assert.equal(incomplete.rows[0].projected,null);
 });
+
+test('trusted cancellation projects zero for the linked teaching only, without changing official facts',async()=>{
+ const source={facultyId,academicYear:year,stream:'teaching_focused',
+   reservePolicy:{splitThreshold:50,splitRatio:.5,highTeachingTraineeCeiling:30,teachingFocusedTraineeCeiling:20,rollingAverageYears:3,contractReserveCap:1},
+   supervisionDataAvailable:true,target:{effectiveTargetDoe:10,contractTeachingDoe:10},lines:[
+    {category:'teaching',sourceEntityType:'session_assignment',sessionId,resultDoe:.42},
+    {category:'teaching',sourceEntityType:'session_assignment',sessionId:'other-session',resultDoe:.21},
+    {category:'adjustment',sourceEntityType:'manual_doe_assignment',sessionId,resultDoe:1}
+   ]};
+ const task={status:'cancelled',source:{id:'lab'},link:{referenceKind:'session',pawsId:sessionId},cancellation:{sourceVersion:'v1',cancellationVersion:'v2'},assignments:[],workingDoe:0};
+ const before=structuredClone(source);
+ const output=await projectWorkload([source],year,[{tasks:[task]}]);
+ assert.equal(output.rows[0].current,1.63);assert.equal(output.rows[0].projected,1.21);assert.equal(output.rows[0].working,0);
+ assert.deepEqual(source,before);
+ const unknown=await projectWorkload([source],year,[{tasks:[{...task,status:'source_review',cancellation:undefined}]}]);
+ assert.deepEqual(unknown.rows,[]);
+});

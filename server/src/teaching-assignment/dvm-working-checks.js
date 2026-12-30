@@ -1,4 +1,5 @@
 'use strict';
+const {ledgerTeachingCredit,sumTeachingCredits}=require('../doe/doe-calculation-service');
 
 const { UUID, buildSchedule, describeTime, validDate, clockSeconds } = require('../availability/faculty-availability-window');
 const { createWorksheetService } = require('../doe/doe-worksheet-service');
@@ -64,13 +65,17 @@ async function projectWorkload(sources, academicYear, plans, activeProjections=[
   let held=0;
   for (const task of plans.flatMap(p=>p.tasks)) {
     if (task.status!=='done'||task.draft) held++;
+    // A trusted cancellation removes Working projection credit only. Official
+    // current ledger remains unchanged until an explicit correction release.
+    if(task.status==='cancelled' && task.cancellation && task.link &&
+      (task.link.referenceKind??'session')==='session')replaced.add(id(task.link.pawsId));
     if (!task.assignments.length) continue;
     if (task.link && (task.link.referenceKind??'session')==='session') replaced.add(id(task.link.pawsId));
     for (const a of task.assignments) {
       const key=id(a.facultyId);
       if (!additions.has(key)) additions.set(key,[]);
       additions.get(key).push({category:'teaching',sourceEntityType:'dvm_working_assignment',sourceEntityId:task.source.id,
-        resultDoe:a.doe,status:'calculated',policyVersionId:a.policyVersionId});
+        resultDoe:ledgerTeachingCredit(a.doe),status:'calculated',policyVersionId:a.policyVersionId});
     }
   }
   const rows=[];
@@ -85,11 +90,11 @@ async function projectWorkload(sources, academicYear, plans, activeProjections=[
     const current=await worksheet(source);
     const projected=await worksheet({...source,lines:[...source.lines.filter(line=>!teaching(line)),...added]});
     rows.push({facultyId,current:current.totals.assignedTeachingDoe,projected:projected.totals.assignedTeachingDoe,
-      working:Number(added.reduce((v,a)=>v+a.resultDoe,0).toFixed(8)),target:projected.totals.effectiveTargetDoe,
+      working:sumTeachingCredits(added.map(a=>a.resultDoe)),target:projected.totals.effectiveTargetDoe,
       review:projected.status!=='calculated'||current.status!=='calculated'});
     additions.delete(facultyId);
   }
-  for (const [facultyId,added] of additions) rows.push({facultyId,working:Number(added.reduce((v,a)=>v+a.resultDoe,0).toFixed(8)),
+  for (const [facultyId,added] of additions) rows.push({facultyId,working:sumTeachingCredits(added.map(a=>a.resultDoe)),
     current:null,projected:null,target:null,review:true});
   return {rows,held};
 }

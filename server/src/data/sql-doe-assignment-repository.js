@@ -1,5 +1,49 @@
 'use strict';
 
+const { resolveTeachingDoe } = require('../domain/doe-calculator');
+
+// The unique filtered SessionAssignmentId index makes this at most one fact per
+// live assignment. Presence, not COALESCE(ResultDoe,...), selects the authority:
+// an incomplete or mislinked current calculation must never resurrect old credit.
+const annualTeachingJoin = `
+  LEFT JOIN paws.DoeAssignmentFact AS af WITH (HOLDLOCK)
+    ON af.SessionAssignmentId=sa.SessionAssignmentId AND af.Active=1
+  LEFT JOIN paws.DoeCalculationRecord AS ac ON ac.CalculationId=af.CurrentCalculationId
+    AND af.AcademicYear=c.AcademicYear AND af.SessionId=sa.SessionId AND af.FacultyId=sa.FacultyId
+    AND af.Category=N'teaching' AND af.SourceEntityType=N'session_assignment'
+    AND COALESCE(LTRIM(RTRIM(af.RoleType)),N'')=COALESCE(LTRIM(RTRIM(sa.TeachingRole)),N'')
+    AND COALESCE(LTRIM(RTRIM(af.CourseCode)),N'')=COALESCE(LTRIM(RTRIM(c.CourseCode)),N'')
+    AND COALESCE(LTRIM(RTRIM(af.ActivityType)),N'')=COALESCE(LTRIM(RTRIM(c.SessionType)),N'')
+    AND LEN(af.SourceEntityId)=36 AND TRY_CONVERT(uniqueidentifier,af.SourceEntityId)=sa.SessionAssignmentId
+    AND ac.AcademicYear=af.AcademicYear AND ac.SessionId=af.SessionId AND ac.FacultyId=af.FacultyId
+    AND ac.Category=af.Category AND ac.SourceEntityType=af.SourceEntityType AND ac.SourceEntityId=af.SourceEntityId`;
+const authoritativeCredit = `CASE WHEN af.AssignmentFactId IS NULL THEN sa.DoeCredit
+  WHEN ac.CalculationStatus=N'calculated' THEN ac.ResultDoe ELSE NULL END`;
+
+function teachingEvidence(row,year) {
+  if (row.annualFactId) {
+    const value=row.annualStatus==='calculated' && row.annualResult!=null ? Number(row.annualResult) : null;
+    return {applicable:true,storedDoe:value,calculatedDoe:value,effectiveDoe:value,
+      status:value===null?'needs-review':'calculated',requiresReview:value===null,
+      reviewReason:value===null?'annual-calculation-needs-review':null,
+      ruleCode:row.annualRuleKey||null,calculatorSource:'Annual DOE ledger',source:'annual_ledger'};
+  }
+  const resolved=resolveTeachingDoe(row);
+  // Imported exam credits are evidence, not a newly awarded exception. A
+  // missing credit stays non-applicable; an explicit zero is not missing.
+  if(!resolved.applicable && resolved.storedDoe!==null)return {...resolved,applicable:true,
+    source:'stored',status:'stored',reviewReason:null,calculatedDoe:null};
+  // The legacy calculator is identified as the 2026–27 MASTER. Its rates
+  // are not a future year's policy. Keep stored history and explicit zero.
+  if(year && year!=='2026-27' && resolved.applicable){
+    const stored=resolved.storedDoe;
+    return {...resolved,calculatedDoe:null,effectiveDoe:stored,source:stored===null?'missing':'stored',
+      status:stored===null?'needs-review':'stored',requiresReview:stored===null,
+      reviewReason:stored===null?'annual-policy-evidence-required':null,ruleCode:null,calculatorSource:null};
+  }
+  return resolved;
+}
+
 function createSqlDoeAssignmentRepository(db) {
   if (!db || typeof db.query !== 'function') throw new TypeError('A SQL query adapter is required.');
 
@@ -285,4 +329,4 @@ function createSqlDoeAssignmentRepository(db) {
   });
 }
 
-module.exports = { createSqlDoeAssignmentRepository };
+module.exports = { annualTeachingJoin, authoritativeCredit, teachingEvidence, createSqlDoeAssignmentRepository };

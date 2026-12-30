@@ -1,5 +1,5 @@
 {
-  "sourceCommit": "2e55b5396a021499ce9e5bd4069638ef8f0f6f92",
+  "sourceCommit": "a35210fd3de06f726d4acf55327f10f937ae2329",
   "siteUrl": "https://tester-teaching.web.app",
   "sha256": {
     "absence-from-campus-app.pdf": "4225957c43d71eb2a5c4a8667abb3ed864abb4c485a45919523ca170009a274d",
@@ -70,7 +70,7 @@
     "password.js": "40c884e0a4355a45204a069a504b50bcb3566b9b834db42bef9fce67c3b54c6f",
     "paws-api-origin.js": "0d7b64ad84bf1a9303d9172eed9ce970101015c005c56cbc8fe85b87baa5a95d",
     "paws-auth-continuity.js": "7e82474e110046104c46a31ada66d76fa0589e1816c3a7a7bf31ed8a047aa94c",
-    "paws-data-client.js": "26e935ac06c250980fc433afed0a2ffdf0c3c190877e24ce59dcaca6337b8870",
+    "paws-data-client.js": "2787cd8a321f9b57fcf1ec36d8e85fbac44d836a0747df06a7e158e101a92995",
     "paws-login-performance.js": "2cf6cee463e8983f52b0e4e7f34f771aa2b51f3a56040dd447cbde15c6163170",
     "paws-presentation.css": "f9d54b6684528914afcd653de969098181d07a9f879317e49937e90a1e2dab94",
     "paws-presentation.js": "2fd96742f790d1faa4c1b00e447798615db06f269d9b76ed3308c4e6d44862f9",
@@ -82,7 +82,7 @@
     "swap-workflow-sql.js": "2fdb400bd38b6396cc63a20bc274f4dc593012a9311a9f56c71f0fb35665be22",
     "teaching-assignments.css": "9e2173ef52c160dad549e6cdb2e772bbea42768b0f96ef982a9ab6581049f60a",
     "teaching-assignments.html": "977d7d2aaed54940e048ee7e26f605307a8c497153dc1e947e155454665068da",
-    "teaching-assignments.js": "a71ee6c27a9a72e077826ea9aef6c6fdebb332259a5c5ecb6ebbc4fdc1872e0f",
+    "teaching-assignments.js": "13eb1b7dd3556baf20ba81a95ee58cbc381c1b5c980af2bf0d7b27fd2171046c",
     "timetable-selection.js": "6a95197ceb9a281ea93b9adb680c36b72fe9738acfe5b0325755b19776233e68",
     "timetable.css": "f10e4c9c384476fc888eed475743875d56aef7e2e19ac537175b0a7b0e844f23",
     "timetable.js": "843cf5d22e12052479d20bdb0059f137205ef7961b0df46e9a64c0eb70e16650",

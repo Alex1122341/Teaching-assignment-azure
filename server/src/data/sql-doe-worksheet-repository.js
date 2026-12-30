@@ -1,6 +1,7 @@
 'use strict';
 
-const { resolveTeachingDoe, resolveRoleDoe } = require('../domain/doe-calculator');
+const { annualTeachingJoin,teachingEvidence }=require('./sql-doe-assignment-repository');
+const { resolveRoleDoe } = require('../domain/doe-calculator');
 const engine = require('../domain/doe-policy-engine');
 const { sourceFacts } = require('../doe/doe-recorded-source-impact');
 
@@ -83,7 +84,7 @@ function createSqlDoeWorksheetRepository(db) {
                 c.ResultDoe AS resultDoe, c.CalculationStatus AS calculationStatus, c.CalculatedAtUtc AS calculatedAt
            FROM paws.DoeAssignmentFact AS a
            LEFT JOIN paws.DoeCalculationRecord AS c ON c.CalculationId=a.CurrentCalculationId
-          WHERE a.AcademicYear=@academicYear AND a.Active=1
+          WHERE a.AcademicYear=@academicYear AND a.Active=1 AND a.SessionAssignmentId IS NULL
             AND (@facultyId=N'' OR a.FacultyId=TRY_CONVERT(uniqueidentifier,@facultyId))
           ORDER BY a.FacultyId, a.CreatedAtUtc, a.AssignmentFactId`, params),
       db.query(
@@ -91,14 +92,22 @@ function createSqlDoeWorksheetRepository(db) {
                 sa.FacultyId AS facultyId, sa.TeachingRole AS teachingRole,
                 sa.DoeCredit AS doeCredit, sa.DoeStatus AS doeStatus,
                 sa.CreditedHours AS creditedHours, sa.DoeQuantity AS doeQuantity,
-                s.SessionType AS sessionType
-           FROM paws.SessionAssignment AS sa
-           INNER JOIN paws.vCalendarSession AS s ON s.SessionId=sa.SessionId
-          WHERE s.AcademicYear=@academicYear AND sa.FacultyId IS NOT NULL
+                c.SessionType AS sessionType,c.AcademicYear AS academicYear,c.CourseCode AS courseCode,
+                af.AssignmentFactId AS assignmentFactId,sa.TeachingRole AS roleType,N'teaching' AS category,
+                c.SessionType AS activityType,c.CourseCode AS scopeText,N'session_assignment' AS sourceEntityType,
+                CONVERT(nvarchar(128),sa.SessionAssignmentId) AS sourceEntityId,
+                af.Active AS active,af.Revision AS revision,ac.CalculationId AS currentCalculationId,
+                ac.PolicyVersionId AS policyVersionId, ac.RuleId AS ruleId, ac.RuleKey AS ruleKey,
+                ac.FactsSnapshotJson AS factsSnapshotJson, ac.InputsSnapshotJson AS inputsSnapshotJson,
+                ac.ParameterSnapshotJson AS parameterSnapshotJson, ac.RuleSnapshotJson AS ruleSnapshotJson,
+                ac.ReferenceSnapshotJson AS referenceSnapshotJson, ac.CalculationText AS calculationText,
+                ac.ResultDoe AS resultDoe, ac.CalculationStatus AS calculationStatus, ac.CalculatedAtUtc AS calculatedAt
+           FROM paws.SessionAssignment AS sa WITH (HOLDLOCK)
+           INNER JOIN paws.vCalendarSession AS c WITH (HOLDLOCK) ON c.SessionId=sa.SessionId
+           ${annualTeachingJoin}
+          WHERE c.AcademicYear=@academicYear AND sa.FacultyId IS NOT NULL
             AND (@facultyId=N'' OR sa.FacultyId=TRY_CONVERT(uniqueidentifier,@facultyId))
-            AND NOT EXISTS (SELECT 1 FROM paws.DoeAssignmentFact AS a
-                             WHERE a.SessionAssignmentId=sa.SessionAssignmentId AND a.Active=1)
-          ORDER BY sa.FacultyId, s.SessionDate, sa.SessionAssignmentId`, params),
+          ORDER BY sa.FacultyId,c.SessionDate,sa.SessionAssignmentId`, params),
       db.query(
         `SELECT r.RoleAssignmentId AS roleAssignmentId, r.FacultyId AS facultyId,
                 r.RoleType AS roleType, r.CourseOrSubjectOrRotation AS scopeText,
@@ -159,7 +168,7 @@ function createSqlDoeWorksheetRepository(db) {
       assignmentsByFaculty.get(key).push(line);
     };
 
-    for (const row of assignmentRows) {
+    for (const row of [...assignmentRows,...sessionRows.filter(r=>r.assignmentFactId)]) {
       const facts = parseObject(row.factsSnapshotJson) || {};
       const reference = parseObject(row.referenceSnapshotJson);
       pushLine(row.facultyId, {
@@ -187,13 +196,13 @@ function createSqlDoeWorksheetRepository(db) {
       calculationText: 'Negotiated manual adjustment; additive to existing DOE.', reference: { title: 'Administrator-entered negotiated DOE' }
     });
 
-    for (const row of sessionRows) pushLine(row.facultyId, {
+    for (const row of sessionRows.filter(r=>!r.assignmentFactId)) pushLine(row.facultyId, {
       lineId: text(row.sessionAssignmentId), sourceEntityType: 'legacy_session_assignment',
       sourceEntityId: text(row.sessionAssignmentId), category: 'teaching', roleType: text(row.teachingRole),
       sessionId: text(row.sessionId), legacyResultDoe: number(row.doeCredit), legacyDoeStatus: text(row.doeStatus),
       facts: { sessionType: text(row.sessionType) },
       creditedHours: number(row.creditedHours), doeQuantity: number(row.doeQuantity),
-      ...resolutionEvidence(resolveTeachingDoe(row))
+      ...resolutionEvidence(teachingEvidence(row,academicYear))
     });
 
     for (const row of legacyRoleRows) {

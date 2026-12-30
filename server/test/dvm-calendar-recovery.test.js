@@ -41,3 +41,46 @@ test('a retry inside the 15 s window after a failed read is 429 with Retry-After
  const recovered=await handler(req('owner',{},'?refresh=1'));
  assert.equal(recovered.status,200);assert.equal(recovered.jsonBody.rows.length,1);
 });
+
+test('P2 opt-in synthetic observer coalesces, backs off on failure, retains last complete read and yields to foreground',async()=>{
+ let now=1_800_000_000_000,calls=0,fail=false,release,scheduled=null,delay=0;
+ const schedule=(fn,n)=>(scheduled=fn,delay=n,9),cancel=()=>{scheduled=null;};
+ const read=createFirestoreSnapshot({synthetic:true,clock:()=>now,fetchImpl:async(url,opt)=>{
+  assert.equal(new URL(url).hostname,'lab-dvm-fixture.invalid');
+  assert.equal(opt.method,'GET');calls++;
+  if(release){let trigger=release;release=null;await trigger.promise;}
+  return fail?new Response('',{status:503}):new Response(JSON.stringify({documents:[doc('one')]}));
+ }});
+ assert.equal(calls,0);assert.throws(()=>createFirestoreSnapshot({fetchImpl:async()=>{throw Error('must not contact');}}).startLocalObserver({intervalMs:120000}),/synthetic/i);assert.throws(()=>createFirestoreSnapshot().startLocalObserver({intervalMs:120000}),/synthetic/i);
+ const stop=read.startLocalObserver({intervalMs:120000,jitter:()=>0,setTimer:schedule,clearTimer:cancel});
+ assert.throws(()=>read.startLocalObserver({intervalMs:120000}),/already/i);assert.ok(delay>=120000);
+ const cycle=async()=>{now+=delay;await scheduled();};await cycle();assert.equal(calls,1);
+ const last=read.status().lastCompleteAt;assert.ok(last);
+ fail=true;await cycle();assert.equal(read.status().lastCompleteAt,last);assert.equal(read.status().state,'failed');
+ assert.ok(delay>=240000);
+ fail=false;now+=delay;const barrier=Promise.withResolvers();release=barrier;
+ const bg=scheduled(),fg=read('assign');assert.equal(calls,3);barrier.resolve();await bg;await fg;
+ assert.equal(calls,4,'foreground starts an independent fresh read, not background cache');
+ assert.equal(read.status().state,'complete');stop();assert.equal(scheduled,null);
+});
+test('P2 provider 429 deadline is respected by subsequent reads without losing last complete state',async()=>{
+ let now=1_800_000_000_000,calls=0;
+ const read=createFirestoreSnapshot({clock:()=>now,fetchImpl:async()=>++calls===2?
+  new Response('',{status:429,headers:{'Retry-After':'60'}}):new Response(JSON.stringify({documents:[doc('one')]}))});
+ const last=await read();now+=16000;await assert.rejects(read('assign'),{code:'DVM_SOURCE_THROTTLED'});
+ now+=16000;await assert.rejects(read('publish'),e=>e.retryAfterMs===44000);
+ assert.equal(calls,2);assert.equal(read.status().lastCompleteAt,last.checkedAt);
+ now+=44000;assert.ok((await read('publish')).rows.length);assert.equal(calls,3);
+});
+test('a manual refresh takes priority over a passive read, while other foreground callers coalesce',async()=>{
+ let now=1_800_000_000_000,calls=0;
+ const barrier=Promise.withResolvers();
+ const read=createFirestoreSnapshot({clock:()=>now,fetchImpl:async()=>{
+  if(++calls===1)await barrier.promise;
+  return new Response(JSON.stringify({documents:[doc('r'+calls)]}));
+ }});
+ const passive=read('poll'),manual=read(true),also=read(true);
+ barrier.resolve();
+ const [first,second,third]=await Promise.all([passive,manual,also]);
+ assert.notEqual(first.rows[0].id,second.rows[0].id);assert.equal(second,third);assert.equal(calls,2);
+});

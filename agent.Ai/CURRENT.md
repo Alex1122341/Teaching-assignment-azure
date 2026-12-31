@@ -45,3 +45,7 @@ Product `a35210fd3de06f726d4acf55327f10f937ae2329` builds on P1 freeze and SQL c
 Two static and five API module changes are pinned; historical receipts, native inputs, SQL privileges and DOE rules are unchanged.
 See [P2 workflow and isolated tests](../docs/testing/p2-dvm-identity-and-source-check.md). No unattended production observer, partner mapping, external delivery or default calendar activation.
 This candidate does not authorize or attest a production API switch.
+
+## Faculty identity review · 2026-12-30
+
+Product `051baa5d943f99373d95bbe7dcad8f9eb865f5c3` uses the original verified tree `1fdaf39cd06a364d7c1f3666c9223a2c4cd0d002` on #228. The [review guide](../docs/testing/dvm-faculty-identity.md) covers ranked clues and individual session selection in Teaching Assignments. Only the Teaching Assignments script and stylesheet, planner and existing Faculty read changed in the protected package. Previous freeze evidence, SQL privileges, staffing, DOE rules and calendar activation remain intact. This source checkpoint does not attest a deployment.

@@ -536,23 +536,81 @@
           <span>${deskNumber(p.tasks.reduce((n,t)=>n+t.workingDoe,0))} DOE</span></button>`).join('')}</div>`:''}`;
   }
   function facultyChoices(value,selected){
+    // Search tolerates accents and name order. This never selects or resolves a person.
+    const normalize=text=>text.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[’ʼ]/g,"'");
     const search=String(value||'').trim().toLowerCase();
-    return `<option value="">Choose Faculty</option>`+deskFaculty().filter(f=>!search||[deskName(f),f.professionalCategory]
-      .join(' ').toLowerCase().includes(search)).map(f=>`<option value="${esc(f.facultyId)}" ${String(f.facultyId).toLowerCase()===selected?'selected':''}>${esc(deskName(f))}</option>`).join('');
+    const terms=desk.match?normalize(search).split(/[\s,]+/).filter(Boolean):[];
+    return `<option value="">Choose Faculty</option>`+deskFaculty().filter(f=>{
+      if(!search)return true;
+      const label=[deskName(f),f.professionalCategory].join(' ');
+      if(!desk.match)return label.toLowerCase().includes(search);
+      const fields=normalize(label);
+      return terms.every(term=>fields.includes(term));
+    }).map(f=>`<option value="${esc(f.facultyId)}" ${String(f.facultyId).toLowerCase()===selected?'selected':''}>${esc(deskName(f))}</option>`).join('');
   }
   function choosePerson(){
-    return `<label>Search Faculty<input data-find-person autocomplete="off" placeholder="Name, teaching area or tag" value="${esc(desk.lookup)}"></label>
+    return `<label>${desk.match?'Search all Faculty':'Search Faculty'}<input data-find-person autocomplete="off" placeholder="Name, teaching area or tag" value="${esc(desk.lookup)}"></label>
       <label>Faculty<select data-person-choice>${facultyChoices(desk.lookup,desk.facultyId)}</select></label>`;
+  }
+  const nameClue={
+    homonym:'Shared full name',exact:'Full name · check the earlier match','name-part':'Name in the source text',
+    spelling:'Similar spelling',prefix:'Surname and start of given name',initial:'Surname and first initial',
+    'family-initial':'Given name and surname initial','spelling-initial':'Similar surname and initial',
+    surname:'Same surname','spelling-surname':'Similar surname'
+  };
+  function candidateName(facultyId){
+    const f=deskFaculty().find(f=>f.facultyId===facultyId);
+    if(!f)return '';
+    const duplicate=deskFaculty().some(other=>other.facultyId!==facultyId&&other.name===f.name);
+    return displayFaculty(f)+(duplicate&&f.reference?' · #'+f.reference:'');
   }
   function matchPanel(){
     const m=desk.match;
-    return `<section class="dv-box"><h3>Who is “${esc(m.raw)}” on ${esc(m.course)}?</h3>
-      <p>${esc(m.date)} · ${esc(m.group)}. Confirm the name first. You will review the assignment separately.</p>
+    const options=m.candidates.map(({facultyId,reason})=>{
+      const label=candidateName(facultyId);
+      if(!label)return '';
+      return `<label class="dv-check"><input type="radio" name="suggested-person" data-name-candidate
+        value="${esc(facultyId)}" ${desk.facultyId===facultyId?'checked':''}>
+        <span>${esc(label)}<small>${esc(nameClue[reason]||'Possible match')}</small></span></label>`;
+    }).join('');
+    return `<section class="dv-box dv-match"><h3 tabindex="-1">Who is “${esc(m.raw)}” on ${esc(m.course)}?</h3>
+      ${m.current?`<p>Current match: <strong>${esc(m.current)}</strong></p>`:''}
+      <p>Confirm the name only. Assignments and DOE will stay unchanged.</p>
+      ${options?`<div role="radiogroup" aria-label="Possible matches" class="dv-options">${options}</div>`:''}
       <div class="dv-fields">${choosePerson()}</div>
-      ${m.items.length>1?`<label class="dv-check"><input type="checkbox" data-all-names>Use this name for all ${m.items.length} listed occurrences in ${esc(m.course)}</label>
-      <details><summary>Check dates and groups</summary><ul>${m.items.map(i=>`<li>${esc(i.date)} · ${esc(i.start)} · ${esc(i.group||'No group')}</li>`).join('')}</ul></details>`:''}
-      <div class="action-row"><button class="button button-primary" data-desk="verify">Confirm name</button>
-      <button class="button" data-desk="cancel-match">Cancel</button></div></section>`;
+      <div class="dv-between"><strong>Sessions for this name</strong>
+        ${m.items.length>1?`<label class="dv-check"><input type="checkbox" data-all-names
+          ${m.selected.size===m.items.length?'checked':''}>Select all ${m.items.length}</label>`:''}</div>
+      <div class="dv-occurrences">${m.items.map(({source:s,roles},i)=>`<label class="dv-check">
+        <input type="checkbox" data-name-occurrence="${i}" ${m.selected.has(s.id)?'checked':''}>
+        <span>${esc(s.date)} · ${esc(s.start||'?')}–${esc(s.end||'?')} · ${esc(s.group||'No group')}
+          <small>${[sourceRoles(roles)||'Role not specified',esc(s.type),esc(s.topic)].filter(Boolean).join(' · ')}</small></span>
+        </label>`).join('')}</div>
+      <div class="action-row"><button class="button button-primary" data-desk="verify" ${!desk.facultyId||!m.selected.size?'disabled':''}>Confirm name</button>
+      <button class="button" data-desk="cancel-match">Cancel</button>
+      <output data-selected-names>${m.selected.size} of ${m.items.length} selected</output></div></section>`;
+  }
+  function updateMatch(host,el){
+    const m=desk.match;
+    if(el.hasAttribute('data-name-candidate')){
+      desk.facultyId=el.value;desk.lookup='';
+      host.querySelector('[data-find-person]').value='';
+      host.querySelector('[data-person-choice]').innerHTML=facultyChoices('',desk.facultyId);
+    }else if(el.matches('[data-person-choice],[data-find-person]')){
+      for(const radio of host.querySelectorAll('[data-name-candidate]'))radio.checked=radio.value===desk.facultyId;
+    }else if(el.hasAttribute('data-all-names')){
+      m.selected=new Set(el.checked?m.items.map(i=>i.source.id):[]);
+      for(const box of host.querySelectorAll('[data-name-occurrence]'))box.checked=el.checked;
+    }else if(el.hasAttribute('data-name-occurrence')){
+      m.selected[el.checked?'add':'delete'](m.items[el.dataset.nameOccurrence].source.id);
+      const all=host.querySelector('[data-all-names]');
+      if(all){
+        all.checked=m.selected.size===m.items.length;
+        all.indeterminate=m.selected.size>0&&!all.checked;
+      }
+    }
+    host.querySelector('[data-selected-names]').textContent=m.selected.size+' of '+m.items.length+' selected';
+    host.querySelector('[data-desk=verify]').disabled=!desk.facultyId||!m.selected.size;
   }
   const personRoleKey=(s,id)=>JSON.stringify([s.id,s.version,id]);
   function deskBatch(){
@@ -588,7 +646,14 @@
   function deskSuggestion(person,key,editable,busy){
     const roles=sourceRoles(person.sourceRoles);
     const controls=sourceNames(person).map((label,index)=>{
-      if(label.kind==='ambiguous-list')return '<small class="dv-warning">Review source name separators; assign people separately.</small>';
+      if(label.kind==='ambiguous-list'){
+        const hints=(label.candidates||[]).map(({facultyId,reason})=>{
+          const name=candidateName(facultyId);
+          return name?`<li>${esc(name)} · ${esc(nameClue[reason]||'Possible match')}</li>`:'';
+        }).join('');
+        return '<small class="dv-warning">Review source name separators; assign people separately.</small>'+
+          (hints?`<details data-separator-clues><summary>Possible Faculty</summary><ul>${hints}</ul></details>`:'');
+      }
       if(!editable||(person.facultyId&&label.kind!=='reviewed'))return '';
       const raw=esc(label.raw), action=person.facultyId?'Change match':'Check name';
       const origin=sourceRoles(label.sourceRoles);
@@ -616,7 +681,7 @@
       <div><span class="dv-label">Suggested · ${p.suggestedCount??(p.people||[]).length} ${(p.suggestedCount??(p.people||[]).length)===1?'person':'people'}</span>
         ${p.counts?`<small>${p.counts.exact} exact · ${p.counts.reviewed} reviewed · ${p.counts.unresolved} unresolved labels</small>`:''}
         ${(p.people||[]).map((person,i)=>deskSuggestion(person,key+':'+i,
-          p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft,busy)).join('')||'None'}
+          t.status==='todo'&&p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft,busy)).join('')||'None'}
         ${p.previous?.length?`<small>Last year · ${p.previous.map(id=>esc(dvmName(id))).join(', ')}</small>`:''}</div>
       <div><span class="dv-label">Assigned</span>${t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join(', ')||'None'}
         <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
@@ -748,6 +813,7 @@
         host.querySelector('[data-person-choice]').innerHTML=facultyChoices(desk.lookup,'');
       }
       if(el.hasAttribute('data-person-choice'))desk.facultyId=el.value;
+      if(desk.match)updateMatch(host,el);
       if(el.hasAttribute('data-batch-count'))desk.count=el.value;
       if(el.hasAttribute('data-batch-role'))desk.role=el.value;
       if(el.hasAttribute('data-person-role'))desk.personRoles.set(el.dataset.personRole,el.value);
@@ -838,18 +904,33 @@
       const {source,proposal}=plan.tasks[ti],person=proposal.people[i],label=sourceNames(person)[index];
       if(!label||label.kind==='ambiguous-list'||(person.facultyId&&label.kind!=='reviewed'))return;
       const {raw}=label;
-      const items=plan.tasks.filter(t=>t.status==='todo'&&!t.draft&&!t.reviewReason&&!t.assignments.length&&
-        t.proposal.current&&t.proposal.people.some(p=>(!p.facultyId||t.source.id===source.id)&&
-          sourceNames(p).some(n=>n.kind!=='ambiguous-list'&&(n.key??n.raw)===(label.key??raw))))
-        .map(t=>t.source);
-      desk.match={course:plan.course,revision:plan.revision,raw,items,source,date:source.date,group:source.group};
+      // Reuse a decision only on explicitly checked occurrences in this course.
+      // A correction stays on its own task, including a disputed prior review.
+      const items=[];
+      const correction=label.kind==='reviewed'||proposal.reviewConflicts?.length;
+      for(const t of plan.tasks){
+        if(t.status!=='todo'||t.draft||t.reviewReason||t.assignments.length||!t.proposal.current)continue;
+        if(t.source.id!==source.id&&(correction||t.proposal.reviewConflicts?.length))continue;
+        const same=t.proposal.people.flatMap(sourceNames).find(n=>(n.key??n.raw)===(label.key??raw));
+        if(!same||!['review','missing','reviewed'].includes(same.kind))continue;
+        if(same.kind==='reviewed'&&t.source.id!==source.id)continue;
+        items.push({source:t.source,roles:same.sourceRoles});
+      }
+      if(!items.some(i=>i.source.id===source.id))return;
+      items.sort((a,b)=>Number(b.source.id===source.id)-Number(a.source.id===source.id)||
+        a.source.date.localeCompare(b.source.date)||String(a.source.start).localeCompare(String(b.source.start)));
+      const candidates=label.candidates??(sourceNames(person).length===1?
+        (person.choices||[]).slice(0,5).map(facultyId=>({facultyId})):[]);
+      const current=label.kind==='reviewed'?candidateName(person.facultyId):'';
+      desk.match={course:plan.course,revision:plan.revision,raw,items,candidates,current,selected:new Set([source.id])};
       desk.lookup='';desk.facultyId='';
     }else if(act==='cancel-match'){desk.match=null;desk.facultyId='';desk.lookup='';}
     else if(act==='verify'){
       const m=desk.match;
       if(!desk.facultyId)return warn('Choose a Faculty member before confirming this name.');
-      const chosen=$('dvm-working-content').querySelector('[data-all-names]')?.checked?m.items:[m.source];
-      const items=chosen.map(s=>({sourceId:s.id,sourceVersion:s.version}));
+      const items=m.items.filter(i=>m.selected.has(i.source.id))
+        .map(({source:s})=>({sourceId:s.id,sourceVersion:s.version}));
+      if(!items.length)return warn('Choose at least one session.');
       return sendDvmCommand(command('identify',{course:m.course,expectedRevision:m.revision,raw:m.raw,facultyId:desk.facultyId,items}));
     }else if(act==='matches'){
       desk.selected=new Set(visibleRows(rows).filter(r=>r.proposal.ready).slice(0,100).map(r=>r.key));
@@ -897,6 +978,7 @@
       return sendDvmCommand(command('switch',{...versionParams(Number(desk.target)),impactKey:desk.impact.impactKey}));
     }
     renderDesk();
+    if(b.dataset.identify)$('dvm-working-content').querySelector('.dv-match h3')?.focus();
   }
 
   function editionPanel(disabled){

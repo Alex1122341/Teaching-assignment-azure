@@ -53,14 +53,19 @@ function coursePreview(rows, plans) {
 
 // Names are suggestions, never identity keys. A verified short form applies only
 // to the selected task. It does not turn a surname into a directory-wide alias.
+// Keep the source spelling as the review key. Only this comparison may discard
+// a title. Accent folding, fragments and initials are for the shortlist alone.
+const withoutTitle = value => value.replace(/^(?:DR|PROF|PROFESSOR)\.?\s+/iu,'');
+const untitled = value => withoutTitle(folded(value));
+const unaccented = value => value.normalize('NFD').replace(/\p{M}/gu,'');
+const oneLetter = /^\p{L}\.?$/u;
+const initials = /^(?:\p{L}\.)+\p{L}?$/u;
 function prepareDirectory(records, tags = []) {
   const tagMap = groupBy(tags.filter(t=>t.member), t=>identifier(t.facultyId));
-  const directory = [], byFull = new Map(), byLast = new Map();
-  function index(map, name, id) {
-    if (!name) return;
-    const k=folded(name);
-    if (!map.has(k)) map.set(k,new Set());
-    map.get(k).add(id);
+  const directory = [], byFull = new Map(), families = new Map(), byGiven = new Map(), starts = new Map();
+  function index(map, key, value) {
+    if (!map.has(key)) map.set(key,new Set());
+    map.get(key).add(value);
   }
   for (const record of records) {
     if (record.active!==true && record.active!==1) continue;
@@ -70,37 +75,113 @@ function prepareDirectory(records, tags = []) {
     directory.push({facultyId,name,reference,teachingArea:label(record.teachingArea),
       professionalCategory:label(record.professionalCategory),
       tags:[...new Set((tagMap.get(facultyId)||[]).map(t=>label(t.label||t.tag)).filter(Boolean))]});
-    const indexFull = value => {
-      const formatted=names.format(value), [last,first]=formatted.split(/,\s*/,2);
-      if (first && first.replace(/[.\s]/g,'').length>1 && last && !placeholder(formatted)) {
-        index(byFull,value,facultyId);
-        index(byFull,formatted,facultyId);
-        index(byFull,first+' '+last,facultyId);
-      }
-    };
-    const [last] = name.split(/,\s*/,2);
-    index(byLast,last,facultyId);
-    indexFull(name);
-    // The recorded display label is an existing, exact directory alias; it
-    // is not a fuzzy nickname/surname inference, and collisions stay ambiguous.
-    if(record.displayName) indexFull(record.displayName);
+    if(record.activationDate)starts.set(facultyId,record.activationDate);
+    const [family,given='']=folded(name).split(', ');
+    const person={facultyId,family,given};
+    index(families,unaccented(family),person);
+    if(given)index(byGiven,unaccented(given),person);
+    // An exact recorded display spelling is trusted, but initials are not a full name.
+    // Recognize the structured family first so "T. de la Cruz" stays an initial.
+    for(const value of new Set([name,record.displayName].filter(Boolean))){
+      const key=untitled(value);
+      const [last,first]=key.endsWith(' '+family)?[family,key.slice(0,-family.length-1)]:names.format(key).split(', ');
+      if(!last||!first||placeholder(key)||oneLetter.test(last)||key.split(', ').length>2)continue;
+      const leading=first.split(' ')[0];
+      if(oneLetter.test(leading)||initials.test(leading))continue;
+      index(byFull,key,facultyId);
+      index(byFull,last+', '+first,facultyId);
+      index(byFull,first+' '+last,facultyId);
+    }
   }
   directory.sort((a,b)=>a.name.localeCompare(b.name)||a.reference.localeCompare(b.reference));
   const people = new Map(directory.map(person=>[person.facultyId,person]));
-  function match(raw, verified) {
-    const key=folded(raw), full=byFull.get(key);
-    const [firstPart,lastPart]=key.split(', ');
-    const suffix=!lastPart?[...byLast.keys()].filter(last=>key.endsWith(' '+last)).sort((a,b)=>b.length-a.length)[0]:null;
-    const choices=[...(full || byLast.get(firstPart) || (suffix&&byLast.get(suffix)) || [])];
-    const reviewed=verified?.find(v=>folded(v.raw)===key && people.has(v.facultyId));
-    if(reviewed&&full?.size&&!full.has(reviewed.facultyId))
-      return {raw,key,name:names.format(raw),facultyId:null,kind:'review',choices};
-    const id=reviewed?.facultyId || (full?.size===1 ? choices[0] : null);
-    return { raw, key, name:id?people.get(id).name:names.format(raw), facultyId:id,
-      kind:reviewed?'reviewed':id?'matched':choices.length?'review':'missing', choices };
+  const order = new Map(directory.map((person,i)=>[person.facultyId,i]));
+  const eligible=(id,date)=>people.has(id)&&(!starts.has(id)||starts.get(id)<=date);
+  const full = raw=>byFull.has(untitled(raw));
+  const surname = raw=>families.has(unaccented(untitled(raw)));
+  // Prefer the longest known family. Never reduce a compound family to its last word.
+  function parts(raw){
+    const key=untitled(raw).replace(/^(\p{L}\.)(?=\p{L})/u,'$1 ');
+    const [family,first]=key.split(', ');
+    if(first)return {family,first};
+    for(let start=0;start<key.length;){
+      const last=key.slice(start);
+      if(families.has(unaccented(last)))return {family:last,first:key.slice(0,start).trim()};
+      const next=key.indexOf(' ',start);
+      if(next<0)break;
+      start=next+1;
+    }
+    const lastSpace=key.lastIndexOf(' ');
+    if(lastSpace>0&&oneLetter.test(key.slice(lastSpace+1))&&surname(key.slice(0,lastSpace)))
+      return {family:key.slice(0,lastSpace),first:key.slice(lastSpace+1)};
+    return {};
   }
-  const full = raw=>byFull.has(folded(raw));
-  const surname = raw=>byLast.has(folded(raw));
+  // Stronger clues sort first. Each ID is shown once, even if several fragments
+  // point to it. Nothing in this list supplies a resolved Faculty ID.
+  function shortlist(raw,date,exact,group=false){
+    const ranked=new Map();
+    function offer(id,rank,reason){
+      if(eligible(id,date)&&(!ranked.has(id)||ranked.get(id).rank>rank))ranked.set(id,{rank,reason});
+    }
+    for(const id of exact||[])offer(id,0,exact.size>1?'homonym':'exact');
+    if(!exact){
+      const fragments=(group?raw.split(','):[raw]).flatMap(s=>s.split(/[():\[\]]|\s+[-–—]\s+/u))
+        .map(s=>s.trim()).filter(Boolean);
+      for(const fragment of fragments){
+        const ids=byFull.get(untitled(fragment));
+        if(ids){
+          for(const id of ids)offer(id,1,'name-part');
+          continue;
+        }
+        const {family,first}=parts(fragment);
+        if(!family){
+          const reversed=/^(.+) (\p{L})\.?$/u.exec(untitled(fragment));
+          if(reversed)for(const person of byGiven.get(unaccented(reversed[1]))||[]){
+            if(unaccented(person.family).startsWith(unaccented(reversed[2])))offer(person.facultyId,4,'family-initial');
+          }
+          continue;
+        }
+        for(const person of families.get(unaccented(family))||[]){
+          const given=unaccented(person.given),typed=unaccented(first).replace(/\.$/u,'');
+          if(typed&&given===typed)offer(person.facultyId,2,'spelling');
+          else if(typed&&given.startsWith(typed)&&/^\p{L}+$/u.test(typed)){
+            if(typed.length>1)offer(person.facultyId,3,'prefix');
+            else offer(person.facultyId,4,person.family===family?'initial':'spelling-initial');
+          }else if(person.family===family)offer(person.facultyId,5,'surname');
+          else offer(person.facultyId,6,'spelling-surname');
+        }
+      }
+    }
+    return [...ranked.keys()].sort((a,b)=>ranked.get(a).rank-ranked.get(b).rank||order.get(a)-order.get(b))
+      .map(facultyId=>({facultyId,reason:ranked.get(facultyId).reason}));
+  }
+  function reviewLabel(raw){
+    // The shared free-text formatter cannot infer a multi-word family from an initial.
+    if(raw.includes(',')||/[():\[\]]|\s\p{L}\.?$/u.test(raw))return raw;
+    const {family,first}=parts(raw);
+    if(!family)return names.format(raw);
+    const words=withoutTitle(raw).replace(/^(\p{L}\.)(?=\p{L})/u,'$1 ').split(/\s+/);
+    if(!first)return words.join(' ');
+    const last=words.splice(-family.split(' ').length);
+    return names.format({preferredLastName:last.join(' '),preferredFirstName:words.join(' ')});
+  }
+  function match(raw,verified,date) {
+    const key=folded(raw), exact=byFull.get(untitled(raw));
+    const ranked=shortlist(raw,date,exact),choices=ranked.map(c=>c.facultyId);
+    const prior=verified?.find(v=>folded(v.raw)===key);
+    // Never substitute a new directory owner for a reviewed or inactive person.
+    const reviewed=prior&&identifier(prior.facultyId);
+    const unique=exact?.size===1?exact.values().next().value:null;
+    const id=prior?(eligible(reviewed,date)&&(!exact||exact.has(reviewed))?reviewed:null):
+      (unique&&eligible(unique,date)&&!surname(raw)?unique:null);
+    const kind=id?(prior?'reviewed':'matched'):choices.length?'review':'missing';
+    return {raw,key,name:id?people.get(id).name:reviewLabel(raw),facultyId:id||null,kind,choices,
+      candidates:kind==='matched'?[]:ranked.slice(0,5)};
+  }
+  function shortName(raw){
+    const {first}=parts(raw);
+    return !!first&&/^\p{L}+(?:\.|[ '-]\p{L}+)*$/u.test(first);
+  }
   // A comma can mean either a person boundary or the comma in "Last, First".
   // Find exact directory evidence on each side (including homonyms), retain
   // exact paired names, and never offer an ambiguous multi-name label for Identify.
@@ -113,15 +194,15 @@ function prepareDirectory(records, tags = []) {
       if(full(pair(i))){
         result.push({raw:pair(i),ambiguous:full(here)||full(next)||(displayOnly&&surname(here)&&surname(next))});i+=2;continue;
       }
-      if(full(here)||full(next)||(i+2<bits.length&&full(pair(i+1)))||displayOnly){
-        result.push({raw:here});i++;continue;
-      }
-      // A known surname followed by an explicitly abbreviated given name is
-      // reviewable as one person. Otherwise an unrecognized comma boundary is
-      // ambiguous (even adjacent surnames could be a single Last, First).
-      if(surname(here)&&/^\p{L}\.$/u.test(next)){
+      if(surname(here)&&oneLetter.test(next)&&!surname(next)){
         result.push({raw:pair(i)});i+=2;continue;
       }
+      if(full(here)||full(next)||(i+2<bits.length&&full(pair(i+1)))||displayOnly||
+         (shortName(here)&&shortName(next))){
+        result.push({raw:here});i++;continue;
+      }
+      // Adjacent surnames, unrecognized notes and unproved group boundaries
+      // remain one separator warning. They cannot be identified as one person.
       let end=i+2;
       while(end<bits.length&&!full(bits[end])&&!(end+1<bits.length&&full(pair(end))))end++;
       result.push({raw:bits.slice(i,end).join(', '),ambiguous:true});i=end;
@@ -152,8 +233,9 @@ function prepareDirectory(records, tags = []) {
     for(const {raw,key,role} of occurrences){
       let evidence=byRaw.get(key);
       if(!evidence){
-        const person=ambiguousKeys.has(key)?{raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[]}:
-          match(raw,verified);
+        const {candidates,...person}=ambiguousKeys.has(key)?
+          {raw,key,name:raw,facultyId:null,kind:'ambiguous-list',choices:[],candidates:shortlist(raw,source.date,null,true).slice(0,5)}:
+          match(raw,verified,source.date);
         let entry=byId.get(person.facultyId);
         if(!entry){
           entry={...person,sourceRoles:[],sourceNames:[]};
@@ -161,6 +243,7 @@ function prepareDirectory(records, tags = []) {
           if(person.facultyId)byId.set(person.facultyId,entry);
         }
         const name={raw,key,kind:person.kind,sourceRoles:[]};
+        if(candidates?.length)name.candidates=candidates;
         entry.sourceNames.push(name);
         evidence={entry,name};
         byRaw.set(key,evidence);
@@ -173,7 +256,7 @@ function prepareDirectory(records, tags = []) {
     }
     return result;
   }
-  return {directory,people,match,suggestions};
+  return {directory,people,match,suggestions,eligible};
 }
 
 // A match is for a source label and its roles, not every appearance of that
@@ -427,7 +510,7 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
       const plan=await tx.load(year,course,uid);
       if(!plan||plan.revision!==expectedRevision)fail('STALE_PLAN','Reload the plan before confirming names.');
       const {faculty,tags}=await repository.planning(uid,year,{currentOnly:true});
-      const {suggestions:parseSuggestions}=prepareDirectory(faculty,tags);
+      const {suggestions:parseSuggestions,eligible}=prepareDirectory(faculty,tags);
       for(const item of items){
         const task=plan.tasks.find(t=>t.source.id===item.sourceId), live=current.get(item.sourceId);
         if(!live||!task||task.source.version!==item.sourceVersion||live.version!==item.sourceVersion||
@@ -435,10 +518,12 @@ function createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
         const key=folded(raw);
         const label=parseSuggestions(live,task.verifiedNames).flatMap(p=>p.sourceNames).find(n=>n.key===key);
-        if(!label||!['review','missing','reviewed'].includes(label.kind))
+        const prior=task.verifiedNames?.some(v=>folded(v.raw)===key);
+        if(!label||!['review','missing','reviewed'].includes(label.kind)||(prior&&items.length>1))
           fail('REVIEW_REQUIRED','Review this name and the current source sessions.');
-        if(!await tx.faculty(facultyId,live.date))fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
-        const review={raw,facultyId:identifier(facultyId),reviewedVersion:live.version};
+        if(!eligible(identifier(facultyId),live.date)||!await tx.faculty(facultyId,live.date))
+          fail('FACULTY_NOT_ACTIVE','Choose active Faculty for these dates.',400);
+        const review={raw:label.raw,facultyId:identifier(facultyId),reviewedVersion:live.version};
         if(label.sourceRoles.length)review.sourceRoles=label.sourceRoles;
         task.verifiedNames=[...(task.verifiedNames||[]).filter(v=>folded(v.raw)!==key),review];
       }

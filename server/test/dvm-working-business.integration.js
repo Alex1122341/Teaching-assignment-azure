@@ -111,7 +111,8 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   const row={academicYear:year,course:'VTMD 410',type:'LAB',date:'2026-12-10',timeValid:true,
     requiredInstructors:1,version:'v1',suggestions:['Beta Fixture']};
   const rows=[{...row,id:'linked',topic:'Lab A',group:'A',start:'09:00',end:'10:00',room:'A'},
-    {...row,id:'added',topic:'Lab B',group:'B',start:'10:30',end:'11:30',room:'B'},
+    {...row,id:'added',topic:'Lab B',group:'B',start:'10:30',end:'11:30',room:'B',
+     suggestions:['B. Fixture'],suggestionGroups:[{role:'primary',labels:['B. Fixture']}]},
     {...row,id:'retained',topic:'Lab C',group:'C',start:'13:00',end:'14:00',room:'C'}];
   const read=async()=>({rows,checkedAt:'2026-12-01T10:00:00Z'});
   const calculator=()=>{
@@ -232,7 +233,33 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   const request={year,action:'import',commandId:randomUUID(),courses:summary.planning.courses};
   const post=await flow.command(planner,request);
   assert.deepEqual(await flow.command(planner,request),post);
+  const [unreviewed]=(await flow.get(planner,year)).plans;
+  const addedTask=unreviewed.tasks.find(t=>t.source.id==='added');
+  const suggestion=addedTask.proposal.people[0];
+  assert.equal(suggestion.facultyId,null);
+  assert.equal(addedTask.proposal.ready,false);
+  assert.deepEqual(suggestion.sourceNames[0].candidates,[
+    {facultyId:newFaculty,reason:'initial'},{facultyId:oldFaculty,reason:'surname'}
+  ]);
+  const identify={action:'identify',year,course:row.course,raw:'B. Fixture',facultyId:newFaculty,
+    expectedRevision:unreviewed.revision,commandId:randomUUID(),items:[{sourceId:'added',sourceVersion:'v1'}]};
+  // The second session has a different source label. The first must not leak through.
+  await assert.rejects(flow.command(planner,{...identify,commandId:randomUUID(),
+    items:[...identify.items,{sourceId:'linked',sourceVersion:'v1'}]}),{code:'REVIEW_REQUIRED'});
+  const [unchanged]=await repository.list(planner,year);
+  assert.equal(unchanged.revision,unreviewed.revision);
+  assert.ok(unchanged.tasks.every(t=>!t.verifiedNames?.length));
+  const checked=await flow.command(planner,identify);
+  assert.deepEqual(await flow.command(planner,identify),checked,'lost response uses the original receipt');
+  await assert.rejects(flow.command(planner,{...identify,facultyId:oldFaculty}),{code:'REPLAY_CONFLICT'});
   const [plan]=(await flow.get(planner,year)).plans;
+  assert.equal(plan.revision,unreviewed.revision+1);
+  const verified=plan.tasks.find(t=>t.source.id==='added');
+  assert.deepEqual(verified.verifiedNames,[{raw:'B. Fixture',facultyId:newFaculty,reviewedVersion:'v1',sourceRoles:['primary']}]);
+  assert.equal(verified.proposal.people[0].facultyId,newFaculty);
+  assert.equal(verified.proposal.ready,true);
+  assert.deepEqual(await byRole(),originalFacts);
+  t.diagnostic('PASS restricted SQL shortlist, failed multi-row Identify, scoped replay and no assignment or DOE on Identify');
   assert.equal(plan.tasks.length,3);
   assert.ok(plan.tasks.every(task=>task.status==='todo'&&!task.assignments.length&&task.workingDoe===0));
   const items=plan.tasks.map(task=>({course:plan.course,sourceId:task.source.id,sourceVersion:task.source.version,

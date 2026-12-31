@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='a35210fd3de06f726d4acf55327f10f937ae2329';
+const BASELINE_COMMIT='051baa5d943f99373d95bbe7dcad8f9eb865f5c3';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -1460,6 +1460,28 @@ test('P2 scoped identities and freshness pin exactly two static and five API fil
   "server/src/teaching-assignment/dvm-working-planner.js": "de9c824baccb372e61464ce0d0eed2126ff21e3c7db540624863db6286ae0cad",
   "server/src/teaching-assignment/dvm-working.js": "f83217cf122be7bddb33acf9e525d304ffef2d885e1d0b1cad01eeef3261aa8a"
 };
+  for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
+  for(const [surface,paths,count,hashes] of [[freeze,historicalStaticPaths,90,reviewedStatic],[api,historicalApiPaths,149,reviewedApi]]){
+    const inventory=paths(product);
+    assert.equal(inventory.length,count);
+    assert.deepEqual(inventory,paths(prior));
+    const bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    assert.deepEqual(inventory.filter(file=>!surface.bytesMatch(bytes(prior,file),bytes(product,file))).sort(),Object.keys(hashes).sort());
+    for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
+  }
+  for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
+});
+
+test('Faculty name review pins only the two Teaching Assignments assets, planner and directory read',()=>{
+  const prior='a35210fd3de06f726d4acf55327f10f937ae2329',product='051baa5d943f99373d95bbe7dcad8f9eb865f5c3',api=require('../tools/beta-api-freeze.js');
+  const reviewedStatic={
+    "teaching-assignments.js": "218bfe2082443f24880b83bad43bc0d5c36c8b55c658cae098b23b5685f9b864",
+    "teaching-assignments.css": "3217c465b2d1f1a4a7e8d681c3d828286af8ef05582d6fab9493b79d7ff68489"
+  };
+  const reviewedApi={
+    "server/src/data/sql-dvm-working-repository.js": "f4f6bf2f660e36f9c709c3ab3c471689eb4f82c7c9e32a33e81e6ffa569e0dac",
+    "server/src/teaching-assignment/dvm-working-planner.js": "e87b92b5d75003e1e740717ede4822c1a06606e98ed5750fd498643b9a4f627c"
+  };
   for(const [a,b] of [[prior,product],[product,freeze.BASELINE_COMMIT]])execFileSync('git',['merge-base','--is-ancestor',a,b],{cwd:root});
   for(const [surface,paths,count,hashes] of [[freeze,historicalStaticPaths,90,reviewedStatic],[api,historicalApiPaths,149,reviewedApi]]){
     const inventory=paths(product);

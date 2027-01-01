@@ -11,7 +11,7 @@ const people = row => row.assignments.map(a=>id(a.facultyId));
 // Reuse the PAWS availability engine, including unresolved and partial coverage.
 // A replacement can only remove the exact teaching event it will supersede.
 function createScheduleCheck(repository) {
-  return async function check(uid, rows, others=[], retired=[]) {
+  return async function check(uid, rows, others=[], retired=[], {individual=false}={}) {
     const output=rows.map(()=> 'unknown');
     const indexed=rows.map((row,i)=>({...row,i,ids:people(row)}));
     const working=others.map(t=>({...t.source,ids:people(t)}));
@@ -41,16 +41,39 @@ function createScheduleCheck(repository) {
         if (new Set(faculty.map(f=>f.facultyId)).size!==ids.size ||
             faculty.some(f=>!ids.has(f.facultyId)||f.active!==true||
               ![f.undatedSessions,f.undatedRoles].every(n=>Number.isInteger(n)&&n>=0))) continue;
-        const schedule=buildSchedule({faculty,window,complete:true,today:raw.today,localTime:raw.localTime,
-          rows:raw.events.filter(e=>e.kind!=='teaching'||!replaced.has(id(e.sessionId))),
-          clockChanges:raw.clockChanges,unlinkedTeaching:raw.unlinkedTeaching});
+        // A page of previews is not a batch replacement. Suppress only the
+        // current row's proved reference. Other drafts cannot cancel a clash.
+        const schedules=new Map();
+        const kinds=new Map(raw.events.map(e=>[id(e.facultyId)+'/'+e.eventKey,e.kind]));
         for (const item of group) {
-          const statuses=describeTime(schedule,item.date,clockSeconds(item.start),clockSeconds(item.end))
-            .filter(f=>item.ids.includes(f.facultyId)).map(f=>f.status);
-          if (statuses.length!==item.ids.length) continue;
-          if ([...group,...working].some(other=>other!==item && overlap(item,other) &&
-            item.ids.some(f=>other.ids.includes(f)))) statuses.push('busy');
-          output[item.i]=conflicts.find(s=>statuses.includes(s))||'clear';
+          const own=individual?id(item.sessionId):'';
+          if(!schedules.has(own)){
+            const excluded=individual?new Set(UUID.test(own)?[own]:[]):replaced;
+            schedules.set(own,buildSchedule({faculty,window,complete:true,today:raw.today,localTime:raw.localTime,
+              rows:raw.events.filter(e=>e.kind!=='teaching'||!excluded.has(id(e.sessionId))),
+              clockChanges:raw.clockChanges,unlinkedTeaching:raw.unlinkedTeaching}));
+          }
+          const detail=describeTime(schedules.get(own),item.date,clockSeconds(item.start),clockSeconds(item.end))
+            .filter(f=>item.ids.includes(f.facultyId));
+          if (detail.length!==item.ids.length) continue;
+          const statuses=detail.map(f=>f.status);
+          const clash=(individual?working:[...group,...working]).some(other=>other!==item &&
+            (!individual||other.id!==item.sourceId)&&overlap(item,other)&&item.ids.some(f=>other.ids.includes(f)));
+          if(clash)statuses.push('busy');
+          const status=conflicts.find(s=>statuses.includes(s))||'clear';
+          if(!individual){output[item.i]=status;continue;}
+          const reasons=new Set();
+          for(const f of detail){
+            if(f.status==='unknown'||f.clockUnconfirmed||f.unresolvedTeaching)reasons.add('unknown');
+            for(const e of f.events){
+              if(['busy','unavailable','tentative'].includes(e.status)){
+                const kind=kinds.get(f.facultyId+'/'+e.key);
+                reasons.add(['afc','pending','teaching','work'].includes(kind)?kind:'unknown');
+              }
+            }
+          }
+          if(clash)reasons.add('working');
+          output[item.i]={status,reasons:[...reasons].sort()};
         }
       } catch (_) { /* No source evidence means Unknown, never free. */ }
     }

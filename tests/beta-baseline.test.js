@@ -12,7 +12,7 @@ const freeze=require('../tools/beta-freeze.js');
 
 // Lab/DVM calendar editions are current. Prior Work/Away classification remains pinned. Prior Calendar timeout, activity filters, AFC recovery, DOE Lookup layout/UI, Selected Schedule Export, Scheduling Tasks, ADFA SWAP, Calendar activities, AFC/LAB and P4/DOE Calculator/AUTH-1/P3/P2/P1/W1M/W1H/W1F remain immutable historical evidence so each
 // reviewed protected-runtime promotion stays independently pinned.
-const BASELINE_COMMIT='051baa5d943f99373d95bbe7dcad8f9eb865f5c3';
+const BASELINE_COMMIT='7214f2317d5275f4ac9fcca6878fbd81d010ebe0';
 const PROTECTED_STATIC_COUNT=90;
 const CCC_SCHEDULE_PRODUCT_COMMIT='5b135dfc91332a6fad29376d1d88d9acd33fd62a';
 const SELECTED_SCHEDULE_GOVERNANCE_COMMIT='e76878cbcfe470eb8d3f3c8b560da4114f9f16e6';
@@ -868,13 +868,13 @@ test('API freeze shares the promoted static baseline and protects the complete c
   const result=apiFreeze.verifyFreeze({root});
   assert.deepEqual(result.drift,[]);
   assert.equal(result.ok,true);
-  assert.equal(result.runtimeFiles.length,149);
+  assert.equal(result.runtimeFiles.length,150);
   for(const file of ['server/src/data/sql-dvm-working-repository.js','server/src/teaching-assignment/dvm-working.js','server/src/teaching-assignment/dvm-working-api.js'])assert.ok(result.runtimeFiles.includes(file),file);
   assert.ok(result.runtimeFiles.includes('server/src/swap/swap-view.js'));
   assert.equal(result.buildDefinitionFiles.length,2);
   assert.deepEqual(result.repositoryInputFiles,[]);
   for(const file of apiFreeze.REPOSITORY_INPUT_FILES) assert.ok(result.runtimeFiles.includes(file));
-  assert.equal(result.protected,151);
+  assert.equal(result.protected,152);
   assert.ok(result.runtimeFiles.includes('server/src/auth/role-policy.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-calculator.js'));
   assert.ok(result.runtimeFiles.includes('server/src/domain/doe-course-catalog-2026-27.js'));
@@ -1492,4 +1492,44 @@ test('Faculty name review pins only the two Teaching Assignments assets, planner
     for(const [file,sha] of Object.entries(hashes))assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
   }
   for(const file of api.NATIVE_BUILD_FILES)assert.ok(api.bytesMatch(api.readBaselineFile({root,baselineCommit:prior,file}),api.readBaselineFile({root,baselineCommit:product,file})),file);
+});
+
+test('Draft staffing preserves the full prior inventory and adds only the protected draft review module',()=>{
+  const api=require('../tools/beta-api-freeze.js');
+  const prior='051baa5d943f99373d95bbe7dcad8f9eb865f5c3',parent='2a24b2f815bd5c83b8b66fddea9afbd5830f380b';
+  const product='7214f2317d5275f4ac9fcca6878fbd81d010ebe0';
+  const reviewedStatic={
+    "teaching-assignments.js": "7381c902b9592911144487bc70ada0dc52c8e61cce0fb181f97179645d7a102f",
+    "teaching-assignments.css": "0d08ff4a1598a9f397b81ff18a0a1937e9bc6683ddd83773e79bc757242874f9"
+  };
+  const reviewedApi={
+    "server/src/data/sql-dvm-working-repository.js": "446544c68f0bde79e412517bbc13a0c97994e812f068a7aedcb9effd296aa53a",
+    "server/src/teaching-assignment/dvm-working-api.js": "89e5a37b63cff740cdf520e16abc63e210d3ffa7e0e8ef7c4a400ba903d727bb",
+    "server/src/teaching-assignment/dvm-working-checks.js": "b9d4da1dbb30e398e198f8d23b87474d67ce490daae737f4596951f0d3b1c74a",
+    "server/src/teaching-assignment/dvm-working-draft.js": "c4aebeb58415b450f83d64ed2cac684b7da61425d62fbd65df740c6230132d30",
+    "server/src/teaching-assignment/dvm-working-editions.js": "201f0b3e1417ccffb556e00280b9b4a6b5fe9780512e9b8b65db8343667a54d0",
+    "server/src/teaching-assignment/dvm-working.js": "8b2463150ca594d1c4bdea2bd977017ae5b0b855e52bd9383759d79f04cac117"
+  };
+  const addition='server/src/teaching-assignment/dvm-working-draft.js';
+  const git=(...args)=>execFileSync('git',args,{cwd:root,encoding:'utf8'}).trim();
+  assert.equal(git('show','-s','--format=%P',product),parent);
+  for(const [a,b] of [[prior,parent],[product,freeze.BASELINE_COMMIT]])git('merge-base','--is-ancestor',a,b);
+  for(const [surface,paths,size,extra,hashes] of [
+    [freeze,historicalStaticPaths,90,[],reviewedStatic],
+    [api,historicalApiPaths,149,[addition],reviewedApi]
+  ]){
+    const original=paths(prior),inventory=paths(product);
+    assert.equal(original.length,size);
+    assert.deepEqual([...inventory].sort(),[...original,...extra].sort());
+    const bytes=(ref,file)=>surface.readBaselineFile({root,baselineCommit:ref,file});
+    const changed=original.filter(file=>!surface.bytesMatch(bytes(prior,file),bytes(product,file)));
+    assert.deepEqual([...changed,...extra].sort(),Object.keys(hashes).sort());
+    for(const [file,sha] of Object.entries(hashes)){
+      assert.equal(crypto.createHash('sha256').update(bytes(product,file)).digest('hex'),sha,file);
+    }
+  }
+  for(const file of api.NATIVE_BUILD_FILES){
+    const bytes=baselineCommit=>api.readBaselineFile({root,baselineCommit,file});
+    assert.ok(api.bytesMatch(bytes(prior),bytes(product)),file);
+  }
 });

@@ -1,3 +1,9 @@
+# PAWS Beta source checkpoint · 2027-01-01
+
+The [Lab/DVM staffing draft](../docs/testing/dvm-draft-staffing.md) candidate on #229 pins product `7214f2317d5275f4ac9fcca6878fbd81d010ebe0`. The static inventory stays at 90 files. The API inventory grows from 149 to 150 with the new draft review module. Both native build inputs remain protected.
+
+Load and Resume show projected credit and schedule conflicts per person. Draft edits leave confirmed assignments and Working DOE unchanged until explicit confirmation. Coordinate a separate API and web release after review. No SQL migration or new grant is required.
+
 # PAWS Beta source checkpoint · 2026-12-29
 
 Lab/DVM review and assignment safeguards are pinned to product `2e55b5396a021499ce9e5bd4069638ef8f0f6f92`. Its source tree is identical to the independently replayed candidate `37a4b3b5`. An ambiguous source label or a conflicting manual confirmation requires individual review. A name in a different role does not confirm the original role. When the timetable is cooling down, keep the preview open and confirm again after the indicated wait; an already committed retry does not create another assignment or DOE credit.

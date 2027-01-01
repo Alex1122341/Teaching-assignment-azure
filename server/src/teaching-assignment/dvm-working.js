@@ -1,12 +1,11 @@
 'use strict';
 const {ledgerTeachingCredit,sumTeachingCredits}=require('../doe/doe-calculation-service');
-const {createPlanner,summarize,canon,courseKey,slotKey,digest,workingHours,prepareDirectory,currentIdentityReview}=require('./dvm-working-planner');
+const {createPlanner,summarize,canon,courseKey,slotKey,digest,prepareDirectory,currentIdentityReview}=require('./dvm-working-planner');
 const error=(code,message,status=409)=>Object.assign(Error(message),{code,status});
 const validYear=y=>typeof y==='string'&&/^\d{4}-\d{2}$/.test(y)&&Number(y.slice(-2))===(Number(y.slice(0,4))+1)%100;
 const clean=(v,max)=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=max&&!/[\x00-\x1f]/.test(v);
 const uuid=v=>typeof v==='string'&&/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(v);
-const time=v=>typeof v==='string'?v.slice(0,5):'';
-const minutes=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v)?Number(v.slice(0,2))*60+Number(v.slice(3)):NaN;
+const {apply,draftFields,createDraftReview}=require('./dvm-working-draft');
 const fingerprint=s=>JSON.stringify([s.academicYear,s.date,s.start,s.end,courseKey(s.course),canon(s.type),s.group,s.room,s.topic,s.requiredInstructors??null]);
 const pending=source=>({source,status:source.timeValid&&source.type!=='Type not provided'?'todo':'source_review',assignments:[],workingDoe:0,confirmedSlots:null,link:null,reviewReason:source.timeValid&&source.type!=='Type not provided'?null:'Source metadata needs review.'});
 // Only a future, explicitly trusted server adapter may supply these events.
@@ -52,30 +51,6 @@ function sync(plan,rows,evidence=[]){
      plan.tasks.push(newTask);
     }
 }
-async function apply({tx,uid,plan,task,source,reference,requiredInstructors,assignments,calculate}){
-    const {year}=plan,referenceKind=reference.kind;
-    if(source.type==='Type not provided'||!source.timeValid||!Number.isFinite(minutes(source.end)-minutes(source.start))||minutes(source.end)<=minutes(source.start))throw error('SOURCE_TIME_REQUIRED','Valid source time is required.');
-    const link=referenceKind==='course'?await tx.courseLink(reference.id,year,uid):await tx.link(reference.id);
-    if(!link||link.batchAssignmentReadOnly===true||link.version!==reference.version||courseKey(link.courseCode)!==courseKey(source.course))throw error('LINK_CHANGED','The reviewed PAWS reference changed or does not match. Review again.');
-    if(referenceKind==='session'&&(link.academicYear!==year||link.date!==source.date||time(link.startTime)!==source.start||time(link.endTime)!==source.end||canon(link.sessionType)!==canon(source.type)))throw error('LINK_CHANGED','The reviewed Original PAWS session changed or does not match. Review again.');
-    // A PAWS row is a reference only. Never let two distinct lab groups claim one Original PAWS link in the same plan.
-    if(referenceKind==='session'&&plan.tasks.some(t=>t!==task&&(t.link?.referenceKind??'session')==='session'&&t.link?.pawsId?.toLowerCase()===link.id.toLowerCase()))throw error('LINK_IN_USE','That Original PAWS reference belongs to another source row; review distinct groups.');
-    const grade=link.curriculumYear??reference.curriculumYear;
-    if(referenceKind==='course'&&(!/^[1-4]$/.test(String(grade))||
-       reference.curriculumYear&&String(grade)!==String(reference.curriculumYear)))
-      throw error('COURSE_YEAR_REQUIRED','Confirm the curriculum year of this new session.');
-    const hours=workingHours(link,source.start,source.end,assignments,assignments.length===requiredInstructors);
-    const results=[];
-    for(const a of assignments){
-     if(!await tx.faculty(a.facultyId,source.date))throw error('FACULTY_NOT_ACTIVE','Faculty is not active on the session date.',400);
-     let calc;try{calc=await calculate({academicYear:year,facts:{academicYear:year,category:'teaching',activityType:source.type,teachingRole:a.teachingRole,role:a.teachingRole,courseCode:link.courseCode,course:link.courseCode,sessionType:source.type,curriculumStage:String(grade??''),hours:hours(a.facultyId),shifts:1,date:source.date,topic:source.topic||'',facultyId:a.facultyId,sessionId:referenceKind==='session'?link.id:source.id,sourceEntityType:'dvm_working_assignment',sourceEntityId:source.id}});}
-     catch(_){throw error('DOE_CALCULATION_FAILED','Working DOE could not be calculated. Nothing was saved.');}
-     if(calc?.status!=='calculated'||typeof calc.resultDoe!=='number'||!Number.isFinite(calc.resultDoe)||calc.resultDoe<0||!Number.isFinite(ledgerTeachingCredit(calc.resultDoe)))throw error('DOE_CALCULATION_FAILED','Working DOE requires review. Nothing was saved.');
-     results.push({...a,doe:ledgerTeachingCredit(calc.resultDoe),policyVersionId:calc.policyVersionId,policyRevision:calc.policyRevision,ruleKey:calc.ruleKey??null});
-    }
-    delete task.draft;
-    Object.assign(task,{source,link:{referenceKind,pawsId:link.id,pawsVersion:link.version,sourceVersion:source.version,...(referenceKind==='course'?{curriculumYear:String(grade)}:{})},confirmedSlots:requiredInstructors,assignments:results,workingDoe:sumTeachingCredits(results.map(a=>a.doe)),status:results.length===requiredInstructors?'done':'todo',reviewReason:null});
-}
 function createDvmWorking({repository,read,calculate,editions,checkSchedule,calculator=()=>calculate,project,trustedCancellations=()=>[]}){
  if(!repository?.transaction||typeof read!=='function'||typeof calculate!=='function')throw TypeError('DVM working dependencies required');
  const confirmedCancellations=snapshot=>{
@@ -86,6 +61,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    const live=new Set(snapshot.rows.map(r=>r.id));
    return evidence.filter(e=>e&&!live.has(e.sourceId));
  };
+ const draftReview=createDraftReview({repository,read,calculator,checkSchedule,clean,uuid});
  const planner=createPlanner({repository,read,apply,sync,checkSchedule,calculator,uuid,clean,trustedCancellations:confirmedCancellations});
  // Only a year-scoped revision digest and timestamps leave this light route;
  // checking freshness does not load SQL plans, faculty, annual DOE or editions.
@@ -164,6 +140,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   try{return await pending;}finally{assigning.delete(key);}
  }
  async function execute(uid,body){
+  if(validYear(body?.year)&&body.action==='previewDraft')return draftReview.preview(uid,body);
   if(validYear(body?.year)&&body.action==='checkSlot'&&checkSchedule)return checkSlot(uid,body);
   if(validYear(body?.year)&&body.action==='identify'&&repository.planning)return planner.identify(uid,body);
   if(validYear(body?.year)&&['import','checkBatch','assignBatch'].includes(body.action)&&repository.planning)
@@ -172,15 +149,9 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    return project(uid,body.year,await repository.list(uid,body.year));
   if(editions&&validYear(body?.year)&&['publish','switch','impact','version','prepare'].includes(body.action))return editions.command(uid,body);
   if(body?.action==='draft'){
-   const {year,course,commandId,expectedRevision,sourceId,sourceVersion,slots,assignments,reference}=body;
-   if(!validYear(year)||!clean(course,128)||!uuid(commandId)||!clean(sourceId,500)||!clean(sourceVersion,128)||
-      !Number.isSafeInteger(expectedRevision)||typeof slots!=='string'||!/^\d{0,2}$/.test(slots)||
-      !Array.isArray(assignments)||assignments.length>50||assignments.some(a=>!a||(a.facultyId!==''&&!uuid(a.facultyId))||
-      typeof a.teachingRole!=='string'||a.teachingRole.length>80)||
-      reference!==null&&(!uuid(reference?.id)||!clean(reference.version,128)||!['session','course'].includes(reference.kind)||reference.curriculumYear!==undefined&&!/^[1-4]$/.test(reference.curriculumYear)))
-    throw error('INVALID_DRAFT','Check draft fields.',400);
-   const draft={slots,reference:reference&&{id:reference.id,version:reference.version,kind:reference.kind,...(reference.curriculumYear?{curriculumYear:reference.curriculumYear}:{})},
-    assignments:assignments.map(({facultyId,teachingRole})=>({facultyId,teachingRole})),sourceVersion};
+   const {year,course,commandId,expectedRevision,sourceId,sourceVersion}=body;
+   if(!validYear(year)||!uuid(commandId))throw error('INVALID_DRAFT','Check draft fields.',400);
+   const draft=draftFields(body,{clean,uuid});
    const intent=digest(['draft',year,course,sourceId,expectedRevision,draft]);
    return repository.transaction(async tx=>{
     const old=await tx.receipt(uid,commandId);
@@ -199,7 +170,8 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
   if(action!=='assign'&&Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision'].includes(k)))throw error('INVALID_COMMAND','Unexpected command fields.',400);
   let assignments=[],requiredInstructors=null;const referenceKind=body.referenceKind??'session';
   if(action==='assign'){
-   if(Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision','sourceId','sourceVersion','pawsId','pawsVersion','requiredInstructors','assignments','referenceKind','curriculumYear','identityReviewKey'].includes(k))||!['session','course'].includes(referenceKind)||
+   if(Object.keys(body).some(k=>!['year','course','action','commandId','expectedRevision','sourceId','sourceVersion','pawsId','pawsVersion','requiredInstructors','assignments','referenceKind','curriculumYear','identityReviewKey','previewKey'].includes(k))||!['session','course'].includes(referenceKind)||
+    (body.previewKey!==undefined&&(typeof body.previewKey!=='string'||!/^[a-f0-9]{64}$/.test(body.previewKey)))||
     (body.identityReviewKey!==undefined&&(typeof body.identityReviewKey!=='string'||!/^[a-f0-9]{64}$/.test(body.identityReviewKey)))||
     (body.curriculumYear!==undefined&&(referenceKind!=='course'||typeof body.curriculumYear!=='string'||!/^[1-4]$/.test(body.curriculumYear)))||
     !clean(body.sourceId,500)||!clean(body.sourceVersion,128)||!uuid(body.pawsId)||!clean(body.pawsVersion,128)||!Number.isInteger(body.requiredInstructors)||body.requiredInstructors<1||body.requiredInstructors>50||!Array.isArray(body.assignments)||body.assignments.length>body.requiredInstructors)throw error('INVALID_ASSIGNMENT','Confirm a source session, reviewed PAWS link, staffing count and assignments.',400);
@@ -207,7 +179,7 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
    assignments=body.assignments.map(a=>{if(!uuid(a?.facultyId)||!clean(a?.teachingRole,80)||Object.keys(a).some(k=>!['facultyId','teachingRole'].includes(k)))throw error('INVALID_ASSIGNMENT','Invalid Faculty or teaching role.',400);return {facultyId:a.facultyId.toLowerCase(),teachingRole:a.teachingRole};}).sort((a,b)=>a.facultyId.localeCompare(b.facultyId));
    if(new Set(assignments.map(a=>a.facultyId)).size!==assignments.length)throw error('INVALID_ASSIGNMENT','Duplicate Faculty.',400);
   }
-  const intent=digest({action,year,course,expectedRevision,...(action==='assign'?{sourceId:body.sourceId,sourceVersion:body.sourceVersion,pawsId:body.pawsId.toLowerCase(),pawsVersion:body.pawsVersion,referenceKind,curriculumYear:body.curriculumYear,requiredInstructors,assignments,...(body.identityReviewKey?{identityReviewKey:body.identityReviewKey}:{})}:{})});
+  const intent=digest({action,year,course,expectedRevision,...(action==='assign'?{sourceId:body.sourceId,sourceVersion:body.sourceVersion,pawsId:body.pawsId.toLowerCase(),pawsVersion:body.pawsVersion,referenceKind,curriculumYear:body.curriculumYear,requiredInstructors,assignments,...(body.previewKey?{previewKey:body.previewKey}:{}),...(body.identityReviewKey?{identityReviewKey:body.identityReviewKey}:{})}:{})});
   // First resolve an exact committed receipt. After source I/O, check again under the same serialization lock before proceeding.
   const replay=receipt=>{if(receipt.intent!==intent)throw error('REPLAY_CONFLICT','Command replay has a different intent.');return receipt.result;};
   const prior=await repository.transaction(tx=>tx.receipt(uid,commandId));
@@ -236,7 +208,9 @@ function createDvmWorking({repository,read,calculate,editions,checkSchedule,calc
      if((identity.key??null)!==(body.identityReviewKey??null))throw error('REVIEW_REQUIRED','Reviewed Faculty evidence changed. Reopen the session and check the individual assignments.');
      if(identity.key)task.identityReviewAck=currentIdentityReview({...task,confirmedSlots:requiredInstructors,identityReviewAck:null},source,directory).key;
     }
-    await apply({tx,uid,plan,task,source,reference:{kind:referenceKind,id:body.pawsId,version:body.pawsVersion,curriculumYear:body.curriculumYear},requiredInstructors,assignments,calculate});
+    await draftReview.confirm({tx,uid,plan,task,source,
+      reference:{kind:referenceKind,id:body.pawsId,version:body.pawsVersion,curriculumYear:body.curriculumYear},
+      requiredInstructors,assignments,calculate:calculator()},body.previewKey);
    }
    plan.revision++;plan.checkedAt=snapshot.checkedAt;
    await tx.store(plan,uid,commandId,intent,plan,expectedRevision);

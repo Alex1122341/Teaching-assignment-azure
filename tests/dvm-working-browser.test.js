@@ -3,6 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {createDvmWorking}=require('../server/src/teaching-assignment/dvm-working');
 const {createFirestoreSnapshot}=require('../server/src/calendar/dvm-calendar-api');
 const {createDvmWorkingRoute}=require('../server/src/teaching-assignment/dvm-working-api');
+const {createScheduleCheck}=require('../server/src/teaching-assignment/dvm-working-checks');
 const {createDoeCalculationService}=require('../server/src/doe/doe-calculation-service');
 const {modulePath,frontend,DEVICES,launch,FIXTURE}=require('./helpers/dvm-calendar-page');
 const id=FIXTURE.faculty.avery,year=FIXTURE.academicYear,course='VTMD 410';
@@ -14,16 +15,22 @@ policy.rules.push(secondary);
 const shortNameRoster=['Mina','Maya','Zoe'].map((preferredFirstName,i)=>({
  facultyId:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa'+(i+1),preferredFirstName,preferredLastName:'Márquez',active:true
 }));
-async function open(browser,device,uid='owner',desk=false,creditedHours=null,preparationEnabled=false,extraFaculty=[]){
- const reference=creditedHours===null?original:{...original,assignmentsJson:JSON.stringify([
+async function open(browser,device,uid='owner',desk=false,creditedHours=null,preparationEnabled=false,extraFaculty=[],originalSession=original){
+ const reference=creditedHours===null?originalSession:{...originalSession,assignmentsJson:JSON.stringify([
    {facultyId:id.toUpperCase(),teachingRole:'Lab Primary',active:true,creditedHours}
  ])};
  const page=await browser.newPage(device.options);const traffic=[],errors=[];page.on('request',q=>traffic.push({url:q.url(),method:q.method()}));page.on('pageerror',e=>errors.push(e.message));
- const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,waitMs=0,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[];
+ const originalBefore=JSON.stringify(FIXTURE.pawsSessions);let plan,waitMs=0,receipts=new Map(),fail=false,lose=false,down=false,rows=[source];const posts=[],previews=[];
+ let events=[];
+ const checkSchedule=createScheduleCheck({bulk:async({facultyIds})=>({
+  complete:true,today:source.date,localTime:'08:00',clockChanges:[],unlinkedTeaching:[],
+  faculty:facultyIds.map(facultyId=>({facultyId,active:true,undatedSessions:0,undatedRoles:0})),
+  events:events.filter(e=>facultyIds.includes(e.facultyId))
+ })});
  if(desk)rows=[{...source,suggestions:['Lindqvist'],requiredInstructors:1}];
  const service=createDoeCalculationService({repository:{loadActivePolicy:async()=>{if(fail)throw Error('DOE unavailable');return policy;}}});
  const repo={
-  list:async()=>plan?[structuredClone(plan)]:[],candidates:async()=>[original],
+  list:async()=>plan?[structuredClone(plan)]:[],candidates:async()=>[originalSession],
   transaction:async fn=>{let next=structuredClone(plan),replay=structuredClone(receipts);const result=await fn({load:async()=>next,receipt:async(u,key)=>replay.get(u+key),faculty:async()=>true,link:async()=>reference,store:async(p,u,key,intent,result)=>{next=structuredClone(p);replay.set(u+key,{intent,result:structuredClone(result)});}});plan=next;receipts=replay;return result;}
  };
  if(desk)repo.planning=async()=>({
@@ -31,7 +38,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null,pre
      {facultyId:FIXTURE.faculty.kwame,preferredFirstName:'Kwame',preferredLastName:'Baptiste',active:true,teachingArea:'Small Animal'},
      {facultyId:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',preferredFirstName:'Nola',preferredLastName:'Šimek',active:true}],
    tags:[{facultyId:id,member:true,label:'Bovine'}],
-   sessions:[{...original,batchEditToken:'p1',batchAssignmentReadOnly:false}]
+   sessions:[{...originalSession,batchEditToken:'p1',batchAssignmentReadOnly:false}]
  });
  let seq=0,active=0,historyBlocked=0,prepared=null;
  const editions={
@@ -45,7 +52,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null,pre
    return {seq:++seq,active};
   }
  };
- const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,allowPlanning:desk,workflow:createDvmWorking({repository:repo,editions,checkSchedule:async()=>['clear'],
+ const route=createDvmWorkingRoute({verify:async token=>({uid:token}),findUser:async()=>({baseRole:'adfa_general',active:true}),ownerUid:'owner',enabled:true,allowPlanning:desk,workflow:createDvmWorking({repository:repo,editions,checkSchedule,
   project:async()=>({held:0,rows:[{facultyId:id,current:5,projected:5.385,working:.385,target:8}]}),read:async mode=>{
    if(down)throw Error('Synthetic incomplete source');
    if(mode==='assign'&&waitMs)throw Object.assign(Error('cooling down'),{code:'DVM_SOURCE_THROTTLED',retryAfterMs:waitMs});
@@ -55,9 +62,10 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null,pre
  await page.route('**/*',async r=>{
   const q=r.request(),url=new URL(q.url());if(url.hostname!=='paws-fixture.test')return r.abort();
   if(url.pathname==='/api/v1/dvm-working'){
-   if(q.method()==='POST')posts.push(q.postDataJSON());
+   const preview=q.method()==='POST'&&q.postDataJSON().action==='previewDraft';
+   if(q.method()==='POST')(preview?previews:posts).push(q.postDataJSON());
    const result=await route(new Request(url,{method:q.method(),headers:q.headers(),...(q.method()==='POST'?{body:q.postData()}: {})}));
-   if(lose&&q.method()==='POST'&&result.status===200){lose=false;return r.abort('failed');}
+   if(lose&&!preview&&q.method()==='POST'&&result.status===200){lose=false;return r.abort('failed');}
    return r.fulfill({status:result.status,contentType:'application/json',body:JSON.stringify(result.jsonBody)});
   }
   if(url.pathname==='/test.html')return r.fulfill({contentType:'text/html',body:html});
@@ -86,7 +94,7 @@ async function open(browser,device,uid='owner',desk=false,creditedHours=null,pre
  },{uid,id});
  for(const name of ['faculty-name','faculty-route-access','teaching-assignments'])await page.addScriptTag({path:path.join(frontend,'scripts',name+'.js')});
  await page.locator('#app').waitFor({state:'visible'});
- return {page,errors,traffic,posts,blockRetirement:()=>{historyBlocked=1;},plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,cooldown:ms=>waitMs=ms,originalBefore};
+ return {page,errors,traffic,posts,previews,setEvents:v=>events=v,blockRetirement:()=>{historyBlocked=1;},plan:()=>plan,setFail:v=>fail=v,lose:()=>lose=true,setRows:r=>rows=r,setDown:v=>down=v,cooldown:ms=>waitMs=ms,originalBefore};
 }
 for(const device of DEVICES)test(device.name+' Post → To Do → assign → real policy calculation with lost response and no upstream write',{skip:!modulePath},async t=>{
  const browser=await launch(t),f=await open(browser,device),p=f.page;
@@ -370,12 +378,15 @@ for(const device of DEVICES)test(device.name+' work queue displays three exact s
  assert.equal(await task.locator('[data-identify]').count(),0);
  assert.equal(await task.getByText('Suggested · 3 people',{exact:true}).count(),1);
  assert.ok((await task.innerText()).includes('0 of 3 staffed'));
- assert.ok((await task.innerText()).includes('Source: Primary, Finalized'));
+ assert.ok((await task.innerText()).includes('Source role: Primary · Status: Finalized'));
  assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
  await capture(p,device.name+'-three-source-people');
  await task.locator('[data-dvm-edit]').click();
  assert.equal(await p.locator('[name=slots]').inputValue(),'3');
- assert.equal(await p.locator('[data-dvm-faculty]').count(),0);
+ assert.equal(await p.locator('[data-dvm-faculty]').count(),3);
+ assert.deepEqual(await p.locator('[data-dvm-role]').evaluateAll(ns=>ns.map(n=>n.value)),Array(3).fill('Lab Primary'));
+ assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
+ assert.equal(f.plan().tasks[0].draft,undefined);assert.deepEqual(f.posts.map(c=>c.action),['import']);
  assert.deepEqual(f.errors,[]);
  assert.equal(JSON.stringify(FIXTURE.pawsSessions),f.originalBefore);
  assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
@@ -427,7 +438,7 @@ for(const device of DEVICES)for(const first of [true,false])
   for(const raw of aliases)await selectName(task.getByText('Check name',{exact:true}).first(),raw,id);
   assert.equal(await task.getByText('Suggested · 1 person',{exact:true}).count(),1);
   assert.equal(await task.getByText('Lindqvist, Avery',{exact:true}).count(),1);
-  assert.ok((await task.innerText()).includes('Source: Primary, Secondary, Finalized'));
+  assert.ok((await task.innerText()).includes('Source role: Primary, Secondary · Status: Finalized'));
   assert.equal(await task.getByRole('button',{name:'Change match',exact:true}).count(),2);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   await capture(p,device.name+'-alias-'+(first?'first':'last'));
@@ -793,3 +804,208 @@ for(const device of DEVICES)test(device.name+' one initial stays unchecked, ambi
  assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
  assert.deepEqual(f.errors,[]);
 });
+
+async function openStaffing(browser,device,options={}){
+ const end=options.end||source.end;
+ const f=await open(browser,device,options.actor||'owner',true,options.hours??null,false,shortNameRoster,
+  {...original,endTime:end+':00'});
+ const p=f.page;p.setDefaultTimeout(6000);
+ const names=['Avery Lindqvist','Kwame Baptiste','Nola Šimek','Zoe Márquez'];
+ f.setRows([{...source,end,requiredInstructors:options.count??null,suggestions:options.groups?.flatMap(g=>g.labels)||names,
+  suggestionGroups:options.groups||[{role:'primary',labels:names},{role:'finalized',labels:names}]}]);
+ if(options.events)f.setEvents(options.events);
+ await p.locator('#dvm-working-tab').click();
+ await p.locator('[data-desk=import]').click();
+ await p.locator('[data-import-course]').check();
+ await p.locator('[data-desk=post]').click();
+ await p.locator('[data-dvm-task]').waitFor();
+ return f;
+}
+for(const device of DEVICES){
+ test(device.name+' staffing draft opens with four editable Primary rows. Editing and resuming are not Assign', {skip:!modulePath},async t=>{
+  const browser=await launch(t),f=await openStaffing(browser,device),p=f.page;
+  const card=p.locator('[data-dvm-task]');
+  await card.locator('[data-dvm-edit]').click();
+  await p.locator('[data-dvm-save]').waitFor();
+  const faculty=p.locator('[data-dvm-faculty]'),roles=p.locator('[data-dvm-role]');
+  assert.equal(await faculty.count(),4);
+  const values=loc=>loc.evaluateAll(nodes=>nodes.map(n=>n.value));
+  assert.deepEqual(await values(faculty),[id,FIXTURE.faculty.kwame,'dddddddd-dddd-4ddd-8ddd-dddddddddddd',shortNameRoster[2].facultyId]);
+  assert.deepEqual(await values(roles),Array(4).fill('Lab Primary'));
+  assert.equal(await p.locator('[name=slots]').inputValue(),'');
+  assert.equal(await p.locator('[name=link]').inputValue(),'0');
+  await p.locator('[data-draft-preview]').first().getByText(/0\.3850/).waitFor();
+  assert.ok((await p.locator('[data-preview-summary]').innerText()).includes('Confirm'));
+  assert.deepEqual(f.posts.map(x=>x.action),['import']);
+  assert.equal(f.plan().tasks[0].draft,undefined);assert.deepEqual(f.plan().tasks[0].assignments,[]);
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await capture(p,device.name+'-four-draft-rows');
+  await p.locator('[name=slots]').fill('4');
+  await roles.nth(1).fill('Lab Secondary');
+  await p.locator('[data-draft-preview]').nth(1).getByText(/0\.3483/).waitFor();
+  const find=p.locator('[data-find-row]').nth(2),search=p.locator('[data-picker]').nth(2);
+  if(device.name==='mobile'){
+    assert.ok(await search.isHidden());
+    assert.ok(await p.locator('.dv-person').first().evaluate(el=>el.offsetHeight<190));
+    await find.click();
+    assert.equal(await search.evaluate(el=>el===document.activeElement),true);
+  }
+  await search.fill('Mina');
+  await faculty.nth(2).selectOption(shortNameRoster[0].facultyId);
+  assert.equal(await faculty.nth(2).locator('option[value="'+id+'"]:not(:disabled)').count(),0);
+  await p.locator('[data-dvm-remove]').nth(3).click();
+  await p.locator('[data-dvm-add]').click();
+  await faculty.last().selectOption(shortNameRoster[1].facultyId);
+  await roles.nth(2).fill('Lab Primary');await roles.last().fill('Lab Secondary');
+  await p.clock.fastForward(1200);
+  await p.locator('[data-draft-status]').getByText(/Draft saved/).waitFor();
+  await p.locator('[data-dvm-close]').click();
+  await p.getByRole('button',{name:'Resume draft'}).click();
+  await p.locator('[data-draft-preview]').nth(3).getByText(/0\.3483/).waitFor();
+  assert.deepEqual(await values(roles),['Lab Primary','Lab Secondary','Lab Primary','Lab Secondary']);
+  assert.deepEqual(await values(faculty),[id,FIXTURE.faculty.kwame,shortNameRoster[0].facultyId,shortNameRoster[1].facultyId]);
+  const task=f.plan().tasks[0];assert.deepEqual(task.assignments,[]);assert.equal(task.workingDoe,0);
+  assert.ok(f.posts.every(c=>['import','draft'].includes(c.action)));
+  assert.ok(f.previews.length>1);
+  await p.locator('[data-dvm-save] button[type=submit]').click();
+  await p.getByText(/All sessions are staffed/).first().waitFor();
+  assert.equal(f.plan().tasks[0].workingDoe,1.466666);
+  assert.equal(f.posts.filter(c=>c.action==='assign').length,1);
+  assert.match(f.posts.at(-1).previewKey,/^[0-9a-f]{64}$/);
+  assert.deepEqual(f.errors,[]);assert.ok(f.traffic.every(q=>new URL(q.url).hostname==='paws-fixture.test'));
+ });
+ test(device.name+' staffing draft shows AFC and teaching against the affected people before edit. Save rechecks', {skip:!modulePath},async t=>{
+  const event={startDate:source.date,endDate:source.date,startTime:'13:10',endTime:'14:00',detail:'Never render this reason'};
+  const leave={...event,kind:'afc',facultyId:id,eventKey:'leave'},
+   teaching={...event,kind:'teaching',sessionId:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',facultyId:FIXTURE.faculty.kwame,eventKey:'busy'};
+  const browser=await launch(t),f=await openStaffing(browser,device,{actor:'general',count:4,events:[leave,teaching]}),p=f.page;
+  await p.locator('[data-queue-preview]').first().getByText(/AFC/).waitFor();
+  const readings=await p.locator('[data-queue-preview]').allInnerTexts();
+  assert.match(readings[0],/0\.3850/);assert.match(readings[1],/Teaching/);
+  assert.doesNotMatch(await p.locator('[data-dvm-task]').innerText(),/Never render this reason/);
+  assert.equal(f.plan().tasks[0].draft,undefined);
+  await capture(p,device.name+'-draft-clashes');
+  await p.locator('[data-dvm-edit]').click();const save=p.locator('[data-dvm-save] button[type=submit]');
+  await p.locator('[data-draft-preview]').first().getByText(/AFC/).waitFor();
+  assert.ok(await save.isDisabled());
+  f.setEvents([]);await p.locator('[data-check-slot]').click();
+  await p.locator('[data-draft-preview]').first().getByText(/No PAWS conflict/).waitFor();
+  f.setEvents([leave]);await save.click();
+  await p.locator('#dvm-working-content [role=alert]').waitFor();
+  await p.locator('[data-draft-preview]').first().getByText(/AFC/).waitFor();
+  assert.equal(f.plan().tasks[0].workingDoe,0);assert.deepEqual(f.plan().tasks[0].assignments,[]);
+  assert.equal(await p.locator('[data-dvm-faculty]').count(),4);assert.deepEqual(f.errors,[]);
+ });
+ test(device.name+' staffing draft separates source status from role, never guesses identity or rate and preserves empty drafts', {skip:!modulePath},async t=>{
+  const groups=[{role:'primary',labels:['Avery Lindqvist','M. Márquez']},
+    {role:'secondary',labels:['Avery Lindqvist','Kwame Baptiste']},
+    {role:'finalized',labels:['Nola Šimek','Baptiste, Kwame']}];
+  const browser=await launch(t),f=await openStaffing(browser,device,{groups}),p=f.page;
+  const task=p.locator('[data-dvm-task]');assert.equal(await task.locator('[data-identify]').count(),1);
+  await task.locator('[data-dvm-edit]').click();await p.locator('[data-dvm-save]').waitFor();
+  const roles=p.locator('[data-dvm-role]');
+  assert.deepEqual(await roles.evaluateAll(ns=>ns.map(n=>n.value)),['','Lab Secondary','']);
+  await p.locator('[data-draft-preview]').first().getByText(/Choose a role/).waitFor();
+  assert.match(await p.locator('[data-dvm-save]').innerText(),/unresolved/i);
+  for(let i=0;i<3;i++)await p.locator('[data-dvm-remove]').first().click();
+  await p.locator('[data-dvm-close]').click();await p.getByRole('button',{name:'Resume draft'}).click();
+  await p.locator('[data-dvm-add]').waitFor();
+  assert.equal(await roles.count(),0);assert.equal(f.plan().tasks[0].workingDoe,0);
+  await p.locator('[data-use-suggestions]').click();assert.equal(await roles.count(),3);
+  assert.deepEqual(f.errors,[]);
+ });
+}
+
+for(const device of DEVICES){
+ test(device.name+' two hours with exchanged roles preserves the right DOE for each ID across draft and Assign retries',{skip:!modulePath},async t=>{
+  const browser=await launch(t);
+  const groups=[{role:'primary',labels:['Avery Lindqvist']},{role:'secondary',labels:['Kwame Baptiste']}];
+  const f=await openStaffing(browser,device,{groups,count:2,end:'15:00'}),p=f.page;
+  const second=FIXTURE.faculty.kwame, save=p.locator('[data-dvm-save] button[type=submit]');
+  const snapshot=async (a,b)=>{
+   const read=p.locator('[data-draft-preview]');
+   await read.first().locator('b').waitFor();
+   await p.locator('[data-preview-summary]').getByText(/0\.8000/).waitFor();
+   for(const [fid,role,doe] of [[id,...a],[second,...b]]){
+    const person=p.locator('.dv-person').filter({has:p.locator('option[value="'+fid+'"]:checked')});
+    assert.equal(await person.locator('[data-dvm-role]').inputValue(),role);
+    assert.equal(await person.locator('[data-draft-preview] b').innerText(),doe.toFixed(4));
+   }
+  };
+  await p.locator('[data-dvm-edit]').click();
+  await snapshot(['Lab Primary',.42],['Lab Secondary',.38]);
+  assert.deepEqual(f.posts.map(x=>x.action),['import']);
+  const roles=p.locator('[data-dvm-role]');
+  f.lose();
+  await roles.first().fill('Lab Secondary');
+  await roles.last().fill('Lab Primary');
+  await p.clock.fastForward(1150);
+  const retry=p.locator('[data-retry-draft]');
+  await retry.waitFor();
+  assert.ok(await save.isDisabled());
+  assert.equal(f.plan().tasks[0].workingDoe,0);
+  await retry.click();await retry.waitFor({state:'hidden'});
+  const drafts=f.posts.filter(x=>x.action==='draft');
+  assert.equal(drafts.length,2);assert.deepEqual(drafts[0],drafts[1]);assert.equal(f.plan().revision,2);
+  await p.locator('[data-dvm-close]').click();await p.getByRole('button',{name:'Resume draft'}).click();
+  await snapshot(['Lab Secondary',.38],['Lab Primary',.42]);
+  assert.deepEqual(f.plan().tasks[0].assignments,[]);assert.equal(f.plan().tasks[0].workingDoe,0);
+  f.cooldown(14700);await save.click();
+  await p.getByText(/15 seconds.*Save again without reloading/).first().waitFor();
+  await snapshot(['Lab Secondary',.38],['Lab Primary',.42]);
+  assert.equal(f.plan().tasks[0].workingDoe,0);
+  f.cooldown(0);await p.clock.fastForward(15000);f.lose();
+  await save.click();await p.locator('[data-dvm-retry]').click();
+  await p.getByText(/All sessions are staffed/).first().waitFor();
+  const task=f.plan().tasks[0], attempts=f.posts.filter(x=>x.action==='assign');
+  assert.equal(attempts.length,3);assert.deepEqual(attempts[1],attempts[2]);assert.equal(f.plan().revision,3);
+  assert.equal(task.workingDoe,.8);assert.equal(task.draft,undefined);
+  assert.deepEqual(Object.fromEntries(task.assignments.map(a=>[a.facultyId,[a.teachingRole,a.doe]])),
+    {[id]:['Lab Secondary',.38],[second]:['Lab Primary',.42]});
+  await p.locator('[data-nav=assignments]').click();
+  await p.getByRole('button',{name:'Edit assignment'}).click();
+  await snapshot(['Lab Secondary',.38],['Lab Primary',.42]);
+  assert.match(await p.locator('[data-preview-summary]').innerText(),/0\.0000 vs Working/);
+  assert.deepEqual(f.errors,[]);
+ });
+ test(device.name+' zero credited hours survives a draft; changing Faculty or role needs calendar review',{skip:!modulePath},async t=>{
+  const browser=await launch(t),groups=[{role:'primary',labels:['Avery Lindqvist']}];
+  const f=await openStaffing(browser,device,{groups,count:1,hours:0}),p=f.page;
+  await p.locator('[data-queue-preview]').getByText(/0\.0000.*0 credited h/).waitFor();
+  await p.locator('[data-dvm-edit]').click();
+  const preview=p.locator('[data-draft-preview]'),role=p.locator('[data-dvm-role]'),save=p.locator('[data-dvm-save] button[type=submit]');
+  await preview.getByText(/0\.0000.*0 credited h/).waitFor();
+  await role.fill('Lab Secondary');await preview.getByText(/Check recorded hours/).waitFor();
+  assert.ok(await save.isDisabled());
+  await role.fill('Lab Primary');
+  await preview.getByText(/0\.0000.*0 credited h/).waitFor();
+  await p.locator('[data-dvm-faculty]').selectOption(FIXTURE.faculty.kwame);
+  await preview.getByText(/Check recorded hours/).waitFor();
+  await p.locator('[data-dvm-close]').click();await p.getByRole('button',{name:'Resume draft'}).click();
+  await preview.getByText(/Check recorded hours/).waitFor();
+  assert.ok(await save.isDisabled());assert.deepEqual(f.plan().tasks[0].assignments,[]);
+  assert.ok(f.posts.every(q=>['import','draft'].includes(q.action)));
+  assert.deepEqual(f.errors,[]);
+ });
+}
+
+for(const device of DEVICES){
+ test(device.name+' saved reference-only draft still shows suggested conflict and projections without restoring removed people',{skip:!modulePath},async t=>{
+  const f=await openStaffing(await launch(t),device,{count:4}),p=f.page;
+  await p.locator('[data-dvm-edit]').click();
+  for(let i=0;i<4;i++)await p.locator('[data-dvm-remove]').first().click();
+  await p.locator('[data-dvm-close]').click();
+  await p.getByRole('button',{name:'Resume draft'}).waitFor();
+  const revision=f.plan().revision;
+  assert.equal(await p.locator('[data-queue-preview]').count(),4);
+  await p.locator('[data-queue-preview]').first().getByText(/0\.3850/).waitFor();
+  await p.getByRole('button',{name:'Resume draft'}).click();
+  await p.locator('[data-use-suggestions]').waitFor();
+  assert.equal(await p.locator('[data-dvm-faculty]').count(),0);
+  assert.ok(await p.locator('[data-dvm-save] button[type=submit]').isDisabled());
+  assert.equal(f.plan().revision,revision);assert.equal(f.plan().tasks[0].workingDoe,0);
+  await p.locator('[data-use-suggestions]').click();
+  assert.equal(await p.locator('[data-dvm-faculty]').count(),4);
+  assert.deepEqual(f.errors,[]);
+ });
+}

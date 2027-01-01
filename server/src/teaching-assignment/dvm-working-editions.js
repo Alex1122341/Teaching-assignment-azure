@@ -336,4 +336,9 @@ function createEditions({db,sessions,repository,fresh,recalculate,gates,ownerUid
   }
   return {list,command};
 }
-module.exports={createEditions,snapshot};
+// Draft review may exclude this exact active projection, never a time or group match.
+function projectionSignature(year,source,course,curriculumYear){
+  const session=externalSession(year,{source,curriculumYear,assignments:[]},course);
+  return hash([source.id,geometry(session)]);
+}
+module.exports={createEditions,snapshot,projectionSignature};

@@ -49,3 +49,16 @@ test('preparation uses the existing planner permission, never enables impersonat
  assert.equal((await createDvmWorkingRoute({...options,allowPlanning:false})(request('planner','POST','',false,body))).status,403);
  assert.deepEqual(seen,[['owner','prepare'],['planner','prepare']]);
 });
+
+test('staffing preview has the existing direct-planner gates and no support context',async()=>{
+ const seen=[];
+ const options={verify:async token=>({uid:token}),ownerUid:'owner',enabled:true,
+   findUser:async uid=>({active:true,baseRole:uid==='faculty'?'faculty':'adfa_general'}),
+   workflow:{command:async uid=>{seen.push(uid);return {rows:[]};}}};
+ for(const [uid,allowPlanning,support,status] of [['owner',false,false,200],['general',false,false,403],
+    ['general',true,false,200],['faculty',true,false,403],['owner',true,true,403],['',true,false,401]]){
+   const res=await createDvmWorkingRoute({...options,allowPlanning})(request(uid,'POST','',support,{action:'previewDraft'}));
+   assert.equal(res.status,status);
+ }
+ assert.deepEqual(seen,['owner','general']);
+});

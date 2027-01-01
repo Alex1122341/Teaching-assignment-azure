@@ -1,4 +1,5 @@
 'use strict';
+const {annualTeachingJoin,authoritativeCredit}=require('./sql-doe-assignment-repository');
 const parse=value=>JSON.parse(value);
 const {createHash}=require('node:crypto');
 function createSqlDvmWorkingRepository(db,sessions,{tagsEnabled=false,editionsEnabled=false}={}){
@@ -54,14 +55,48 @@ function createSqlDvmWorkingRepository(db,sessions,{tagsEnabled=false,editionsEn
    }
    return matches;
   },
-  transaction:fn=>db.transaction(()=>fn({
+  transaction:fn=>db.transaction(()=>{
+   let projection;
+   const catalogs=new Map();
+   return fn({
+   async previewEligibility(ids){
+    const faculty=await query(
+     `SELECT FacultyId AS facultyId,CONVERT(char(10),ActivationDate,23) AS activationDate
+        FROM paws.Faculty WHERE Active=1
+        AND FacultyId IN (SELECT TRY_CONVERT(uniqueidentifier,[value]) FROM OPENJSON(@ids))`,
+     {ids:JSON.stringify(ids)});
+    const starts=new Map(faculty.map(f=>[String(f.facultyId).toLowerCase(),f.activationDate]));
+    return (id,date)=>starts.has(id)&&(!starts.get(id)||starts.get(id)<=date);
+   },
+   async projections(uid,year){
+    if(!editionsEnabled)return null;
+    if(!projection){
+     const [head]=await query("EXEC paws_api.DvmEditionCommand @FirebaseUid=@uid,@Year=@year,@Action='lock'",{uid,year});
+     projection=parse(head.previousState||'{}');
+    }
+    return projection;
+   },
+   async credits(sessionId,year){
+    const rows=await query(
+     `SELECT sa.FacultyId AS facultyId, ${authoritativeCredit} AS doe
+      FROM paws.SessionAssignment sa INNER JOIN paws.vCalendarSession c ON c.SessionId=sa.SessionId
+      ${annualTeachingJoin}
+      WHERE c.AcademicYear=@year AND sa.SessionId=@sessionId AND sa.FacultyId IS NOT NULL`,{sessionId,year});
+    return rows.map(r=>({facultyId:r.facultyId,doe:r.doe==null?null:Number(r.doe)}));
+   },
    async load(year,course,uid){const data=await query('EXEC paws_api.LockDvmWorkingPlan @FirebaseUid=@uid,@AcademicYear=@year,@Course=@course',{uid,year,course});return data[0]?parse(data[0].stateJson):null;},
    async receipt(uid,id){const rows=await query('EXEC paws_api.LockDvmWorkingReceipt @FirebaseUid=@uid,@CommandId=@id',{uid,id});return rows[0]?{intent:rows[0].intent,result:parse(rows[0].resultJson)}:null;},
    async store(plan,uid,id,intent,result,expectedRevision){await query('EXEC paws_api.SaveDvmWorkingPlan @FirebaseUid=@uid,@AcademicYear=@year,@Course=@course,@ExpectedRevision=@expectedRevision,@CommandId=@id,@IntentHash=@intent,@StateJson=@stateJson,@ResultJson=@resultJson',{uid,year:plan.year,course:plan.course,expectedRevision,id,intent,stateJson:JSON.stringify(plan),resultJson:JSON.stringify(result)});},
    async faculty(facultyId,date){return (await query('SELECT TOP (1) FacultyId FROM paws.Faculty WITH (HOLDLOCK) WHERE FacultyId=@facultyId AND Active=1 AND (ActivationDate IS NULL OR ActivationDate<=@date)',{facultyId,date})).length===1;},
-   courseLink:courseRecord,
+   async courseLink(id,year,uid){
+    if(!editionsEnabled)return courseRecord(id,year,uid);
+    const key=JSON.stringify([year,uid]);
+    if(!catalogs.has(key))catalogs.set(key,new Map((await editionCourses(uid,year))
+     .map(row=>[String(row.id).toLowerCase(),withVersion(row)])));
+    return catalogs.get(key).get(String(id).toLowerCase())||null;
+   },
    async link(sessionId){const row=(await sessions.list({sessionId,includeAssignmentTargets:true,includeBatchEditToken:true,includeDvmHours:true}))[0];return row?{...row,version:row.batchEditToken}:null;}
-  }))
+  });})
  };
 }
 module.exports={createSqlDvmWorkingRepository};

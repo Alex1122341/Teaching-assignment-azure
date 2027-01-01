@@ -265,6 +265,24 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   const items=plan.tasks.map(task=>({course:plan.course,sourceId:task.source.id,sourceVersion:task.source.version,
     expectedRevision:plan.revision,reference:task.proposal.link,requiredInstructors:1,teachingRole:'Lab Primary',mode:'matched'}));
   assert.deepEqual(items.map(i=>i.reference?.kind).sort(),['course','session','session']);
+  // Exercise the exact draft read path under the existing restricted caller.
+  // The planner can review a person without a new role, table or permission.
+  const draftItems=items.map(({course,sourceId,sourceVersion,expectedRevision,reference})=>({
+    course,sourceId,sourceVersion,expectedRevision,reference,slots:'1',
+    assignments:[{facultyId:newFaculty,teachingRole:'Lab Primary'}]
+  }));
+  const checkDrafts=items=>flow.command(planner,{year,action:'previewDraft',items});
+  const draftBefore=await repository.list(planner,year);
+  const draftRows=(await checkDrafts(draftItems)).rows;
+  assert.deepEqual(draftRows.map(r=>r.total).sort(),[.21,.21,.42]);
+  assert.ok(draftRows.every(r=>r.key&&r.people[0].availability==='clear'));
+  const prior=draftRows.find(r=>r.sourceId==='linked');
+  assert.equal(prior.delta,0);assert.equal(prior.people[0].delta,.21);
+  assert.deepEqual(prior.removed,[{facultyId:oldFaculty,previous:.21,delta:-.21}]);
+  const retainedPreview=draftRows.find(r=>r.sourceId==='retained');
+  assert.equal(retainedPreview.people[0].hours,2);assert.equal(retainedPreview.delta,0);
+  assert.deepEqual(await repository.list(planner,year),draftBefore);await checkOriginal();
+  t.diagnostic('PASS restricted read-only draft: per-person comparison, recorded hours and no Working or ledger changes');
   const preview=await flow.command(planner,{year,action:'checkBatch',items});
   assert.deepEqual(preview.rows.map(r=>r.availability),['clear','clear','clear']);
   assert.equal(preview.total,.84);
@@ -305,6 +323,18 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   await setup.query(`INSERT paws.AfcRecord(AfcRecordId,FacultyId,StartDate,EndDate,Purpose,Active,SourceImportBatchId,SourceRow)
     SELECT @away,@faculty,'2026-12-10','2026-12-10',N'Vacation',1,SourceImportBatchId,9 FROM paws.Session WHERE SessionId=@session`,
     {away,faculty:newFaculty,session:oldSession});
+  const workingPlan=(await repository.list(planner,year))[0];
+  const proposed={...draftItems.find(i=>i.sourceId==='added'),expectedRevision:workingPlan.revision};
+  const asAssignment=(item,previewKey)=>({action:'assign',commandId:randomUUID(),year,course:item.course,
+    expectedRevision:item.expectedRevision,sourceId:item.sourceId,sourceVersion:item.sourceVersion,
+    referenceKind:item.reference.kind,pawsId:item.reference.id,pawsVersion:item.reference.version,
+    requiredInstructors:1,assignments:item.assignments,previewKey});
+  const [clash]=(await checkDrafts([proposed])).rows;
+  assert.equal(clash.key,null);assert.equal(clash.people[0].availability,'unavailable');
+  assert.deepEqual(clash.people[0].reasons,['afc']);
+  await assert.rejects(flow.command(planner,asAssignment(proposed,'a'.repeat(64))),{code:'REVIEW_REQUIRED'});
+  assert.deepEqual((await repository.list(planner,year))[0],workingPlan);
+  t.diagnostic('PASS real AFC denial on draft and explicit save with Working unchanged');
   const awayImpact=await command('impact',1);
   assert.equal(awayImpact.reviews.length,3);
   assert.ok(awayImpact.reviews.every(r=>r.status==='unavailable'));
@@ -380,6 +410,25 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
     assert.deepEqual(await repository.managed(owner,year),[managed]);
     assert.equal((await editions.list(owner,year,[])).seq,4);
   }
+  const [ownPreview]=(await checkDrafts([proposed])).rows;
+  assert.equal(ownPreview.people[0].availability,'clear');assert.equal(ownPreview.delta,0);
+  assert.equal(ownPreview.baseline,'working');assert.ok(ownPreview.key);
+  const draftPlan=await flow.command(planner,{...proposed,year,action:'draft',commandId:randomUUID()});
+  assert.equal(draftPlan.tasks.find(task=>task.source.id==='added').workingDoe,.21);
+  const resume={...proposed,expectedRevision:draftPlan.revision};
+  const [checkedDraft]=(await checkDrafts([resume])).rows;
+  const saveDraftAssignment=asAssignment(resume,checkedDraft.key);
+  const fault={...repository,transaction:fn=>repository.transaction(tx=>fn({...tx,
+    store:async(...args)=>{await tx.store(...args);throw Error('Synthetic failure after draft confirmation');}}))};
+  const failedSave=createDvmWorking({repository:fault,read,calculate:calculation.preview,calculator,checkSchedule});
+  await assert.rejects(failedSave.command(planner,saveDraftAssignment),/Synthetic failure after draft confirmation/);
+  assert.deepEqual((await repository.list(planner,year))[0],draftPlan);
+  const confirmed=await flow.command(planner,saveDraftAssignment);
+  assert.deepEqual(await flow.command(planner,saveDraftAssignment),confirmed);
+  assert.equal(confirmed.revision,draftPlan.revision+1);
+  assert.equal(confirmed.tasks.find(task=>task.source.id==='added').draft,undefined);
+  assert.deepEqual(await byRole(),projectedFacts);
+  t.diagnostic('PASS exact active projection, draft resume, transaction rollback, lost response replay and unchanged calendar');
   // Cancellation handling is not connected to Firestore. Prove the future
   // trusted server adapter seam with a fictional versioned event on the same
   // disposable working-plan transaction, leaving the active annual ledger alone.
@@ -404,6 +453,49 @@ test('Lab/DVM editions on PAWS business tables, guarded procedures and annual DO
   assert.equal((await editions.list(owner,year,[])).seq,4);
   t.diagnostic('PASS trusted cancellation and idempotent Working reversal, real SQL rollback and unchanged active ledger');
 
+
+  // A net-zero role exchange can still put the wrong credit on both people.
+  // Check each FacultyId, the saved draft, committed receipt and annual ledger.
+  const pair={...row,id:'two-hours',date:'2026-12-11',topic:'Role exchange',group:'D',
+    start:'09:00',end:'11:00',requiredInstructors:2,suggestions:['Alpha Fixture','Beta Fixture']};
+  const pairRead=async()=>({rows:[...(await cancelRead()).rows,pair],checkedAt:'2026-12-03T10:00:00Z'});
+  const pairFlow=createDvmWorking({repository,read:pairRead,calculate:calculation.preview,calculator,checkSchedule});
+  const send=body=>pairFlow.command(planner,{year,...body});
+  const imported=await send({course:cancelled.course,action:'refresh',expectedRevision:cancelled.revision,commandId:randomUUID()});
+  const firstRoles=[{facultyId:oldFaculty,teachingRole:'Lab Primary'},{facultyId:newFaculty,teachingRole:'Lab Secondary'}];
+  const reversed=firstRoles.map((a,i)=>({...a,teachingRole:firstRoles[1-i].teachingRole}));
+  const keyed=rows=>Object.fromEntries(rows.map(a=>[a.facultyId,[a.teachingRole,a.doe]]));
+  const expected=(first,second)=>({[oldFaculty]:first,[newFaculty]:second});
+  const firstExpected=expected(['Lab Primary',.42],['Lab Secondary',.38]);
+  const lastExpected=expected(['Lab Secondary',.38],['Lab Primary',.42]);
+  const pairTask=state=>state.tasks.find(task=>task.source.id===pair.id);
+  const previewPair=async(current,assignments,amounts)=>{
+    const item={course:current.course,expectedRevision:current.revision,sourceId:pair.id,
+      sourceVersion:pair.version,reference:proposed.reference,slots:'2',assignments};
+    const [priced]=(await send({action:'previewDraft',items:[item]})).rows;
+    assert.ok(priced.key);assert.equal(priced.total,.8);assert.deepEqual(keyed(priced.people),amounts);
+    return {item,priced,body:{...asAssignment(item,priced.key),requiredInstructors:2}};
+  };
+  const beforePair=await previewPair(imported,firstRoles,firstExpected);
+  assert.equal(pairTask((await repository.list(planner,year))[0]).workingDoe,0);
+  const afterPair=await send(beforePair.body);
+  assert.deepEqual(keyed(pairTask(afterPair).assignments),firstExpected);
+  const during=await previewPair(afterPair,reversed,lastExpected);
+  assert.equal(during.priced.delta,0);
+  assert.deepEqual(Object.fromEntries(during.priced.people.map(p=>[p.facultyId,p.delta])),expected(-.04,.04));
+  await send({action:'draft',...during.item,commandId:randomUUID()});
+  const [reopened]=await repository.list(planner,year);
+  assert.deepEqual(pairTask(reopened).draft.assignments,reversed);
+  assert.deepEqual(keyed(pairTask(reopened).assignments),firstExpected);
+  const {body:confirmPair}=await previewPair(reopened,pairTask(reopened).draft.assignments,lastExpected);
+  const applied=await send(confirmPair);
+  assert.deepEqual(await send(confirmPair),applied);
+  const [reloaded]=await repository.list(planner,year);
+  assert.deepEqual(keyed(pairTask(reloaded).assignments),lastExpected);
+  assert.equal(pairTask(reloaded).workingDoe,.8);assert.equal(reloaded.revision,reopened.revision+1);
+  assert.deepEqual(await byRole(),projectedFacts);
+  assert.equal((await editions.list(owner,year,[])).seq,4);
+  t.diagnostic('PASS SQL draft/reopen, swapped per-person roles and deltas at 0.80 total, retry and unchanged annual ledger');
 
   // Augment only this disposable fixture's synthetic 026 policy. The
   // institutional current policy is never queried or altered by these tests.

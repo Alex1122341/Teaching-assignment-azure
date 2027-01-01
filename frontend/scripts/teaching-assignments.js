@@ -644,7 +644,6 @@
   const sourceNames=person=>person.sourceNames??[person];
   const sourceRoles=roles=>(roles||[]).map(role=>esc(({primary:'Primary',secondary:'Secondary',proposed:'Proposed',finalized:'Finalized'})[role]||role)).join(', ');
   function deskSuggestion(person,key,editable,busy){
-    const roles=sourceRoles(person.sourceRoles);
     const controls=sourceNames(person).map((label,index)=>{
       if(label.kind==='ambiguous-list'){
         const hints=(label.candidates||[]).map(({facultyId,reason})=>{
@@ -661,7 +660,34 @@
       return `<div role="group" aria-label="Source name ${raw}">${detail}
         <button class="dv-text" data-identify="${key}:${index}" ${busy?'disabled':''}>${action}</button></div>`;
     }).join('');
-    return `<div><span>${esc(person.name||person.raw)}</span>${roles?`<small>Source: ${roles}</small>`:''}${controls}</div>`;
+    const source=person.sourceRoles||[];
+    const role=sourceRoles(source.filter(r=>r==='primary'||r==='secondary'));
+    const status=sourceRoles(source.filter(r=>r!=='primary'&&r!=='secondary'));
+    const evidence=[role?'Source role: '+role:'',status?'Status: '+status:''].filter(Boolean).join(' · ');
+    return `<div><span>${esc(person.name||person.raw)}</span>${evidence?`<small>${evidence}</small>`:''}${controls}</div>`;
+  }
+  function queueDraftLine(a,i,label="Draft"){
+    return `<div class="dv-draft-line"><small>${label} · ${esc(a.teachingRole||'Choose a role')}</small>
+      <div class="dv-forecast" data-queue-preview="${i}">Checking schedule and DOE…</div></div>`;
+  }
+  function staffingOverview(task,key,busy){
+    const p=task.proposal||{},draft=queueDraftChoices(task),matched=p.people||[];
+    const canPreview=!dvmEdit&&p.current&&task.status!=='cancelled'&&draft.assignments.length&&
+      (draft.suggested||task.draft)&&!desk.selected.size;
+    const suggestions=`<span class="dv-label">Suggested · ${p.suggestedCount??matched.length} ${(p.suggestedCount??matched.length)===1?'person':'people'}</span>
+      ${p.counts?`<small>${p.counts.exact} exact · ${p.counts.reviewed} reviewed · ${p.counts.unresolved} unresolved labels</small>`:''}
+      ${matched.map((person,i)=>{
+        const index=canPreview&&draft.suggested?draft.assignments.findIndex(a=>a.facultyId===person.facultyId):-1;
+        return `<div class="dv-suggestion">${deskSuggestion(person,key+':'+i,
+          task.status==='todo'&&p.current&&!task.assignments.length&&!task.reviewReason&&!task.draft,busy)}
+          ${index<0?'':queueDraftLine(draft.assignments[index],index,task.draft?'Suggestion only':'Draft')}</div>`;
+      }).join('')||'None'}
+      ${p.previous?.length?`<small>Last year · ${p.previous.map(id=>esc(dvmName(id))).join(', ')}</small>`:''}`;
+    const saved=canPreview&&!draft.suggested?draft.assignments.map((a,i)=>
+      `<div class="dv-suggestion">${esc(a.facultyId?candidateName(a.facultyId)||'Faculty needs review':'Choose Faculty')}${queueDraftLine(a,i)}</div>`).join(''):'';
+    const collapsed=(dvmEdit||saved)&&!p.individualReview&&!p.counts?.unresolved;
+    return `<div>${collapsed?`<details><summary>Source suggestions (${matched.length})</summary>${suggestions}</details>`:suggestions}
+      ${saved}${canPreview?`<small class="dv-forecast-summary" data-queue-summary="${key}"></small>`:''}</div>`;
   }
   function deskItem(r){
     const {task:t,source:s,proposal:p,kind,key}=r;
@@ -678,13 +704,9 @@
           <p>${esc(s.date)} · ${esc(s.start||'?')}–${esc(s.end||'?')}</p>
           <small>${esc([s.group,s.room,s.topic].filter(Boolean).join(' · '))}</small></div>
       </div>
-      <div><span class="dv-label">Suggested · ${p.suggestedCount??(p.people||[]).length} ${(p.suggestedCount??(p.people||[]).length)===1?'person':'people'}</span>
-        ${p.counts?`<small>${p.counts.exact} exact · ${p.counts.reviewed} reviewed · ${p.counts.unresolved} unresolved labels</small>`:''}
-        ${(p.people||[]).map((person,i)=>deskSuggestion(person,key+':'+i,
-          t.status==='todo'&&p.current&&!t.assignments.length&&!t.reviewReason&&!t.draft,busy)).join('')||'None'}
-        ${p.previous?.length?`<small>Last year · ${p.previous.map(id=>esc(dvmName(id))).join(', ')}</small>`:''}</div>
+      ${staffingOverview(t,key,busy)}
       <div><span class="dv-label">Assigned</span>${t.assignments.map(a=>esc(dvmName(a.facultyId))+' · '+esc(a.teachingRole)).join(', ')||'None'}
-        <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'} · ${deskNumber(t.workingDoe)} DOE</small></div>
+        <small>${p.slots===0?'Source staffing: 0 · Review count':p.slots?t.assignments.length+' of '+p.slots+' staffed':'Staffing count needed'}${t.assignments.length?' · '+deskNumber(t.workingDoe)+' DOE (Working)':' · No Working credit'}</small></div>
       <div class="dv-action"><span class="dv-state dv-${kind}">${deskLabels[kind]}</span>
         <button class="button" data-dvm-edit="${key}" ${busy||!p.current||kind==='cancelled'?'disabled':''}>${kind==='done'?'Edit assignment':kind==='draft'?'Resume draft':'Review &amp; assign'}</button></div>
       ${prior.length?`<div class="dv-wide dv-warning">Previously confirmed ${prior.join(' · ')}. Check the name and source role for this session before assigning.</div>`:''}
@@ -803,6 +825,8 @@
       <fieldset ${locked?'disabled':''}><nav aria-label="Lab/DVM planning">${menu.map(([key,label])=>
         `<button data-nav="${key}" aria-current="${key===desk.view?'page':'false'}" ${dvmEdit?'disabled':''}>${label}</button>`).join('')}</nav>
       ${deskRoles()}${main}</fieldset></div>`;
+    if(dvmEdit)checkDraft(dvmEdit);
+    else queueForecasts(rows);
   }
   function bindDesk(host){
     host.addEventListener('input',e=>{
@@ -832,12 +856,7 @@
       }
       if(el.dataset.picker!==undefined){
         const choice=host.querySelector('[data-dvm-faculty="'+el.dataset.picker+'"]');
-        const selected=choice.value;
-        choice.innerHTML=facultyChoices(el.value,selected);
-        if(selected&&!choice.value){
-          const previous=deskFaculty().find(f=>String(f.facultyId).toLowerCase()===selected.toLowerCase());
-          if(previous)choice.add(new Option(deskName(previous),selected,true,true));
-        }
+        choice.innerHTML=draftOptions(Number(el.dataset.picker),el.value);
       }
     });
     host.addEventListener('change',e=>{
@@ -994,11 +1013,173 @@
       <button class="button button-primary" data-edition="switch" ${blocked}>Switch calendar</button>`:''}</div>
       <p>Switching updates linked sessions for everyone, checks Swap Requests and recalculates DOE.</p></section>`;
   }
+  // A draft is derived in memory until the planner edits it. Never turn
+  // "finalized" or "proposed" into a teaching role or a staffing count.
+  function suggestedStaff(task){
+    const proposal=task.proposal;
+    if(!proposal?.current||proposal.identityReviewKey||task.status==='cancelled')return [];
+    const seen=new Set(),rows=[];
+    for(const person of proposal.people||[]){
+      const id=person.facultyId?.toLowerCase();
+      if(!id||seen.has(id)||!['matched','reviewed'].includes(person.kind))continue;
+      seen.add(id);
+      const roles=(person.sourceRoles||[]).filter(r=>r==='primary'||r==='secondary');
+      const teachingRole=dvmCourse(task.source.type)==='LAB'&&roles.length===1?
+        (roles[0]==='primary'?'Lab Primary':'Lab Secondary'):'';
+      rows.push({facultyId:id,teachingRole});
+    }
+    return rows;
+  }
+  function staffingDraft(task){
+    const {source,draft,link,proposal}=task;
+    const changed=draft&&draft.sourceVersion!==source.version;
+    const persisted=link?{id:link.pawsId,kind:link.referenceKind||'session',version:link.pawsVersion,
+      ...(link.referenceKind==='course'&&link.curriculumYear?{curriculumYear:link.curriculumYear}:{})}:null;
+    const suggested=!draft&&!task.assignments.length;
+    const assignments=draft?.assignments??(suggested?suggestedStaff(task):task.assignments);
+    const slots=draft?draft.slots:task.confirmedSlots??proposal?.slots??source.requiredInstructors??'';
+    return {slots:changed?'':String(slots),changed,suggested,
+      reference:changed?null:draft?draft.reference:persisted||proposal?.link||null,
+      assignments:assignments.map(a=>({facultyId:a.facultyId.toLowerCase(),teachingRole:a.teachingRole}))};
+  }
+  // Saved reference-only drafts also need a source preview. Opening them
+  // still honours the saved (possibly intentionally empty) list.
+  function queueDraftChoices(task){
+    const draft=staffingDraft(task);
+    if(task.draft&&!draft.changed&&!draft.assignments.length&&!task.assignments.length){
+      return {...draft,suggested:true,assignments:suggestedStaff(task),
+        reference:draft.reference||task.proposal?.link||null};
+    }
+    return draft;
+  }
+  function draftItem(plan,task,{slots,reference,assignments}){
+    return {course:plan.course,expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,
+      slots,reference,assignments};
+  }
+  function editDraft(edit){
+    const plan=dvmState.plans[edit.pi],task=plan.tasks[edit.ti],link=edit.links[edit.selectedLink];
+    const reference=link?{id:link.id,kind:link.kind||'session',version:link.version,
+      ...(link.kind==='course'&&!link.curriculumYear&&edit.grade?{curriculumYear:edit.grade}:{})}:null;
+    return draftItem(plan,task,{slots:edit.slots,reference,assignments:structuredClone(edit.assignments)});
+  }
+  const previewIssue={
+    REFERENCE_REQUIRED:'Choose a PAWS reference',LINK_CHANGED:'Check the PAWS reference',
+    LINK_IN_USE:'Reference already linked',COURSE_YEAR_REQUIRED:'Choose the course year',
+    CALENDAR_REVIEW:'Check recorded hours and role',SOURCE_TIME_REQUIRED:'Check the session time',
+    FACULTY_REQUIRED:'Choose Faculty',FACULTY_NOT_ACTIVE:'Inactive on this date',
+    ROLE_REQUIRED:'Choose a role',HOURS_REQUIRED:'Check credited hours',
+    DOE_CALCULATION_FAILED:'Check the role and DOE rule',STALE_PLAN:'Session changed. Reopen the current plan.'
+  };
+  const conflictReason={afc:'AFC / leave',pending:'Pending AFC',teaching:'Teaching overlap',work:'Other scheduled work',
+    working:'Working assignment overlap',unknown:'Availability unverified',busy:'Busy',unavailable:'Unavailable',tentative:'Pending leave'};
+  const draftNumber=n=>Number.isFinite(n)?n.toFixed(6).replace(/(\.\d{4}\d?)0+$/,'$1').replace(/(\.\d{4})0$/,'$1'):'Unavailable';
+  const signed=n=>Number.isFinite(n)?(n>0?'+':'')+draftNumber(n):'Unknown';
+  function conflictLabel(person){
+    if(person.availability==='clear')return 'No PAWS conflict found';
+    return [...new Set(person.reasons.map(key=>conflictReason[key]||'Needs review'))].join(' · ')||'Needs review';
+  }
+  function forecastLine(person){
+    if(!person)return '<small class="dv-warning">Preview unavailable</small>';
+    const conflict=person.facultyId&&person.issue!=='FACULTY_NOT_ACTIVE'?
+      `<span class="${person.availability==='clear'?'dv-ok':'dv-warning'}">${esc(conflictLabel(person))}</span>`:'';
+    const hours=person.basis==='recorded'?` · ${esc(person.hours)} credited h`:'';
+    const cost=Number.isFinite(person.doe)?`Projected DOE <b>${draftNumber(person.doe)}</b>${hours}`:
+      `Projected DOE unavailable · ${esc(previewIssue[person.issue]||'Check inputs')}`;
+    const delta=person.previous!==0?`<small>Previous ${draftNumber(person.previous)} · Change ${signed(person.delta)}</small>`:'';
+    return `${conflict}<span>${cost}</span>${delta}`;
+  }
+  function forecastTotal(row,slots){
+    if(!row)return 'Preview unavailable. Check again before saving.';
+    if(!row.issue&&!row.people.length&&row.baseline!=='working')return 'Add an instructor to see projected DOE.';
+    if(row.issue)return previewIssue[row.issue]||'Review session details.';
+    const count=Number(slots), needed=!count||count>50?'Confirm the staffing count. ':
+      row.people.length>count?'Too many people for this count. ':row.people.length<count?'Some places are open. ':'';
+    const change=row.delta==null?'Change unavailable':`${signed(row.delta)} vs ${row.baseline==='working'?'Working':'calendar'}`;
+    return `${needed}Projected DOE for listed people · ${draftNumber(row.total)} · ${change}`;
+  }
+  const readDrafts=items=>UCVM_PAWS_DATA.dvmWorkingCommand({year:appliedYear,action:'previewDraft',items});
+
+  // Only fetch the visible page. Detached cards and earlier keystrokes never
+  // receive the result of a later request.
+  function queueForecasts(rows){
+    clearTimeout(desk.previewTimer);
+    if(dvmBusy||dvmPending||desk.match||desk.batch||desk.selected.size)return;
+    const req=viewRequest,host=$('dvm-working-content');
+    const page=Array.from(host.querySelectorAll('[data-queue-summary]'),node=>{
+      const entry=rows.find(r=>r.key===node.dataset.queueSummary);
+      const draft=queueDraftChoices(entry.task);
+      return {node,item:draftItem(entry.plan,entry.task,draft)};
+    });
+    if(!page.length)return;
+    desk.previewTimer=setTimeout(async()=>{
+      if(!page[0].node.isConnected||!dvmCurrent(req))return;
+      let results=[];
+      try{results=(await readDrafts(page.map(r=>r.item))).rows;}catch(_){/* Keep staff visible on an unavailable preview. */}
+      if(!dvmCurrent(req))return;
+      for(const {node,item} of page){
+        if(!node.isConnected)continue;
+        const result=results?.find(r=>r.sourceId===item.sourceId);
+        node.textContent=forecastTotal(result,item.slots);
+        for(const line of node.closest('[data-dvm-task]').querySelectorAll('[data-queue-preview]')){
+          const person=result?.people[Number(line.dataset.queuePreview)];
+          line.innerHTML=forecastLine(person);
+        }
+      }
+    },180);
+  }
+
+  function updateDraftPreview(edit,row,notice){
+    const form=$('dvm-working-content').querySelector('[data-dvm-save]');
+    if(!form||edit!==dvmEdit)return;
+    edit.preview=row;
+    for(const [i,line] of form.querySelectorAll('[data-draft-preview]').entries()){
+      line.innerHTML=notice?esc(notice):forecastLine(row?.people[i]);
+    }
+    form.querySelector('[data-preview-summary]').textContent=notice||forecastTotal(row,edit.slots);
+    form.querySelector('[data-removed-credit]').innerHTML=(row?.removed||[]).map(person=>
+      `<small>${esc(dvmName(person.facultyId))} · removed from draft · ${signed(person.delta)} DOE</small>`).join('');
+    form.querySelector('button[type=submit]').disabled=!row?.key||!!edit.failed;
+    const status=form.querySelector('[data-slot-status]');
+    status.textContent=row?.people.map(person=>dvmName(person.facultyId)+' · '+conflictLabel(person)).join(' / ')||'';
+  }
+  async function checkDraft(edit){
+    const request=viewRequest;
+    if(!edit||edit!==dvmEdit||!dvmState?.planning||dvmBusy||dvmPending||!dvmCurrent(request))return;
+    clearTimeout(edit.previewTimer);
+    const ticket=edit.checkId=crypto.randomUUID();
+    if(edit.saving)await edit.saving;
+    const current=()=>dvmCurrent(request)&&edit===dvmEdit&&edit.checkId===ticket&&!dvmBusy&&!dvmPending;
+    if(!current())return;
+    const item=editDraft(edit);
+    updateDraftPreview(edit,null,'Checking schedule and DOE…');
+    try{
+      const {rows}=await readDrafts([item]);
+      if(!current())return;
+      if(item.expectedRevision!==dvmState.plans[edit.pi].revision){
+        scheduleDraftPreview(edit);
+        return;
+      }
+      const result=rows?.[0];
+      if(result?.sourceId!==item.sourceId)throw Error('Unexpected session');
+      updateDraftPreview(edit,result);
+      return result;
+    }catch(error){
+      if(current())updateDraftPreview(edit,null,error?.status===429?apiError(error):'Preview unavailable. Check again before saving.');
+    }
+  }
+  function scheduleDraftPreview(edit){
+    if(!dvmState?.planning||dvmBusy||dvmPending)return;
+    clearTimeout(edit.previewTimer);
+    edit.checkId=null;
+    updateDraftPreview(edit,null,'Checking schedule and DOE…');
+    edit.previewTimer=setTimeout(()=>checkDraft(edit),250);
+  }
   function queueDraft(){
     if(!dvmEdit||dvmBusy||dvmPending)return;
     captureDvmEdit();
     const edit=dvmEdit;
     edit.dirty=true;edit.checkId=null;
+    scheduleDraftPreview(edit);
     const checked=$('dvm-working-content').querySelector('[data-slot-status]');if(checked)checked.textContent='';
     clearTimeout(edit.timer);
     edit.timer=setTimeout(()=>saveDraft(edit),650);
@@ -1013,12 +1194,12 @@
     if(edit.saving)return edit.saving;
     if(!edit.dirty)return;
     const req=viewRequest,plan=dvmState.plans[edit.pi],task=plan.tasks[edit.ti];
-    const link=edit.selectedLink===''?null:edit.links[edit.selectedLink];
-    const body={action:'draft',commandId:crypto.randomUUID(),year:req.year,course:plan.course,
-      expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,
-      slots:edit.slots,assignments:structuredClone(edit.assignments),
-      reference:link?{id:link.id,kind:link.kind||'session',version:link.version,...(link.kind==='course'&&!link.curriculumYear&&edit.grade?{curriculumYear:edit.grade}:{})}:null};
-    edit.dirty=false;
+    // After a lost response, resolve the same command before saving newer
+    // changes. Never issue a second command against an unknown revision.
+    const latest=editDraft(edit);
+    const body=edit.retry||{action:'draft',commandId:crypto.randomUUID(),year:req.year,...latest};
+    const changed=edit.retry&&['assignments','reference','slots'].some(k=>JSON.stringify(body[k])!==JSON.stringify(latest[k]));
+    edit.dirty=!!changed;edit.failed=false;
     draftMessage('Saving…');
     edit.saving=UCVM_PAWS_DATA.dvmWorkingCommand(body).then(saved=>{
       if(!dvmCurrent(req)||edit!==dvmEdit)return;
@@ -1028,12 +1209,26 @@
         for(const t of saved.tasks)t.proposal=proposals.get(t.source.id);
       }
       dvmState.plans[edit.pi]=saved;
+      edit.retry=null;
+      const retry=$('dvm-working-content').querySelector('[data-retry-draft]');
+      if(retry)retry.hidden=true;
       draftMessage('Draft saved · assignment not confirmed');
-    }).catch(()=>{
-      if(edit===dvmEdit){edit.failed=true;edit.dirty=true;draftMessage('Draft not saved. Check your connection or reload before retrying.');}
+    }).catch(error=>{
+      if(edit===dvmEdit&&dvmCurrent(req)){
+        edit.failed=true;edit.dirty=true;
+        edit.retry=error?.status&&error.status<500?null:body;
+        const form=$('dvm-working-content').querySelector('[data-dvm-save]');
+        form.querySelector('[data-retry-draft]').hidden=false;
+        form.querySelector('button[type=submit]').disabled=true;
+        draftMessage(error?.status===409?'Draft changed elsewhere. Your edits are kept on screen.':'Draft not saved. Retry without reloading.');
+      }
     }).finally(()=>{
       edit.saving=null;
       if(edit.dirty&&!edit.failed&&edit===dvmEdit)queueDraft();
+      else if(!edit.failed&&edit===dvmEdit&&edit.preview?.key){
+        const button=$('dvm-working-content').querySelector('[data-dvm-save] button[type=submit]');
+        if(button)button.disabled=false;
+      }
     });
     return edit.saving;
   }
@@ -1051,10 +1246,76 @@
     node.innerHTML=`${editionPanel(disabled)}<p class="notice" data-source-check>${esc(sourceCheckLabel())}</p><div class="action-row"><label>Source course <select id="dvm-course"><option value="">Choose course</option>${courses.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select></label><button class="button button-primary" data-dvm-post ${toggle||(!courses.length?'disabled':'')}>Post course</button>${dvmPending&&!dvmBusy?`<button class="button button-primary" data-dvm-retry>Retry last command</button><button class="button" data-dvm-discard>Clear retry and reload</button>`:''}</div>${chunks.join('')||'<p class="empty">Post a source course to start its independent To Do list.</p>'}`;
     if(chosen&&courses.includes(chosen))$('dvm-course').value=chosen;
   }
+  function draftOptions(i,search=''){
+    const chosen=dvmEdit.assignments[i].facultyId;
+    const other=new Set(dvmEdit.assignments.filter((_,j)=>i!==j).map(a=>a.facultyId));
+    const normalize=value=>value.toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
+    const words=normalize(search.trim()).split(/[,\s]+/).filter(Boolean);
+    let options='<option value="">Choose Faculty</option>',found=false;
+    for(const f of deskFaculty()){
+      const id=f.facultyId.toLowerCase(),selected=chosen===id;
+      if(other.has(id)&&!selected)continue;
+      if(!selected&&words.length){
+        const fields=normalize([deskName(f),f.professionalCategory].join(' '));
+        if(!words.every(w=>fields.includes(w)))continue;
+      }
+      const name=dvmState.planning?candidateName(id):displayFaculty(f);
+      options+=`<option value="${esc(id)}" ${selected?'selected':''}>${esc(name)}</option>`;
+      if(selected)found=true;
+    }
+    if(chosen&&!found)options+=`<option value="${esc(chosen)}" selected>Faculty no longer available · replace</option>`;
+    return options;
+  }
+  function draftPerson(a,i,task){
+    const label='Instructor '+(i+1),planning=!!dvmState.planning;
+    return `<div class="dv-person" role="group" aria-label="${label}">
+      <div class="dv-person-fields">
+        <label>Faculty<select data-dvm-faculty="${i}" required>${draftOptions(i)}</select></label>
+        ${planning?`<button type="button" class="dv-text" data-find-row="${i}" aria-expanded="${!a.facultyId}" aria-controls="dv-find-${i}">Find</button>
+          <label class="dv-find">Find Faculty<input id="dv-find-${i}" type="search" data-picker="${i}" placeholder="Name, area or tag" autocomplete="off"></label>`:''}
+        <label>PAWS role<input list="dvm-roles" data-dvm-role="${i}" required maxlength="80" placeholder="Choose role" value="${esc(a.teachingRole)}"></label>
+        <button class="dv-text" type="button" data-dvm-remove="${i}" aria-label="Remove instructor ${i+1}">Remove</button>
+      </div>
+      ${planning?`<div class="dv-person-foot">
+        <div class="dv-forecast" data-draft-preview="${i}">Checking schedule and DOE…</div>
+        ${dvmCourse(task.source.type)==='LAB'?`<div class="dv-presets" role="group" aria-label="Lab role for instructor ${i+1}">${['Primary','Secondary'].map(role=>
+          `<button type="button" data-lab-role="${i}" value="Lab ${role}" aria-pressed="${a.teachingRole==='Lab '+role}">${role}</button>`).join('')}</div>`:''}
+      </div>`:''}
+    </div>`;
+  }
   function dvmEditor(){
-    const edit=dvmEdit, task=dvmState.plans[edit.pi].tasks[edit.ti];
-    const choice=edit.links[edit.selectedLink]||edit.links.find(l=>l.id===task.link?.pawsId);
-    return `<form data-dvm-save class="publish-form">${task.proposal?.identityReviewKey?'<p class="notice">The source identity no longer matches the earlier review. Saving explicitly confirms the Faculty and roles you select here, not the source suggestion.</p>':''}<output data-draft-status aria-live="polite">${task.draft?'Saved draft':''}</output><p>Review the exact source row. Choose the matching Original PAWS session or, for a new external session, the canonical PAWS course. The reference is not modified.</p><label>Confirmed PAWS reference<select name="link" required><option value="">Choose matching session</option>${edit.links.map((r,i)=>`<option value="${i}" ${(edit.selectedLink!==undefined?String(i)===edit.selectedLink:task.link?.pawsId===r.id&&(task.link?.referenceKind??'session')===(r.kind??'session'))?'selected':''}>${r.kind==='course'?esc(r.courseCode)+' · '+esc(r.courseName)+' (new external session)':esc(r.courseCode)+' · '+esc(r.date)+' '+esc(r.startTime)+' · '+esc(r.room)+' · '+esc(r.topic)+' · '+esc(r.id.slice(-8))}</option>`).join('')}</select></label>${edit.links.length?'':'<p class="notice">No exact matching reference. Keep this task for review; no assignment will be saved.</p>'}<label data-course-year ${choice?.kind==='course'&&!choice.curriculumYear?'':'hidden'}>Curriculum year for this new session<select name="grade"><option value="">Choose year</option>${['1','2','3','4'].map(n=>`<option value="${n}" ${edit.grade===n?'selected':''}>Year ${n}</option>`).join('')}</select></label><label>Instructors needed<input name="slots" type="number" min="1" max="50" required value="${esc(edit.slots??'')}"></label><p>Choose Faculty and teaching role. Suggested names are not auto-selected.</p>${edit.assignments.map((a,i)=>`<div class="assignment-picker">${dvmState.planning?`<label>Find Faculty<input type="search" data-picker="${i}" placeholder="Name, teaching area or tag"></label>`:''}<label>Faculty<select data-dvm-faculty="${i}" required>${facultyChoices('',a.facultyId)}</select></label><label>Teaching role<input list="dvm-roles" data-dvm-role="${i}" required maxlength="80" value="${esc(a.teachingRole)}"></label><button class="button" type="button" data-dvm-remove="${i}">Remove</button></div>`).join('')}<div class="action-row"><button type="button" class="button" data-dvm-add>Add instructor</button>${dvmState.planning?'<button type="button" class="button" data-check-slot>Check availability</button><output data-slot-status aria-live="polite"></output>':''}<button class="button button-primary" type="submit" ${edit.links.length&&!dvmBusy&&!dvmPending?'':'disabled'}>Save assignment &amp; Working DOE</button><button type="button" class="button" data-dvm-close>Close</button></div></form>`;
+    const edit=dvmEdit,task=dvmState.plans[edit.pi].tasks[edit.ti];
+    const choice=edit.links[edit.selectedLink],planning=!!dvmState.planning;
+    const unresolved=task.proposal?.people?.filter(p=>!p.facultyId).length;
+    const missing=suggestedStaff(task).filter(a=>!edit.assignments.some(b=>a.facultyId===b.facultyId));
+    return `<form data-dvm-save class="publish-form dv-editor">
+      <div class="dv-between"><h3>Draft staffing</h3>
+        <output data-draft-status aria-live="polite">${edit.failed?'Draft not saved':task.draft?'Saved draft · assignment not confirmed':'No changes saved'}</output>
+        <button type="button" class="button" data-retry-draft ${edit.failed?'':'hidden'}>Retry draft save</button></div>
+      <p>Review each person and PAWS role. Only Save assignment updates Working DOE.</p>
+      ${task.proposal?.identityReviewKey?'<p class="notice">The source identity no longer matches the earlier review. Saving explicitly confirms the Faculty and roles you select here, not the source suggestion.</p>':''}
+      ${edit.changed?'<p class="dv-warning">The source changed. Check the retained draft, reference and staffing count again.</p>':''}
+      ${unresolved?`<p class="dv-warning">${plural(unresolved,'unresolved source name')} · review the source and choose Faculty manually.</p>`:''}
+      <div class="dv-link-fields">
+        <label>PAWS reference<select name="link" required><option value="">Choose matching session or course</option>${edit.links.map((r,i)=>
+          `<option value="${i}" ${String(i)===edit.selectedLink?'selected':''}>${r.kind==='course'?esc(r.courseCode)+' · '+esc(r.courseName)+' (new external session)':esc(r.courseCode)+' · '+esc(r.date)+' '+esc(r.startTime)+' · '+esc(r.room)+' · '+esc(r.topic)+' · '+esc(r.id.slice(-8))}</option>`).join('')}</select></label>
+        <label data-course-year ${choice?.kind==='course'&&!choice.curriculumYear?'':'hidden'}>Curriculum year<select name="grade"><option value="">Choose year</option>${['1','2','3','4'].map(n=>`<option value="${n}" ${edit.grade===n?'selected':''}>Year ${n}</option>`).join('')}</select></label>
+        <label>Instructors needed<input name="slots" type="number" min="1" max="50" required placeholder="Confirm count" value="${esc(edit.slots)}"></label>
+      </div>
+      ${edit.links.length?'':'<p class="notice">No exact matching reference. Keep this task for review; no assignment will be saved.</p>'}
+      ${edit.assignments.map((a,i)=>draftPerson(a,i,task)).join('')}
+      <div class="dv-buttons">
+        <button type="button" class="button" data-dvm-add ${edit.assignments.length>=50?'disabled':''}>Add instructor</button>
+        ${missing.length?`<button type="button" class="button" data-use-suggestions ${edit.assignments.length+missing.length>50?'disabled':''}>Add suggested Faculty (${missing.length})</button>`:''}
+        ${planning?'<button type="button" class="button" data-check-slot>Check availability &amp; DOE</button>':''}
+      </div>
+      ${planning?`<div class="dv-draft-result"><strong data-preview-summary aria-live="polite"></strong><div data-removed-credit></div>
+        <output class="dv-accessible" data-slot-status aria-live="polite"></output></div>`:''}
+      <div class="action-row">
+        <button class="button button-primary" type="submit" ${!planning&&edit.links.length&&!dvmBusy&&!dvmPending?'':'disabled'}>Save assignment &amp; Working DOE</button>
+        <button type="button" class="button" data-dvm-close>Close</button>
+      </div>
+    </form>`;
   }
   async function loadDvmWorking(){
     const request=viewRequest;
@@ -1093,7 +1354,7 @@
         const cooling=error.status===429&&error.code==='DVM_SOURCE_THROTTLED';
         // Submit pauses the autosave timer. Only resume a dirty draft, never
         // the assignment itself, when the source check is still cooling down.
-        resumeDraft=cooling&&command.action==='assign'&&dvmEdit?.dirty&&!dvmEdit.failed;
+        resumeDraft=command.action==='assign'&&dvmEdit?.dirty&&!dvmEdit.failed;
         if(dvmState.planning){
           desk.message=apiError(error);desk.impact=null;
           if(command.action==='assignBatch'&&!cooling)desk.batch=null;
@@ -1117,7 +1378,11 @@
     // Real source is pull-only. Only poll while the Owner is in the working tab.
     // No incomplete read can reopen or erase tasks. A refresh uses the versioned
     // PAWS-only command, not a request to write the other office's schedule.
-    if(document.visibilityState==='hidden'||!dvmAllowed||activeView!=='dvm'||dvmBusy||dvmPending||dvmEdit||dvmPolling||!dvmState)return;
+    if(document.visibilityState==='hidden'||!dvmAllowed||activeView!=='dvm'||dvmBusy||dvmPending||dvmPolling||!dvmState)return;
+    if(dvmEdit){
+      if(!dvmEdit.dirty&&!dvmEdit.saving&&!dvmEdit.failed)await checkDraft(dvmEdit);
+      return;
+    }
     if(dvmState.planning&&(desk.view!=='overview'||desk.importing))return;
     const request=viewRequest,observed=dvmState;dvmPolling=true;
     const stillCurrent=()=>document.visibilityState!=='hidden'&&dvmCurrent(request)&&dvmState===observed&&!dvmBusy&&!dvmPending&&!dvmEdit&&
@@ -1157,7 +1422,22 @@
   }
   function bindDvm(){
     $('dvm-working-content').addEventListener('input',e=>{
-      if(e.target.closest('[data-dvm-save]')&&!e.target.hasAttribute('data-picker')){if(dvmEdit)dvmEdit.failed=false;queueDraft();}
+      const el=e.target,form=el.closest('[data-dvm-save]');
+      if(!form||!dvmEdit||el.hasAttribute('data-picker'))return;
+      if(el.hasAttribute('data-dvm-faculty')){
+        captureDvmEdit();
+        for(const other of form.querySelectorAll('[data-dvm-faculty]')){
+          if(other!==el){
+            const i=Number(other.dataset.dvmFaculty);
+            other.innerHTML=draftOptions(i,form.querySelector('[data-picker="'+i+'"]')?.value||'');
+          }
+        }
+      }
+      if(el.hasAttribute('data-dvm-role')){
+        for(const button of form.querySelectorAll('[data-lab-role="'+el.dataset.dvmRole+'"]'))
+          button.setAttribute('aria-pressed',String(el.value===button.value));
+      }
+      dvmEdit.failed=false;queueDraft();
     });
     window.addEventListener('beforeunload',event=>{
       if(dvmEdit?.dirty||dvmEdit?.saving||dvmBusy){event.preventDefault();event.returnValue='';}
@@ -1191,31 +1471,29 @@
         const [pi,ti]=b.dataset.dvmEdit.split(':').map(Number),task=dvmState.plans[pi].tasks[ti],request=viewRequest;
         try{const result=await UCVM_PAWS_DATA.dvmWorkingCandidates(appliedYear,task.source.id);if(!dvmCurrent(request))return;
           if(result.source.version!==task.source.version){setStatus('Source version changed. Refresh the course before assigning.',true);return;}
-          dvmEdit={pi,ti,links:result.links,grade:task.link?.curriculumYear||'',slots:task.confirmedSlots??task.proposal?.slots??task.source.requiredInstructors??'',assignments:task.assignments.map(a=>({facultyId:a.facultyId,teachingRole:a.teachingRole}))};
-          const draft=task.draft;
-          if(draft&&draft.sourceVersion===task.source.version){
-            const i=result.links.findIndex(r=>r.id===draft.reference?.id&&r.version===draft.reference.version);
-            Object.assign(dvmEdit,{assignments:structuredClone(draft.assignments),slots:draft.slots,grade:draft.reference?.curriculumYear||'',selectedLink:i<0?'':String(i)});
-          }
+          if(dvmEdit||dvmBusy||dvmPending||dvmState.plans[pi]?.tasks[ti]!==task)return;
+          const initial=staffingDraft(task),ref=initial.reference;
+          const index=result.links.findIndex(l=>ref&&l.id.toLowerCase()===ref.id.toLowerCase()&&
+            (l.kind||'session')===ref.kind&&l.version===ref.version);
+          dvmEdit={pi,ti,links:result.links,slots:initial.slots,assignments:initial.assignments,changed:initial.changed,
+            selectedLink:index<0?'':String(index),grade:ref?.curriculumYear||''};
           renderDvmWorking();
         }catch(error){if(dvmCurrent(request))setStatus(apiError(error),true);}return;
       }
       if(!dvmEdit)return;
-      if(b.hasAttribute('data-check-slot')){
-        captureDvmEdit();
-        const edit=dvmEdit,plan=dvmState.plans[edit.pi],source=plan.tasks[edit.ti].source;
-        const choice=edit.links[edit.selectedLink],status=host.querySelector('[data-slot-status]');
-        const facultyIds=edit.assignments.map(a=>a.facultyId);
-        if(!facultyIds.length||facultyIds.some(id=>!uuid.test(id))){status.textContent='Choose Faculty first.';return;}
-        const check=edit.checkId=crypto.randomUUID();
-        status.textContent='Checking availability…';
-        try{
-          const result=await UCVM_PAWS_DATA.dvmWorkingCommand({action:'checkSlot',year:appliedYear,course:plan.course,
-            sourceId:source.id,sourceVersion:source.version,facultyIds,reference:choice?{id:choice.id,version:choice.version}:null});
-          const labels={clear:'No PAWS conflict found',busy:'Busy',tentative:'Pending leave',unavailable:'Unavailable',unknown:'Needs review'};
-          if(dvmEdit===edit&&edit.checkId===check)status.textContent=facultyIds.map((id,i)=>dvmName(id)+' · '+(labels[result.statuses[i]]||labels.unknown)).join(' / ');
-        }catch(_){if(dvmEdit===edit&&edit.checkId===check)status.textContent='Availability could not be verified. Try again.';}
+      if(b.hasAttribute('data-check-slot')){captureDvmEdit();await checkDraft(dvmEdit);return;}
+      if(b.hasAttribute('data-retry-draft')){await saveDraft(dvmEdit);if(dvmEdit&&!dvmEdit.failed)await checkDraft(dvmEdit);return;}
+      if(b.dataset.findRow!==undefined){
+        const show=b.getAttribute('aria-expanded')!=='true';
+        b.setAttribute('aria-expanded',String(show));
+        const search=host.querySelector('[data-picker="'+b.dataset.findRow+'"]');
+        if(show)search.focus();
+        else if(search.value){search.value='';search.dispatchEvent(new Event('input',{bubbles:true}));}
         return;
+      }
+      if(b.dataset.labRole!==undefined){
+        const role=host.querySelector('[data-dvm-role="'+b.dataset.labRole+'"]');
+        role.value=b.value;role.dispatchEvent(new Event('input',{bubbles:true}));return;
       }
       if(b.hasAttribute('data-dvm-close')){
         if(dvmEdit.failed){
@@ -1223,9 +1501,19 @@
           dvmEdit=null;await loadDvmWorking();return;
         }
         await saveDraft(dvmEdit);if(!dvmEdit||dvmEdit.dirty)return;dvmEdit=null;renderDvmWorking();return;}
-      if(b.hasAttribute('data-dvm-add')||b.dataset.dvmRemove!==undefined){
-        captureDvmEdit();if(b.hasAttribute('data-dvm-add'))dvmEdit.assignments.push({facultyId:'',teachingRole:''});else dvmEdit.assignments.splice(Number(b.dataset.dvmRemove),1);
-        renderDvmWorking();const select=host.querySelector('[data-dvm-save] [name=link]');if(select&&dvmEdit.selectedLink!==undefined)select.value=dvmEdit.selectedLink;queueDraft();return;
+      if(b.hasAttribute('data-dvm-add')||b.dataset.dvmRemove!==undefined||b.hasAttribute('data-use-suggestions')){
+        captureDvmEdit();
+        const {assignments,pi,ti}=dvmEdit;
+        if(b.hasAttribute('data-use-suggestions')){
+          for(const row of suggestedStaff(dvmState.plans[pi].tasks[ti])){
+            if(!assignments.some(a=>a.facultyId===row.facultyId)&&assignments.length<50)assignments.push(row);
+          }
+        }else if(b.hasAttribute('data-dvm-add'))assignments.push({facultyId:'',teachingRole:''});
+        else assignments.splice(Number(b.dataset.dvmRemove),1);
+        renderDvmWorking();queueDraft();
+        const focus=Math.max(0,Math.min(assignments.length-1,Number(b.dataset.dvmRemove??assignments.length-1)));
+        (host.querySelector('[data-dvm-faculty="'+focus+'"]')||host.querySelector('[data-dvm-add]')).focus();
+        return;
       }
     });
     host.addEventListener('submit',async event=>{
@@ -1238,7 +1526,16 @@
       captureDvmEdit();const {pi,ti,links,selectedLink,assignments,slots}=dvmEdit,plan=dvmState.plans[pi],task=plan.tasks[ti],link=selectedLink===''?null:links[Number(selectedLink)];
       if(link?.kind==='course'&&!link.curriculumYear&&!dvmEdit.grade){queueDraft();setStatus('Choose the curriculum year for this session.',true);return;}
       if(!link||!Number.isInteger(Number(slots))||Number(slots)<1||assignments.length>Number(slots)||assignments.some(a=>!uuid.test(a.facultyId)||!a.teachingRole)){queueDraft();setStatus('Review the PAWS reference, staffing count and Faculty roles.',true);return;}
-      await sendDvmCommand({action:'assign',year:appliedYear,course:plan.course,commandId:crypto.randomUUID(),expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,pawsId:link.id,pawsVersion:link.version,referenceKind:link.kind??'session',...(link.kind==='course'&&!link.curriculumYear?{curriculumYear:dvmEdit.grade}:{}),requiredInstructors:Number(slots),assignments,...(task.proposal?.identityReviewKey?{identityReviewKey:task.proposal.identityReviewKey}:{})});
+      const preview=dvmState.planning?(currentEdit.preview||await checkDraft(currentEdit)):null;
+      if(dvmEdit!==currentEdit||dvmBusy||currentEdit.failed||currentEdit.saving)return;
+      if(dvmState.planning&&(!preview?.key||currentEdit.preview!==preview)){
+        if(currentEdit.dirty)queueDraft();return;
+      }
+      if(!assignments.length&&task.assignments.length&&!window.confirm('Remove all Working assignments and their Working DOE for this session?')){
+        if(currentEdit.dirty)queueDraft();
+        return;
+      }
+      await sendDvmCommand({action:'assign',...(preview?{previewKey:preview.key}:{}),year:appliedYear,course:plan.course,commandId:crypto.randomUUID(),expectedRevision:plan.revision,sourceId:task.source.id,sourceVersion:task.source.version,pawsId:link.id,pawsVersion:link.version,referenceKind:link.kind??'session',...(link.kind==='course'&&!link.curriculumYear?{curriculumYear:dvmEdit.grade}:{}),requiredInstructors:Number(slots),assignments,...(task.proposal?.identityReviewKey?{identityReviewKey:task.proposal.identityReviewKey}:{})});
     });
   }
   function bind() {
